@@ -1,16 +1,17 @@
 import SwiftUI
 
-/// Inversiones en nativo (lo de static/inversiones.html): Cartera, Operaciones, Planes, Impuestos, Review y Perfil, con las mismas
-/// cuentas que la web porque las hace el servidor. «/inversiones.html?review=fecha» (el aviso del domingo) abre esa review.
+/// Inversiones en nativo (lo de static/inversiones.html): Cartera, Planes, Mercado, Impuestos, Review, Pregunta y Perfil, con
+/// las mismas cuentas que la web porque las hace el servidor. Las operaciones son las de tu cartera real de invest (01/12):
+/// se apuntan allí, aquí no hay pestaña Operaciones (ni Explorar, que repetía el Discover de invest). «/inversiones.html?review=fecha» (el aviso del domingo) abre esa review.
 struct PantallaInversiones: View {
-    enum Vista: Hashable { case cartera, operaciones, planes, mercado, impuestos, review, explorar, pregunta, perfil }
+    enum Vista: Hashable { case cartera, planes, mercado, impuestos, review, pregunta, perfil }
 
     @State private var datos = DatosInversiones.shared
     @State private var vista: Vista = .cartera
     @ObservedObject private var navegador = Navegador.shared
 
     private let opciones: [(valor: Vista, titulo: String)] = [
-        (.cartera, "Cartera"), (.operaciones, "Operaciones"), (.planes, "Planes"), (.mercado, "Mercado"), (.impuestos, "Impuestos"), (.review, "Review"), (.explorar, "Explorar"), (.pregunta, "Pregunta"), (.perfil, "Perfil"),
+        (.cartera, "Cartera"), (.planes, "Planes"), (.mercado, "Mercado"), (.impuestos, "Impuestos"), (.review, "Review"), (.pregunta, "Pregunta"), (.perfil, "Perfil"),
     ]
 
     var body: some View {
@@ -27,12 +28,10 @@ struct PantallaInversiones: View {
                     if let inf = datos.inf {
                         switch vista {
                         case .cartera: CarteraInversiones(inf: inf)
-                        case .operaciones: OperacionesInversiones(inf: inf)
                         case .planes: PlanesInversiones(inf: inf)
                         case .mercado: MercadoInversiones()
                         case .impuestos: ImpuestosInversiones(inf: inf)
                         case .review: ReviewInversiones(inf: inf)
-                        case .explorar: ExplorarInversiones(irAPregunta: { withAnimation(Tema.Muelle.pantalla) { vista = .pregunta } })
                         case .pregunta: PreguntaInversiones()
                         case .perfil: PerfilInversiones(perfil: inf.perfil)
                         }

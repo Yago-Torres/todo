@@ -428,22 +428,22 @@ Las **notas rápidas** son ideas sueltas que no son tareas (viven en `Notas ráp
 
 ## Inversiones (`Hoy/Nativo/Inversiones/`)
 
-Una sección de la barra (`/inversiones.html`) con lo de la web: la cartera apuntada a mano, los precios de Yahoo y la
-review del domingo. **Las cuentas las hace el servidor** (`inversiones.py`: FIFO, la serie frente a la referencia, la
+Una sección de la barra (`/inversiones.html`) con lo de la web: tu cartera real de invest (01/12: las operaciones se
+apuntan o importan allí; aquí no hay pestaña Operaciones ni Explorar), los precios de Yahoo y la review del domingo. **Las cuentas las hace el servidor** (`inversiones.py`: FIFO, la serie frente a la referencia, la
 proyección): Tom solo pinta `GET /api/inversiones`, así que la web y el iPhone nunca dan cifras distintas.
 
-- `DatosInversiones`: el informe (con su copia de Local, sin red), y lo que escribe. Apuntar o borrar una operación va
-  por la cola; buscar un activo, guardarlo, pedir precios o guardar el perfil necesitan red (bajan datos de Yahoo).
+- `DatosInversiones`: el informe (con su copia de Local, sin red) y lo que escribe (precios y perfil, con red).
+  `informe.invest` dice de qué cartera de invest sale (`sincronizada`); `PerfilInv.riesgo` es el perfil del comité de invest.
   `DineroES` formatea el dinero como la web; `ColoresInv.serie` son los `--serie-N` de calma.css.
 - `CarteraInversiones`: cifras, evolución (valor, lo metido y «todo en la referencia», con selección al tocar), las
-  posiciones (su ficha, `HojaPosicionInv`, con el precio de tres años, el coste medio y tus operaciones) y el reparto.
-- `OperacionesInversiones`: historial (tocar cambia, mantener pulsado borra con «Deshacer») y activos;
-  `HojaOperacionInv` y `HojaActivoInv` (busca en Yahoo al dejar de escribir; primero lo que cotiza en euros).
+  posiciones (su ficha, `HojaPosicionInv`, con el precio de tres años, el coste medio, tus operaciones y «Ver en invest»)
+  y el reparto. Debajo de las cifras, de qué cartera de invest sale y cuántas provisionales esperan a llegar allí.
 - `ReviewInversiones`: el Markdown de la review partido en bloques (`LectorMD`): encabezados, párrafos, listas,
   tablas que se desplazan de lado y los bloques ```grafica (tarta, barras o líneas) con Swift Charts.
 - `ImpuestosInversiones`: lo que te quedaría si vendes hoy, la renta del año, consejos y las ventas para la declaración
   (todo de `informe.fiscal`, calculado en el servidor).
-- `PerfilInversiones`: el contexto que lee la review (y dónde tributas y las pérdidas de años anteriores).
+- `PerfilInversiones`: el contexto que lee la review (y dónde tributas y las pérdidas de años anteriores). Sincronizada,
+  el perfil de riesgo (tolerancia 1-5, horizonte, caída, máximo por empresa) se guarda en invest y la referencia es la suya.
 - `PlanesInversiones` (19/11): el presupuesto de inversión (de `/api/gastos/resumen`), los planes de ahorro (el servidor
   apunta la compra sola cada mes; `HojaPlanInv`) y las alertas de precio (`HojaAlertaInv`). `AvisosInversiones` programa
   avisos locales (prefijo `inv.`) el día de cada plan a las 19:00 y el domingo a las 11:30 (la review); se rehacen en cada
@@ -544,9 +544,7 @@ Lo que queda:
   hasta el día antes de que vuelvan a tocar (`cubierto` en `/api/hoy`; círculo tenue y «hecho · hasta el 28/11»).
 - **El hábito del móvil se marca solo con el Freno**: `Freno.sincroniza()` manda el rato de cada app frenada de los
   últimos 8 días a `POST /api/pantalla/dias` al cerrar una app («App cerrada») y al abrir Tom.
-- **Inversiones → Explorar**: ideas del mes (temas, fondos, empresas) con tesis, argumento en contra, cómo comprarlo y
-  qué vigilar; «Me interesa», «Ya lo tengo» y «Descartar» afinan las siguientes; «Profundizar» lo pasa a Pregunta; y un
-  comparador de dos fondos o acciones (`ExplorarInversiones.swift`).
+- ~~Inversiones → Explorar~~: quitado el 01/12 (repetía el Discover de invest).
 
 ## 20/11 (2)
 

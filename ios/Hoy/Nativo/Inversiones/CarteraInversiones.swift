@@ -18,6 +18,7 @@ struct CarteraInversiones: View {
                 NoMiresInvCarta(perfil: inf.perfil) { withAnimation(Tema.Muelle.pantalla) { verAhora = true } }
             }
             CifrasInv(inf: inf).tapada(tapa)
+            if let x = inf.invest { sincro(x) }
             if let l = inf.leccion { LeccionInvCarta(leccion: l) }
             GraficaEvolucionInv(inf: inf).tapada(tapa)
             posiciones.tapada(tapa)
@@ -28,11 +29,22 @@ struct CarteraInversiones: View {
         }
     }
 
+    /// De dónde salen las operaciones: tu cartera real de invest (y las provisionales que aún no han llegado allí).
+    private func sincro(_ x: InvestInv) -> some View {
+        let prov = inf.operaciones.filter { $0.src != "invest" }.count
+        let texto = !x.ok ? "\(x.error ?? "Sin invest"): enseño solo lo apuntado aquí."
+            : "Tu cartera real de invest: \(x.nombre ?? "") · \(x.operaciones ?? 0) operaciones"
+              + (prov > 0 ? " y \(prov) provisional\(prov == 1 ? "" : "es") (planes o fotos del bot) hasta que lleguen allí." : ". Se apuntan o importan allí.")
+        return Label(texto, systemImage: x.ok ? "link" : "exclamationmark.triangle")
+            .font(Tema.fuente(.pequeno)).foregroundStyle(x.ok ? Tema.suave : Tema.aviso)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     private var posiciones: some View {
         VStack(alignment: .leading, spacing: Tema.Espacio.m) {
             Text("Posiciones").font(Tema.fuente(.seccion)).foregroundStyle(Tema.texto)
             if inf.abiertas.isEmpty {
-                Text(inf.activos.isEmpty ? "Aún no hay nada. Ve a Operaciones y apunta tu primera compra."
+                Text(inf.activos.isEmpty ? "Aún no hay nada. Apunta o importa tu primera compra en invest."
                                          : "Ahora mismo no tienes nada abierto.")
                     .font(Tema.fuente(.texto)).foregroundStyle(Tema.suave)
             }

@@ -3,10 +3,31 @@ import SwiftUI
 import Observation
 import UIKit
 
-// Inversiones (lo de static/inversiones.html, inversiones.py del servidor): la cartera apuntada a mano, los precios de
-// Yahoo ya en euros y la review del domingo. El servidor hace todas las cuentas (FIFO, la serie frente a la referencia,
-// la proyección): aquí solo se pinta GET /api/inversiones. Apuntar una operación va por la cola si no hay red; buscar un
-// activo, guardarlo o pedir precios necesitan conexión (bajan datos de Yahoo).
+// Inversiones (lo de static/inversiones.html, inversiones.py del servidor): las operaciones de tu cartera real de invest
+// (01/12: se apuntan allí), los precios de Yahoo ya en euros y la review del domingo. El servidor hace todas las cuentas
+// (FIFO, la serie frente a la referencia, la proyección): aquí solo se pinta GET /api/inversiones.
+
+/// El perfil de riesgo del comité de invest (se guarda allí): tolerancia 1-5, años, caída y máximo por empresa (fracciones).
+struct RiesgoInv: Codable, Equatable {
+    var nivel: Int
+    var horizonte: Int
+    var caida: Double
+    var maxEmpresa: Double
+
+    enum CodingKeys: String, CodingKey {
+        case nivel, horizonte, caida
+        case maxEmpresa = "max_empresa"
+    }
+}
+
+/// De qué cartera de invest salen las operaciones (nil: sin sincronizar).
+struct InvestInv: Decodable, Hashable {
+    var ok: Bool
+    var id: String?
+    var nombre: String?
+    var operaciones: Int?
+    var error: String?
+}
 
 struct PerfilInv: Codable, Equatable {
     var edad: Int?
@@ -26,9 +47,10 @@ struct PerfilInv: Codable, Equatable {
     var noMires: Bool?                      // las cifras de la cartera solo el día de mirar
     var diaMirar: Int?                      // 0 lunes … 6 domingo
     var multas: MultasConfInv?              // hábitos sin hacer que suman a lo que toca invertir
+    var riesgo: RiesgoInv?                  // el de invest, si está sincronizada
 
     enum CodingKeys: String, CodingKey {
-        case edad, horizonte, objetivo, aportacion, estable, emergencia, tolerancia, caida, broker, referencia, notas, regimen, intereses, multas
+        case edad, horizonte, objetivo, aportacion, estable, emergencia, tolerancia, caida, broker, referencia, notas, regimen, intereses, multas, riesgo
         case perdidasPrevias = "perdidas_previas"
         case noMires = "no_mires"
         case diaMirar = "dia_mirar"
@@ -44,6 +66,7 @@ struct ActivoInv: Codable, Identifiable, Hashable {
     var divisa: String
     var ter: Double?
     var papel: String
+    var invest: String?     // su símbolo en invest (para abrir su ficha)
 }
 
 struct OperacionInv: Codable, Identifiable, Hashable {
@@ -55,6 +78,7 @@ struct OperacionInv: Codable, Identifiable, Hashable {
     var precio: Double
     var comision: Double
     var nota: String
+    var src: String?        // «invest» (de tu cartera real) o provisional de aquí (plan, foto del bot)
 
     /// Lo que sale (compra, negativo) o entra (venta, dividendo) en la cuenta.
     var total: Double {
@@ -87,10 +111,11 @@ struct PosicionInv: Decodable, Identifiable, Hashable {
     var comisiones: Double
     var peso: Double
     var precioHora: String?
+    var invest: String?
 
     enum CodingKeys: String, CodingKey {
         case id, nombre, isin, simbolo, tipo, ter, papel, cantidad, coste, precio, valor, latente, rent, dia, realizado,
-             dividendos, comisiones, peso
+             dividendos, comisiones, peso, invest
         case costeMedio = "coste_medio"
         case precioHora = "precio_hora"
     }
@@ -237,6 +262,10 @@ struct InformeInv: Decodable {
     var leccion: LeccionInv?
     /// false con «no mires» fuera del día de mirar (las cifras se tapan)
     var mirar: Bool?
+    var invest: InvestInv?
+
+    /// Sincronizada con la cartera real de invest (el perfil de riesgo y la referencia vienen de allí).
+    var sincronizada: Bool { invest?.ok == true }
 
     /// Lo que tienes ahora, de más a menos valor.
     var abiertas: [PosicionInv] {
@@ -246,22 +275,7 @@ struct InformeInv: Decodable {
     func activo(_ id: String) -> ActivoInv? { activos.first { $0.id == id } }
 }
 
-struct CandidatoInv: Decodable, Identifiable, Hashable {
-    var simbolo: String
-    var nombre: String
-    var bolsa: String
-    var clase: String
-    var id: String { simbolo }
-
-    /// Cotiza en una bolsa en euros (lo que Trade Republic usa: Xetra, mejor que Londres en dólares).
-    var enEuros: Bool {
-        [".DE", ".F", ".AS", ".PA", ".MI", ".MC", ".SG", ".MU", ".BE"].contains { simbolo.hasSuffix($0) }
-    }
-}
-
-private struct ListaCandidatos: Decodable { var candidatos: [CandidatoInv] }
 private struct TextoReview: Decodable { var fecha: String; var texto: String }
-private struct ResultadoActivo: Decodable { var id: String; var fallos: [String] }
 private struct ResultadoPrecios: Decodable { var fallos: [String] }
 
 /// Cifras de dinero como en la web: «1.234,56 €», «+52,16 €», «+25,82 %».
@@ -380,89 +394,6 @@ final class DatosInversiones {
 
     func quitaAviso() { aviso = nil }
 
-    // MARK: operaciones
-
-    /// Nueva (sin id) o cambiada. Sin red se queda en la cola y sale sola.
-    func guardaOperacion(_ o: [String: Any]) async -> Bool {
-        do {
-            let r = try await API.escribeOEncola("/api/inversiones/operacion", json: o)
-            Haptica.shared.toca(.marcar)
-            if r == nil {
-                avisa(API.avisoEncolado)
-            } else {
-                avisa(o["id"] == nil ? "Apuntada" : "Operación cambiada")
-                await carga()
-            }
-            return true
-        } catch {
-            avisa("No se ha guardado: \(error.localizedDescription)", error: true)
-            return false
-        }
-    }
-
-    func borraOperacion(_ o: OperacionInv) async {
-        do {
-            let r = try await API.escribeOEncola("/api/inversiones/operacion/borra", json: ["id": o.id])
-            guard let r, let vieja = try? JSONSerialization.jsonObject(with: r) as? [String: Any] else {
-                avisa("Borrada. Se enviará en cuanto haya conexión")
-                return
-            }
-            await carga()
-            avisa("Operación borrada", deshacer: { [weak self] in
-                do {
-                    _ = try await API.datos("/api/inversiones/operacion", metodo: "POST", json: vieja)
-                    await self?.carga()
-                } catch {
-                    self?.avisa("No se ha podido deshacer: \(error.localizedDescription)", error: true)
-                }
-            })
-        } catch {
-            avisa("No se ha borrado: \(error.localizedDescription)", error: true)
-        }
-    }
-
-    // MARK: activos
-
-    func busca(_ q: String) async throws -> [CandidatoInv] {
-        let texto = q.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard texto.count >= 2 else { return [] }
-        var permitidos = CharacterSet.urlQueryAllowed
-        permitidos.remove(charactersIn: "&+=?#")
-        let cod = texto.addingPercentEncoding(withAllowedCharacters: permitidos) ?? texto
-        let r = try await API.datos("/api/inversiones/busca?q=\(cod)")
-        return try JSONDecoder().decode(ListaCandidatos.self, from: r).candidatos
-    }
-
-    /// Devuelve el id con el que ha quedado, o nil si no se ha guardado. Baja sus precios (necesita red).
-    func guardaActivo(_ a: [String: Any]) async -> String? {
-        do {
-            let r = try await API.datos("/api/inversiones/activo", metodo: "POST", json: a)
-            let res = try JSONDecoder().decode(ResultadoActivo.self, from: r)
-            if res.fallos.isEmpty {
-                avisa("Activo guardado")
-            } else {
-                avisa("Guardado, pero Yahoo no da precios de \(a["simbolo"] as? String ?? "ese símbolo"): revísalo", error: true)
-            }
-            await carga()
-            return res.id
-        } catch {
-            avisa("No se ha guardado: \(error.localizedDescription)", error: true)
-            return nil
-        }
-    }
-
-    func borraActivo(_ id: String) async -> Bool {
-        do {
-            _ = try await API.datos("/api/inversiones/activo/borra", metodo: "POST", json: ["id": id])
-            avisa("Activo borrado")
-            await carga()
-            return true
-        } catch {
-            avisa(error.localizedDescription, error: true)
-            return false
-        }
-    }
-
     func actualizaPrecios() async {
         do {
             let r = try await API.datos("/api/inversiones/precios", metodo: "POST", json: [String: Any]())
@@ -482,13 +413,20 @@ final class DatosInversiones {
     // MARK: perfil
 
     func guardaPerfil(_ p: PerfilInv) async -> Bool {
-        let cuerpo: [String: Any] = [
+        var cuerpo: [String: Any] = [
             "edad": p.edad.map { $0 as Any } ?? NSNull(), "horizonte": p.horizonte, "objetivo": p.objetivo,
             "aportacion": p.aportacion, "estable": p.estable.map { $0 as Any } ?? NSNull(), "emergencia": p.emergencia,
             "tolerancia": p.tolerancia, "caida": p.caida, "broker": p.broker, "referencia": p.referencia, "notas": p.notas,
             "regimen": p.regimen ?? "comun", "perdidas_previas": p.perdidasPrevias ?? 0, "intereses": p.intereses ?? [:],
         ]
-        let cambiaReferencia = p.referencia.uppercased() != inf?.perfil.referencia
+        let sinc = inf?.sincronizada == true
+        if sinc, let r = p.riesgo {   // tolerancia, horizonte, caída y referencia: los de invest
+            for k in ["horizonte", "tolerancia", "caida", "referencia"] { cuerpo[k] = nil }
+            if r != inf?.perfil.riesgo {
+                cuerpo["riesgo"] = ["nivel": r.nivel, "horizonte": r.horizonte, "caida": r.caida, "max_empresa": r.maxEmpresa]
+            }
+        }
+        let cambiaReferencia = !sinc && p.referencia.uppercased() != inf?.perfil.referencia
         do {
             _ = try await API.datos("/api/inversiones/perfil", metodo: "POST", json: cuerpo)
             if cambiaReferencia {   // sin los precios de la referencia nueva no hay comparación

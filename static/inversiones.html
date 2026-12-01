@@ -73,9 +73,8 @@
   form.rejilla label.ancho { grid-column: 1 / -1; }
   form.rejilla .c-campo { width: 100%; min-width: 0; }
   .botones { display: flex; gap: 8px; flex-wrap: wrap; grid-column: 1 / -1; }
-  .cands { display: grid; gap: 6px; grid-column: 1 / -1; }
-  .cands button { text-align: left; justify-content: flex-start; height: auto; padding: 8px 12px; white-space: normal; }
-  .cands button small { color: var(--suave); margin-left: 6px; }
+  .sync { margin: 0 2px; }
+  .sync a { color: var(--acento); }
   .op { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 9px 4px; border-top: 1px solid var(--linea); font-size: var(--t-texto); }
   .op:first-child { border-top: 0; }
   .lista-pl .op { grid-template-columns: minmax(0, 1fr) auto auto; }
@@ -121,34 +120,6 @@
   .md h2:first-child { margin-top: 0; }
   .md h3 { margin: 18px 0 6px; font-size: var(--t-destacado); }
   .md h4 { margin: 14px 0 4px; font-size: var(--t-texto); }
-  /* Explorar */
-  .ex-cab { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .huecos { display: grid; gap: 8px; margin-top: 10px; }
-  .hueco { padding: 8px 10px; border-radius: 10px; background: var(--acento-suave); }
-  .hueco b { display: block; color: var(--acento); }
-  .idea { display: grid; gap: 8px; }
-  .idea.descarta { opacity: .55; }
-  .idea .tit { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-  .idea .tit h3 { margin: 0; font-size: var(--t-destacado); }
-  .idea .cod { font-size: var(--t-pequeno); color: var(--suave); font-variant-numeric: tabular-nums; }
-  .chip { font-size: var(--t-etiqueta); font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--linea); color: var(--suave); }
-  .chip.tema { background: var(--acento-suave); color: var(--acento); }
-  .riesgo { display: inline-flex; gap: 3px; align-items: center; font-size: var(--t-pequeno); color: var(--suave); }
-  .riesgo i { width: 7px; height: 7px; border-radius: 50%; background: var(--linea); }
-  .riesgo i.on { background: var(--peligro); }
-  .idea .gancho { margin: 0; font-weight: 550; }
-  .idea .tu { margin: 0; color: var(--suave); }
-  .idea details { border-top: 1px solid var(--linea); padding-top: 6px; }
-  .idea summary { cursor: pointer; color: var(--acento); font-size: var(--t-pequeno); font-weight: 600; }
-  .idea dl { margin: 8px 0 0; display: grid; gap: 8px; }
-  .idea dt { font-size: var(--t-etiqueta); font-weight: 650; text-transform: uppercase; letter-spacing: .04em; color: var(--suave); }
-  .idea dd { margin: 2px 0 0; line-height: 1.5; }
-  .idea dd.contra { border-left: 3px solid var(--peligro); padding-left: 8px; }
-  .idea .acc { display: flex; gap: 6px; flex-wrap: wrap; }
-  .idea .acc .c-btn[aria-pressed="true"] { background: var(--acento); color: var(--acento-texto); border-color: var(--acento); }
-  .compara { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; }
-  .compara input { min-width: 0; font: inherit; padding: .5rem .6rem; border-radius: 10px; border: 1px solid var(--linea); background: transparent; color: inherit; }
-  @media (max-width: 560px) { .compara { grid-template-columns: 1fr; } }
   .md p, .md ul, .md ol { margin: 8px 0; }
   .md ul, .md ol { padding-left: 22px; }
   .md li { margin: 3px 0; }
@@ -201,12 +172,10 @@
 
   <div class="c-seg" role="tablist" aria-label="Secciones" id="pestanas">
     <button role="tab" data-v="cartera">Cartera</button>
-    <button role="tab" data-v="operaciones">Operaciones</button>
     <button role="tab" data-v="planes">Planes</button>
     <button role="tab" data-v="mercado">Mercado</button>
     <button role="tab" data-v="impuestos">Impuestos</button>
     <button role="tab" data-v="review">Review</button>
-    <button role="tab" data-v="explorar">Explorar</button>
     <button role="tab" data-v="pregunta">Pregunta</button>
     <button role="tab" data-v="perfil">Perfil</button>
   </div>
@@ -219,6 +188,7 @@
       <div class="kpi c-carta"><small>Hoy</small><b id="k-dia">—</b><small id="k-dia-s"></small></div>
       <div class="kpi c-carta"><small>Metido (neto)</small><b id="k-met">—</b><small id="k-met-s"></small></div>
     </div>
+    <p class="nota-p sync" id="sync" hidden></p>
 
     <section class="carta c-carta nomires" id="c-nomires" hidden>
       <div><h2 style="margin:0">Hoy no toca mirar</h2><p class="nota-p" id="nomires-txt"></p></div>
@@ -268,55 +238,6 @@
   </section>
 
   <!-- OPERACIONES -->
-  <section class="vista" id="v-operaciones" hidden>
-    <section class="carta c-carta">
-      <h2 id="t-op">Apuntar operación</h2>
-      <form class="rejilla" id="f-op">
-        <input type="hidden" name="id">
-        <label>Activo<select class="c-campo" name="activo" required></select></label>
-        <label>Tipo<select class="c-campo" name="tipo"><option value="compra">Compra</option><option value="venta">Venta</option><option value="dividendo">Dividendo</option></select></label>
-        <label>Fecha<input class="c-campo" type="date" name="fecha" required></label>
-        <label data-no-div>Participaciones<input class="c-campo" name="cantidad" inputmode="decimal" placeholder="3,25" autocomplete="off"></label>
-        <label><span id="l-precio">Precio por participación (€)</span><input class="c-campo" name="precio" inputmode="decimal" required placeholder="118,40" autocomplete="off"></label>
-        <label data-no-div>Comisión (€)<input class="c-campo" name="comision" inputmode="decimal" placeholder="1" autocomplete="off"></label>
-        <label class="ancho">Nota<input class="c-campo" name="nota" maxlength="200" placeholder="Opcional: plan de ahorro, aportación extra…" autocomplete="off"></label>
-        <div class="botones">
-          <button class="c-btn pri" type="submit">Guardar</button>
-          <button class="c-btn" type="button" id="b-op-cancela" hidden>Cancelar</button>
-          <span class="nota-p" id="op-total" style="margin:auto 0"></span>
-        </div>
-      </form>
-    </section>
-
-    <section class="carta c-carta" id="c-activo" hidden>
-      <h2 id="t-activo">Activo nuevo</h2>
-      <form class="rejilla" id="f-activo">
-        <input type="hidden" name="id">
-        <label class="ancho">Busca por ISIN, ticker o nombre<input class="c-campo" name="q" type="search" placeholder="IE00BK5BQT80 · VWCE · Vanguard All-World" autocomplete="off"></label>
-        <div class="cands" id="cands"></div>
-        <label>Símbolo de Yahoo<input class="c-campo" name="simbolo" required placeholder="VWCE.DE" autocomplete="off"></label>
-        <label>Nombre<input class="c-campo" name="nombre" maxlength="120" autocomplete="off"></label>
-        <label>ISIN<input class="c-campo" name="isin" maxlength="12" autocomplete="off"></label>
-        <label>Tipo<select class="c-campo" name="tipo">
-          <option value="etf">ETF</option><option value="fondo">Fondo indexado</option><option value="accion">Acción</option>
-          <option value="cripto">Cripto</option><option value="bono">Renta fija</option><option value="liquidez">Liquidez</option><option value="otro">Otro</option>
-        </select></label>
-        <label>TER (%)<input class="c-campo" name="ter" inputmode="decimal" placeholder="0,22" autocomplete="off"></label>
-        <label class="ancho">Qué papel cumple en tu cartera<input class="c-campo" name="papel" maxlength="200" placeholder="Núcleo global, apuesta por tecnología, liquidez…" autocomplete="off"></label>
-        <div class="botones">
-          <button class="c-btn pri" type="submit">Guardar activo</button>
-          <button class="c-btn" type="button" id="b-activo-cancela">Cancelar</button>
-          <button class="c-btn peligro" type="button" id="b-activo-borra" hidden>Borrar activo</button>
-        </div>
-      </form>
-    </section>
-
-    <section class="carta c-carta">
-      <h2>Historial</h2>
-      <div id="ops"></div>
-    </section>
-  </section>
-
   <!-- PLANES: presupuesto (de gastos), planes de ahorro, alertas y avisos -->
   <section class="vista" id="v-planes" hidden>
     <section class="carta c-carta presu-inv">
@@ -439,29 +360,6 @@
     </section>
   </section>
 
-  <!-- EXPLORAR -->
-  <section class="vista" id="v-explorar" hidden>
-    <section class="carta c-carta">
-      <div class="ex-cab">
-        <h2 style="margin:0">Ideas para estudiar</h2>
-        <button class="c-btn pri" id="b-explorar" type="button">Ideas nuevas</button>
-      </div>
-      <p class="nota-p">Temas, fondos y empresas que encajan con tu perfil y con lo que le falta a tu cartera, cada uno con el porqué, el mejor argumento en contra y cómo se compraría. Llegan el primer sábado de cada mes (o cuando las pidas). Lo que respondas a cada idea afina las siguientes. Son cosas para estudiar, no órdenes de compra.</p>
-      <div class="fechas" id="ex-fechas"></div>
-    </section>
-    <div id="explorar"></div>
-    <section class="carta c-carta">
-      <h2>Comparar dos fondos o acciones</h2>
-      <p class="nota-p">Costes, qué llevan dentro, cuánto se solapan entre sí y con tu cartera, impuestos en España y cuál te encaja mejor. Nombre, ticker o ISIN.</p>
-      <form id="f-compara" class="compara">
-        <input id="ca" placeholder="p. ej. IE00B4L5Y983" aria-label="Primero" maxlength="80">
-        <input id="cb" placeholder="p. ej. VWCE" aria-label="Segundo" maxlength="80">
-        <button class="c-btn pri" id="b-compara">Comparar</button>
-      </form>
-    </section>
-    <div id="comparas"></div>
-  </section>
-
   <!-- PREGUNTA -->
   <section class="vista" id="v-pregunta" hidden>
     <section class="carta c-carta">
@@ -488,6 +386,18 @@
       </form>
     </section>
 
+    <section class="carta c-carta" id="c-riesgo" hidden>
+      <h2>Perfil de riesgo</h2>
+      <p class="nota-p" style="margin:0 0 12px">El mismo que usa el comité de invest: cambiarlo aquí lo cambia allí.</p>
+      <form class="rejilla" id="f-riesgo">
+        <label>Tolerancia al riesgo<select class="c-campo" name="nivel"><option value="1">1 · Muy baja</option><option value="2">2 · Baja</option><option value="3">3 · Media</option><option value="4">4 · Alta</option><option value="5">5 · Muy alta</option></select></label>
+        <label>Horizonte (años)<input class="c-campo" name="horizonte" inputmode="numeric" autocomplete="off"></label>
+        <label>Caída que aguantarías sin vender (%)<input class="c-campo" name="caida" inputmode="decimal" autocomplete="off"></label>
+        <label>Máximo en una sola empresa (%)<input class="c-campo" name="max_empresa" inputmode="decimal" autocomplete="off"></label>
+        <div class="botones"><button class="c-btn pri" type="submit">Guardar</button></div>
+      </form>
+    </section>
+
     <section class="carta c-carta">
       <h2>Tu contexto</h2>
       <p class="nota-p" style="margin:0 0 12px">Lo lee la review del domingo. Lo que dejes vacío lo supondrá y te lo preguntará.</p>
@@ -495,13 +405,13 @@
         <label>Edad<input class="c-campo" name="edad" inputmode="numeric"></label>
         <label>Aportación mensual (€)<input class="c-campo" name="aportacion" inputmode="decimal"></label>
         <label>¿Es estable?<select class="c-campo" name="estable"><option value="">Sin decir</option><option value="si">Sí</option><option value="no">No</option></select></label>
-        <label>Horizonte<input class="c-campo" name="horizonte" placeholder="10+ años" autocomplete="off"></label>
+        <label data-local>Horizonte<input class="c-campo" name="horizonte" placeholder="10+ años" autocomplete="off"></label>
         <label class="ancho">Objetivo<input class="c-campo" name="objetivo" placeholder="Crecimiento a largo plazo, entrada de un piso en 2032…" autocomplete="off"></label>
         <label>Fondo de emergencia<input class="c-campo" name="emergencia" placeholder="Sí, 6 meses de gastos" autocomplete="off"></label>
-        <label>Tolerancia al riesgo<select class="c-campo" name="tolerancia"><option value="">Sin decir</option><option>baja</option><option>media</option><option>alta</option></select></label>
-        <label>Caída que aguantarías sin vender<input class="c-campo" name="caida" placeholder="-30 %" autocomplete="off"></label>
+        <label data-local>Tolerancia al riesgo<select class="c-campo" name="tolerancia"><option value="">Sin decir</option><option>baja</option><option>media</option><option>alta</option></select></label>
+        <label data-local>Caída que aguantarías sin vender<input class="c-campo" name="caida" placeholder="-30 %" autocomplete="off"></label>
         <label>Broker(s)<input class="c-campo" name="broker" autocomplete="off"></label>
-        <label>Referencia para comparar<input class="c-campo" name="referencia" placeholder="VWCE.DE" autocomplete="off"></label>
+        <label data-local>Referencia para comparar<input class="c-campo" name="referencia" placeholder="VWCE.DE" autocomplete="off"></label>
         <label>Dónde tributas<select class="c-campo" name="regimen"><option value="comun">Régimen común (todas menos Navarra y País Vasco)</option><option value="foral">Navarra o País Vasco</option></select></label>
         <label><span id="l-intereses">Intereses de la cuenta (€)</span><input class="c-campo" name="intereses" inputmode="decimal" placeholder="0"></label>
         <label>Pérdidas de años anteriores sin compensar (€)<input class="c-campo" name="perdidas_previas" inputmode="decimal" placeholder="0"></label>
@@ -550,11 +460,11 @@ $("#toast-btn").onclick = async () => { $("#toast").removeAttribute("data-on"); 
 
 // ---------- pestañas (la elegida va en el #, así un enlace o recargar vuelve a ella) ----------
 function vista(v) {
-  if (!["cartera", "operaciones", "planes", "mercado", "impuestos", "review", "explorar", "pregunta", "perfil"].includes(v)) v = "cartera";
+  if (!["cartera", "planes", "mercado", "impuestos", "review", "pregunta", "perfil"].includes(v)) v = "cartera";
   document.querySelectorAll("#pestanas button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.v === v)));
   document.querySelectorAll(".vista").forEach(s => s.hidden = s.id !== `v-${v}`);
   history.replaceState(null, "", `${location.pathname}${location.search}#${v}`);
-  if (I) ({cartera: pintaCartera, operaciones: pintaOps, planes: pintaPlanes, mercado: pintaMercado, impuestos: pintaImpuestos, review: pintaReview, explorar: pintaExplorar, pregunta: pintaPreguntas, perfil: pintaPerfil})[v]();
+  if (I) ({cartera: pintaCartera, planes: pintaPlanes, mercado: pintaMercado, impuestos: pintaImpuestos, review: pintaReview, pregunta: pintaPreguntas, perfil: pintaPerfil})[v]();
 }
 $("#pestanas").onclick = e => { const b = e.target.closest("button"); if (b) vista(b.dataset.v); };
 
@@ -589,7 +499,18 @@ function leyenda(caja, items) {
 const eurCorto = v => Math.abs(v) >= 1e4 ? `${Math.round(v / 1000)}k €` : `${Math.round(v)} €`;
 
 // ---------- cartera ----------
+function pintaSync() {
+  const s = $("#sync"), x = I.invest;
+  s.hidden = !x;
+  if (!x) return;
+  if (!x.ok) { s.textContent = `${x.error}: enseño solo lo apuntado aquí.`; return; }
+  const prov = I.operaciones.filter(o => o.src !== "invest").length;
+  const a = Object.assign(el("a", null, x.nombre), {href: `https://invest.yagotg.dev/#/carteras/${encodeURIComponent(x.id)}`, target: "_blank", rel: "noopener"});
+  s.replaceChildren("Tu cartera real de invest: ", a, ` · ${x.operaciones} operaciones` +
+    (prov ? ` y ${prov} provisional${prov === 1 ? "" : "es"} (planes o fotos del bot) hasta que lleguen allí.` : ". Las operaciones se apuntan o se importan allí."));
+}
 function pintaCartera() {
+  pintaSync();
   const t = I.total, abiertas = I.posiciones.filter(p => p.cantidad > 0);
   $("#k-valor").textContent = eur(t.valor);
   $("#k-valor-s").textContent = abiertas.length ? `${abiertas.length} posici${abiertas.length === 1 ? "ón" : "ones"}` : "Sin posiciones";
@@ -697,10 +618,13 @@ function detalle(p, c) {
   const hist = Object.entries(I.historicos[p.simbolo] || {}).filter(([dia]) => dia >= new Date(Date.now() - 3 * 365 * 864e5).toLocaleDateString("sv"));
   const lz = el("div", "lienzo bajo"), cv = el("canvas"); cv.dataset.k = "g-det"; cv.setAttribute("role", "img"); cv.setAttribute("aria-label", `Precio de ${p.nombre}`);
   lz.append(cv);
-  const botones = el("div", "botones"), edita = el("button", "c-btn mini", "Editar activo"), compra = el("button", "c-btn mini", "Apuntar operación");
-  edita.onclick = e => { e.stopPropagation(); abreActivo(p); vista("operaciones"); };
-  compra.onclick = e => { e.stopPropagation(); vista("operaciones"); $("#f-op").activo.value = p.id; $("#f-op").cantidad.focus(); };
-  botones.append(compra, edita);
+  // las operaciones se apuntan en invest (01/12): de aquí, a su ficha
+  const botones = el("div", "botones");
+  if (p.invest) {
+    const a = Object.assign(el("a", "c-btn mini", "Ver en invest"), {href: `https://invest.yagotg.dev/#/c/${encodeURIComponent(p.invest)}`, target: "_blank", rel: "noopener"});
+    a.onclick = e => e.stopPropagation();
+    botones.append(a);
+  }
   d.append(datos, lz, el("div", "ley"), botones);
   requestAnimationFrame(() => {
     if (!hist.length) return;
@@ -739,126 +663,6 @@ $("#b-precios").onclick = async e => {
   try { const r = await api("/api/inversiones/precios", {}); if (r.fallos.length) toast(`No se pudo con: ${r.fallos.map(f => f.split(":")[0]).join(", ")}`); await cargar(); }
   catch (err) { toast(`No se pudo: ${err.message}`); }
   e.target.disabled = false; e.target.textContent = "Actualizar precios";
-};
-
-// ---------- operaciones ----------
-function pintaOps() {
-  const f = $("#f-op"), sel = f.activo, antes = sel.value;
-  sel.replaceChildren(...I.activos.map(a => Object.assign(el("option", null, `${a.nombre} (${a.simbolo})`), {value: a.id})),
-                      Object.assign(el("option", null, "+ Activo nuevo…"), {value: "__nuevo"}));
-  sel.value = I.activos.some(a => a.id === antes) ? antes : (I.activos[0]?.id || "__nuevo");
-  if (!f.fecha.value) f.fecha.value = hoyISO();
-  if (sel.value === "__nuevo" && !I.activos.length) abreActivo();
-  tipoOp();
-  const caja = $("#ops"), nombre = Object.fromEntries(I.activos.map(a => [a.id, a.nombre]));
-  const ops = [...I.operaciones].reverse();
-  if (!ops.length) { caja.replaceChildren(el("p", "vacio", "Sin operaciones todavía.")); return; }
-  caja.replaceChildren(...ops.map(o => {
-    const fila = el("div", "op"), total = o.tipo === "dividendo" ? o.precio : o.cantidad * o.precio + (o.tipo === "compra" ? o.comision : -o.comision);
-    const txt = o.tipo === "dividendo" ? `Dividendo · ${nombre[o.activo]}` : `${o.tipo === "compra" ? "Compra" : "Venta"} · ${nombre[o.activo]} · ${String(o.cantidad).replace(".", ",")} × ${eur(o.precio, o.precio < 10 ? 4 : 2)}`;
-    const s = el("span", null, txt); s.title = o.nota || txt;
-    const acc = el("span", "acc"), ed = el("button", "c-btn mini", "Editar"), bo = el("button", "c-btn mini peligro", "Borrar");
-    ed.onclick = () => editaOp(o);
-    bo.onclick = async () => {
-      try { const v = await api("/api/inversiones/operacion/borra", {id: o.id}); toast("Operación borrada", () => api("/api/inversiones/operacion", v)); cargar(); }
-      catch (e) { toast(`No se pudo: ${e.message}`); }
-    };
-    acc.append(ed, bo);
-    fila.append(el("time", null, corta(o.fecha)), s, el("b", o.tipo === "venta" || o.tipo === "dividendo" ? "sube" : "", (o.tipo === "compra" ? "−" : "+") + eur(total)), acc);
-    return fila;
-  }));
-}
-function tipoOp() {
-  const f = $("#f-op"), div = f.tipo.value === "dividendo";
-  f.querySelectorAll("[data-no-div]").forEach(l => l.hidden = div);
-  $("#l-precio").textContent = div ? "Importe neto cobrado (€)" : "Precio por participación (€)";
-  totalOp();
-}
-function totalOp() {
-  const f = $("#f-op"), c = num(f.cantidad.value), p = num(f.precio.value), k = num(f.comision.value) || 0;
-  $("#op-total").textContent = f.tipo.value !== "dividendo" && c && p ? `Total ${eur(c * p + (f.tipo.value === "compra" ? k : -k))}` : "";
-}
-$("#f-op").tipo.onchange = tipoOp;
-$("#f-op").oninput = totalOp;
-$("#f-op").activo.onchange = e => { if (e.target.value === "__nuevo") abreActivo(); };
-function editaOp(o) {
-  const f = $("#f-op");
-  for (const k of ["id", "activo", "tipo", "fecha", "nota"]) f[k].value = o[k] ?? "";
-  for (const k of ["cantidad", "precio", "comision"]) f[k].value = o[k] ? String(o[k]).replace(".", ",") : "";
-  $("#t-op").textContent = "Editar operación"; $("#b-op-cancela").hidden = false;
-  tipoOp(); f.scrollIntoView({behavior: "smooth", block: "center"});
-}
-function limpiaOp() {
-  const f = $("#f-op"), activo = f.activo.value;
-  f.reset(); f.activo.value = activo; f.fecha.value = hoyISO(); f.id.value = "";
-  $("#t-op").textContent = "Apuntar operación"; $("#b-op-cancela").hidden = true; tipoOp();
-}
-$("#b-op-cancela").onclick = limpiaOp;
-$("#f-op").onsubmit = async e => {
-  e.preventDefault();
-  const f = e.target;
-  if (f.activo.value === "__nuevo") { abreActivo(); return; }
-  const o = {id: f.id.value || undefined, activo: f.activo.value, tipo: f.tipo.value, fecha: f.fecha.value,
-             cantidad: num(f.cantidad.value), precio: num(f.precio.value), comision: num(f.comision.value) || 0, nota: f.nota.value};
-  if (o.tipo !== "dividendo" && !o.cantidad) { toast("Faltan las participaciones"); return; }
-  try { await api("/api/inversiones/operacion", o); toast(f.id.value ? "Operación cambiada" : "Apuntada"); limpiaOp(); cargar(); }
-  catch (err) { toast(`No se guardó: ${err.message}`); }
-};
-
-// activo nuevo o editar uno
-function abreActivo(a) {
-  const f = $("#f-activo");
-  f.reset(); $("#cands").replaceChildren();
-  for (const k of ["id", "simbolo", "nombre", "isin", "tipo", "papel"]) if (a) f[k].value = a[k] ?? "";
-  if (a) f.ter.value = a.ter == null ? "" : String(a.ter).replace(".", ",");
-  $("#t-activo").textContent = a ? `Editar ${a.nombre}` : "Activo nuevo";
-  $("#b-activo-borra").hidden = !a;
-  $("#c-activo").hidden = false;
-  (a ? f.papel : f.q).focus();
-}
-let busqueda;
-$("#f-activo").q.oninput = e => {
-  clearTimeout(busqueda);
-  const q = e.target.value.trim();
-  if (q.length < 2) { $("#cands").replaceChildren(); return; }
-  busqueda = setTimeout(async () => {
-    try {
-      const r = await api(`/api/inversiones/busca?q=${encodeURIComponent(q)}`);
-      if (e.target.value.trim() !== q) return;
-      $("#cands").replaceChildren(...(r.candidatos.length ? r.candidatos.map(c => {
-        const b = el("button", "c-btn"), s = el("small", null, `${c.bolsa}${/\.(DE|F|AS|PA|MI|MC|SG|MU|BE)$/.test(c.simbolo) ? " · EUR" : ""}`);
-        b.type = "button"; b.append(document.createTextNode(`${c.simbolo} — ${c.nombre}`), s);
-        b.onclick = () => {
-          const f = $("#f-activo");
-          f.simbolo.value = c.simbolo; f.nombre.value = c.nombre;
-          if (/^[A-Z]{2}[A-Z0-9]{9}\d$/i.test(q)) f.isin.value = q.toUpperCase();
-          f.tipo.value = {ETF: "etf", EQUITY: "accion", MUTUALFUND: "fondo", CRYPTOCURRENCY: "cripto"}[c.clase] || f.tipo.value;
-          $("#cands").replaceChildren(); f.ter.focus();
-        };
-        return b;
-      }) : [el("p", "vacio", "Yahoo no encuentra nada con eso.")]));
-    } catch (err) { $("#cands").replaceChildren(el("p", "vacio", `Sin búsqueda: ${err.message}`)); }
-  }, 450);
-};
-$("#b-activo-cancela").onclick = () => { $("#c-activo").hidden = true; if ($("#f-op").activo.value === "__nuevo") $("#f-op").activo.value = I.activos[0]?.id || "__nuevo"; };
-$("#b-activo-borra").onclick = async () => {
-  try { await api("/api/inversiones/activo/borra", {id: $("#f-activo").id.value}); $("#c-activo").hidden = true; toast("Activo borrado"); cargar(); }
-  catch (e) { toast(e.message); }
-};
-$("#f-activo").onsubmit = async e => {
-  e.preventDefault();
-  const f = e.target, boton = f.querySelector("[type=submit]");
-  const a = {id: f.id.value || undefined, simbolo: f.simbolo.value.trim(), nombre: f.nombre.value, isin: f.isin.value, tipo: f.tipo.value, ter: num(f.ter.value), papel: f.papel.value};
-  boton.disabled = true; boton.textContent = "Bajando precios…";
-  try {
-    const r = await api("/api/inversiones/activo", a);
-    if (r.fallos.length) toast(`Guardado, pero Yahoo no da precios de ${a.simbolo}: revisa el símbolo`);
-    else toast("Activo guardado");
-    $("#c-activo").hidden = true;
-    await cargar();
-    $("#f-op").activo.value = r.id; $("#f-op").cantidad.focus();
-  } catch (err) { toast(`No se guardó: ${err.message}`); }
-  boton.disabled = false; boton.textContent = "Guardar activo";
 };
 
 // ---------- review ----------
@@ -901,139 +705,6 @@ $("#f-pregunta").onsubmit = async e => {
   catch (err) { toast(err.message); }
   $("#b-preguntar").disabled = false;
   pintaPreguntas();
-};
-
-// ---------- Explorar (explorar.py): ideas del mes con lo que respondes a cada una ----------
-let exVista = null, relojExplorar = null;
-const TIPO_IDEA = {tema: "Tema", fondo: "Fondo / ETF", empresa: "Empresa"};
-const REAC = [["interesa", "Me interesa"], ["tengo", "Ya lo tengo"], ["descarta", "Descartar"]];
-async function pintaExplorar() {
-  clearTimeout(relojExplorar);
-  let d;
-  try { d = await api("/api/inversiones/explorar"); } catch (e) { $("#explorar").replaceChildren(el("p", "vacio", `No se pudo cargar: ${e.message}`)); return; }
-  const infs = d.informes;
-  if (!exVista || !infs.some(x => x.id === exVista)) exVista = infs[0]?.id;
-  $("#ex-fechas").replaceChildren(...infs.slice(0, 12).map(x => {
-    const b = el("button", "c-btn mini" + (x.id === exVista ? " pri" : ""), x.estado === "generando" ? "Pensando…" : corta(x.fecha));
-    b.type = "button"; b.setAttribute("aria-pressed", String(x.id === exVista));
-    b.onclick = () => { exVista = x.id; pintaExplorar(); };
-    return b;
-  }));
-  const pensando = infs.some(x => x.estado === "generando");
-  $("#b-explorar").disabled = pensando;
-  $("#b-explorar").textContent = pensando ? "Pensando… (unos minutos)" : "Ideas nuevas";
-  const inf = infs.find(x => x.id === exVista), caja = $("#explorar");
-  if (!inf) caja.replaceChildren(el("p", "vacio", "Aún no hay ideas. Pide las primeras: tarda unos minutos porque busca datos de hoy en la web."));
-  else if (inf.estado === "generando") caja.replaceChildren(el("p", "vacio", "Buscando ideas que encajen contigo… puedes irte y volver."));
-  else if (inf.estado === "error") caja.replaceChildren(el("p", "vacio", inf.error || "No salió"));
-  else caja.replaceChildren(...pintaInforme(inf, d.reacciones));
-  pintaComparas(d.comparas);
-  if ((pensando || d.comparas.some(p => p.estado === "pensando")) && location.hash === "#explorar") relojExplorar = setTimeout(pintaExplorar, 4000);
-}
-function pintaInforme(inf, reac) {
-  const out = [];
-  const cab = el("section", "carta c-carta");
-  cab.append(el("h2", null, "Este mes"), el("p", null, inf.resumen));
-  if (inf.huecos?.length) {
-    const h = el("div", "huecos");
-    h.append(...inf.huecos.map(x => { const d = el("div", "hueco"); d.append(el("b", null, x.t), el("span", null, x.por_que)); return d; }));
-    cab.append(el("h3", null, "Lo que le falta a tu cartera"), h);
-  }
-  out.push(cab);
-  // lo descartado, al final
-  const ideas = [...inf.ideas].sort((a, b) => (reac[a.id]?.estado === "descarta") - (reac[b.id]?.estado === "descarta"));
-  for (const i of ideas) out.push(tarjetaIdea(i, reac[i.id]));
-  if (inf.seguimiento?.length) {
-    const s = el("section", "carta c-carta");
-    s.append(el("h2", null, "Lo que te interesó: qué ha pasado"));
-    for (const x of inf.seguimiento) {
-      const p = el("p"); p.append(el("b", null, `${x.nombre} ${x.sigue ? "· sigue en pie" : "· ya no lo veo"}: `), x.que_ha_pasado);
-      s.append(p);
-    }
-    out.push(s);
-  }
-  if (inf.aprender) {
-    const a = el("section", "carta c-carta");
-    a.append(el("h2", null, `Para aprender: ${inf.aprender.titulo}`), el("p", null, inf.aprender.texto));
-    out.push(a);
-  }
-  return out;
-}
-function tarjetaIdea(i, r) {
-  const c = el("section", "carta c-carta idea" + (r?.estado === "descarta" ? " descarta" : ""));
-  const tit = el("div", "tit");
-  tit.append(el("span", "chip" + (i.tipo === "tema" ? " tema" : ""), TIPO_IDEA[i.tipo]), el("h3", null, i.nombre));
-  const cod = [i.ticker, i.isin].filter(Boolean).join(" · ");
-  if (cod) tit.append(el("span", "cod", cod));
-  const rg = el("span", "riesgo"); rg.title = `Riesgo ${i.riesgo} de 5`;
-  rg.append("riesgo ", ...[1, 2, 3, 4, 5].map(n => el("i", n <= i.riesgo ? "on" : "")));
-  if (i.horizonte) rg.append(` · ${i.horizonte}`);
-  tit.append(rg);
-  c.append(tit, el("p", "gancho", i.gancho), el("p", "tu", i.por_que_tu));
-  const det = el("details"), dl = el("dl");
-  det.append(el("summary", null, "La tesis, el argumento en contra y cómo se compraría"));
-  const fila = (t, v, cls) => { if (!v || (Array.isArray(v) && !v.length)) return; const dd = el("dd", cls);
-    if (Array.isArray(v)) { const ul = el("ul"); ul.append(...v.map(x => el("li", null, x))); dd.append(ul); } else dd.textContent = v;
-    dl.append(el("dt", null, t), dd); };
-  fila("La tesis", i.tesis); fila("En contra", i.contra, "contra"); fila("Riesgos", i.riesgos); fila("Cómo tenerlo", i.como);
-  fila("En tu cartera", i.encaje); fila("Qué vigilar", i.senales); fila("Un dato de hoy", i.dato);
-  if (i.fuentes?.length) {
-    const dd = el("dd");
-    i.fuentes.forEach((u, k) => { const a = el("a", null, (() => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } })());
-      a.href = u; a.target = "_blank"; a.rel = "noopener"; dd.append(...(k ? [" · "] : []), a); });
-    dl.append(el("dt", null, "Fuentes"), dd);
-  }
-  det.append(dl);
-  c.append(det);
-  const acc = el("div", "acc");
-  for (const [k, t] of REAC) {
-    const b = el("button", "c-btn mini", t); b.type = "button"; b.setAttribute("aria-pressed", String(r?.estado === k));
-    b.onclick = async () => {
-      const quitar = r?.estado === k;
-      let nota = "";
-      if (k === "descarta" && !quitar) nota = prompt("¿Por qué no? (opcional: ayuda a afinar las próximas)") ?? "";
-      try { await api("/api/inversiones/explorar/reaccion", {id: i.id, estado: quitar ? "" : k, nota}); } catch (e) { toast(e.message); }
-      pintaExplorar();
-    };
-    acc.append(b);
-  }
-  const prof = el("button", "c-btn mini", "Profundizar"); prof.type = "button";
-  prof.onclick = async () => {
-    try { await api("/api/inversiones/pregunta", {q: `Profundiza en «${i.nombre}»${cod ? ` (${cod})` : ""} para mí: cómo funciona por dentro, si de verdad encaja con mi cartera y mi perfil, qué % tendría sentido, cómo lo compraría con mi broker y qué tendría que pasar para descartarlo.`}); vista("pregunta"); }
-    catch (e) { toast(e.message); }
-  };
-  acc.append(prof);
-  if (r?.nota) acc.append(el("span", "cod", `Motivo: ${r.nota}`));
-  c.append(acc);
-  return c;
-}
-function pintaComparas(l) {
-  $("#comparas").replaceChildren(...l.map(p => {
-    const c = el("section", "carta c-carta qa"), r = el("article", "md"), meta = el("div", "meta");
-    if (p.estado === "pensando") r.append(el("p", "vacio", "Comparando… (busca los datos de hoy)"));
-    else if (p.estado === "error") r.append(el("p", "vacio", p.r));
-    else md(r, p.r);
-    meta.append(el("span", null, p.cuando.replace("T", " · ")));
-    const x = el("button", "c-btn mini", "Borrar"); x.type = "button";
-    x.onclick = async () => { await api("/api/inversiones/pregunta/borra", {id: p.id}); pintaExplorar(); };
-    meta.append(x);
-    c.append(el("p", "q", p.titulo || p.q), r, meta);
-    return c;
-  }));
-}
-$("#b-explorar").onclick = async () => {
-  $("#b-explorar").disabled = true;
-  try { const x = await api("/api/inversiones/explorar/genera", {}); exVista = x.id; } catch (e) { toast(e.message); }
-  pintaExplorar();
-};
-$("#f-compara").onsubmit = async e => {
-  e.preventDefault();
-  const a = $("#ca").value.trim(), b = $("#cb").value.trim();
-  if (!a || !b) return toast("Pon los dos");
-  $("#b-compara").disabled = true;
-  try { await api("/api/inversiones/compara", {a, b}); $("#ca").value = ""; $("#cb").value = ""; } catch (err) { toast(err.message); }
-  $("#b-compara").disabled = false;
-  pintaExplorar();
 };
 
 async function pintaReview() {
@@ -1231,6 +902,13 @@ $("#mercado-f").onchange = e => pintaMercado(e.target.value);
 function pintaPerfil() {
   const f = $("#f-perfil"), p = I.perfil;
   fnm.no_mires.checked = !!p.no_mires; fnm.dia_mirar.value = String(p.dia_mirar ?? 6);
+  const sync = !!I.invest?.ok;   // tolerancia, horizonte, caída y referencia: de invest (01/12)
+  f.querySelectorAll("[data-local]").forEach(l => l.hidden = sync);
+  $("#c-riesgo").hidden = !sync;
+  if (sync && p.riesgo) {
+    const r = $("#f-riesgo"), pc = n => String(Math.round(n * 1000) / 10).replace(".", ",");
+    r.nivel.value = String(p.riesgo.nivel); r.horizonte.value = p.riesgo.horizonte; r.caida.value = pc(p.riesgo.caida); r.max_empresa.value = pc(p.riesgo.max_empresa);
+  }
   for (const k of ["edad", "horizonte", "objetivo", "emergencia", "tolerancia", "caida", "broker", "referencia", "notas", "regimen"]) f[k].value = p[k] ?? "";
   f.perdidas_previas.value = p.perdidas_previas ? String(p.perdidas_previas).replace(".", ",") : "";
   const ej = String(I.declaracion.ejercicio), int = (p.intereses || {})[ej];
@@ -1241,17 +919,25 @@ function pintaPerfil() {
 }
 $("#f-perfil").onsubmit = async e => {
   e.preventDefault();
-  const f = e.target, p = Object.fromEntries(["edad", "horizonte", "objetivo", "emergencia", "tolerancia", "caida", "broker", "referencia", "notas", "regimen"].map(k => [k, f[k].value]));
+  const f = e.target, sync = !!I.invest?.ok;
+  const p = Object.fromEntries(["edad", "objetivo", "emergencia", "broker", "notas", "regimen", ...(sync ? [] : ["horizonte", "tolerancia", "caida", "referencia"])].map(k => [k, f[k].value]));
   p.perdidas_previas = num(f.perdidas_previas.value) || 0;
   p.intereses = {...(I.perfil.intereses || {}), [String(I.declaracion.ejercicio)]: num(f.intereses.value) || 0};
   p.aportacion = num(f.aportacion.value) || 0;
   p.estable = f.estable.value === "si" ? true : f.estable.value === "no" ? false : null;
   try {
-    const cambiaRef = p.referencia.trim().toUpperCase() !== I.perfil.referencia;
+    const cambiaRef = !sync && p.referencia.trim().toUpperCase() !== I.perfil.referencia;
     await api("/api/inversiones/perfil", p);
     if (cambiaRef) await api("/api/inversiones/precios", {});
     toast("Perfil guardado"); cargar();
   } catch (err) { toast(`No se guardó: ${err.message}`); }
+};
+
+$("#f-riesgo").onsubmit = async e => {
+  e.preventDefault();
+  const r = e.target, riesgo = {nivel: +r.nivel.value, horizonte: num(r.horizonte.value), caida: (num(r.caida.value) ?? 0) / 100, max_empresa: (num(r.max_empresa.value) ?? 0) / 100};
+  try { await api("/api/inversiones/perfil", {riesgo}); toast("Guardado (también en invest)"); cargar(); }
+  catch (err) { toast(`No se guardó: ${err.message}`); }
 };
 
 // ---------- planes de ahorro, alertas, presupuesto y avisos ----------

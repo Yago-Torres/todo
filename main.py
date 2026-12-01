@@ -24,7 +24,6 @@ import rutas
 import guias
 import inversiones
 import mercado
-import explorar
 import uso
 import charla
 import anio
@@ -2532,8 +2531,7 @@ def contexto_yo():
         return {"posiciones": [{"n": x["nombre"], "tipo": x["tipo"], "peso": x["peso"],
                                 **({"rent": x.get("rent")} if inf["mirar"] else {})} for x in inf["posiciones"] if x["cantidad"] > 0],
                 "planes": inf["planes"], "perfil": {k: inf["perfil"].get(k) for k in ("horizonte", "objetivo", "aportacion", "tolerancia")},
-                "no_mires": not inf["mirar"],
-                "explorar": (explorar.lee()["informes"] or [{}])[0].get("resumen")}
+                "no_mires": not inf["mirar"]}
 
     return {
         "habitos": trozo(habitos), "plan_y_sesiones": trozo(plan), "hecho_14_dias": trozo(hecho), "semanas": trozo(semanas),
@@ -3334,6 +3332,8 @@ def inv_operacion(o: dict, todo_sesion: str = Cookie(None), authorization: str =
     exige(todo_sesion, authorization)
     o = dct(o)
     o["id"] = inversiones._id(o.get("id")) or f"op{int(time.time() * 1000)}"
+    if o["id"].startswith("inv-"):
+        raise HTTPException(400, "Esa operación es de invest: cámbiala allí")
 
     def pon(d):
         d["operaciones"] = [x for x in d["operaciones"] if x["id"] != o["id"]] + [o]
@@ -3347,6 +3347,8 @@ def inv_operacion(o: dict, todo_sesion: str = Cookie(None), authorization: str =
 def inv_borra_operacion(o: dict, todo_sesion: str = Cookie(None), authorization: str = Header(None)):
     exige(todo_sesion, authorization)
     i = str(dct(o).get("id") or "")
+    if i.startswith("inv-"):
+        raise HTTPException(400, "Esa operación es de invest: bórrala allí")
 
     def quita(d):
         viejas = [x for x in d["operaciones"] if x["id"] == i]
@@ -3418,9 +3420,23 @@ def inv_borra_alerta(x: dict, todo_sesion: str = Cookie(None), authorization: st
 @app.post("/api/inversiones/perfil")
 def inv_perfil(p: dict, todo_sesion: str = Cookie(None), authorization: str = Header(None)):
     exige(todo_sesion, authorization)
+    p = dct(p)
+    riesgo = p.pop("riesgo", None)
+    for k in ("invest", "tolerancia", "caida"):   # el perfil de riesgo va en «riesgo»; de qué cartera, solo a mano
+        p.pop(k, None)
+    if riesgo is not None:
+        if not isinstance(riesgo, dict):
+            raise HTTPException(400, "riesgo: {nivel, horizonte, caida, max_empresa}")
+        try:
+            inversiones.guarda_riesgo(riesgo)
+        except OSError as e:
+            raise HTTPException(502, f"No he podido guardarlo en invest: {e}")
 
     def pon(d):
-        d["perfil"] = {**d["perfil"], **dct(p)}
+        if d["perfil"]["invest"]["usuario"]:   # la referencia y el horizonte salen de invest
+            p.pop("referencia", None)
+            p.pop("horizonte", None)
+        d["perfil"] = {**d["perfil"], **p}
     _inv_cambia(pon)
     return inversiones.lee()["perfil"]
 
@@ -3469,53 +3485,6 @@ def inv_pregunta_borra(d: dict, todo_sesion: str = Cookie(None), authorization: 
     exige(todo_sesion, authorization)
     inversiones.borra_pregunta(str(d.get("id") or ""))
     return {"ok": True}
-
-
-# ---------- Explorar (explorar.py): ideas del mes que estudiar, con lo que respondes a cada una ----------
-@app.get("/api/inversiones/explorar")
-def inv_explorar(todo_sesion: str = Cookie(None), authorization: str = Header(None)):
-    exige(todo_sesion, authorization)
-    d = explorar.lee()
-    comparas = [x for x in inversiones.preguntas() if x.get("tipo") == "compara"]
-    return {**d, "comparas": comparas}
-
-
-@app.post("/api/inversiones/explorar/genera")
-def inv_explorar_genera(todo_sesion: str = Cookie(None), authorization: str = Header(None)):
-    exige(todo_sesion, authorization)
-    try:
-        return explorar.genera()
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-@app.post("/api/inversiones/explorar/reaccion")
-def inv_explorar_reaccion(d: dict, todo_sesion: str = Cookie(None), authorization: str = Header(None)):
-    """{id, estado: interesa|descarta|tengo|"" (quitar), nota?}"""
-    exige(todo_sesion, authorization)
-    try:
-        return {"reaccion": explorar.reacciona(str(d.get("id") or ""), str(d.get("estado") or ""), d.get("nota") or "")}
-    except KeyError:
-        raise HTTPException(404, "Esa idea ya no está")
-    except ValueError as e:
-        raise HTTPException(400, str(e))
-
-
-@app.post("/api/inversiones/explorar/borra")
-def inv_explorar_borra(d: dict, todo_sesion: str = Cookie(None), authorization: str = Header(None)):
-    exige(todo_sesion, authorization)
-    explorar.borra(str(d.get("id") or ""))
-    return {"ok": True}
-
-
-@app.post("/api/inversiones/compara")
-def inv_compara(d: dict, todo_sesion: str = Cookie(None), authorization: str = Header(None)):
-    """{a, b}: dos fondos, ETFs o acciones (nombre, ticker o ISIN). Va como una Pregunta de tipo «compara»."""
-    exige(todo_sesion, authorization)
-    try:
-        return explorar.compara(d.get("a"), d.get("b"))
-    except ValueError as e:
-        raise HTTPException(400, str(e))
 
 
 @app.get("/api/inversiones/review/{fecha}")

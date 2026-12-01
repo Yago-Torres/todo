@@ -1032,32 +1032,6 @@ def test_cubierto():
     print("cubierto ok")
 
 
-def test_explorar():
-    import explorar, tempfile
-    from pathlib import Path
-    explorar.FICHERO = Path(tempfile.mkdtemp()) / "explorar.json"
-    crudo = """Aquí va:
-```json
-{"resumen": "Todo en un ETF", "huecos": [{"t": "Nada en emergentes", "por_que": "0 %"}, {"x": 1}],
- "ideas": [{"tipo": "fondo", "nombre": "MSCI EM IMI", "isin": "ie00bkm4gz66", "riesgo": 9, "fuentes": ["https://a.es", "javascript:x"]},
-           {"tipo": "raro", "nombre": "Uranio"}, {"nombre": ""}],
- "aprender": {"titulo": "TER", "texto": "…"}}
-```"""
-    x = explorar.limpia_informe(explorar.saca_json(crudo))
-    assert [i["nombre"] for i in x["ideas"]] == ["MSCI EM IMI", "Uranio"] and x["ideas"][1]["tipo"] == "tema"
-    i = x["ideas"][0]
-    assert i["isin"] == "IE00BKM4GZ66" and i["riesgo"] == 5 and i["fuentes"] == ["https://a.es"] and len(x["huecos"]) == 1
-    explorar._guarda({"informes": [{"id": "e1", "fecha": "2026-11-20", "t": 0, "estado": "listo", **x}], "reacciones": {}})
-    assert explorar.reacciona(i["id"], "descarta", "muy volátil")["estado"] == "descarta"
-    try:
-        explorar.reacciona("nope", "interesa"); assert False
-    except KeyError:
-        pass
-    explorar.reacciona(i["id"], "")
-    assert explorar.lee()["reacciones"] == {}
-    print("explorar ok")
-
-
 def test_uso():
     import uso, tempfile
     from pathlib import Path
@@ -1637,6 +1611,37 @@ def test_inversiones():
     dc = inv.declaracion(dd, inv.fiscal(dd, pos, date(2027, 5, 1)), 300, date(2027, 5, 1))   # en mayo, la del año pasado con sus ventas
     assert dc["ejercicio"] == 2026 and dc["ventas"] and "pérdidas" in dc["obligado"] and "ya" in dc["estado"]
     assert inv.declaracion(dd, f, 300, hoy)["ventas"] is None   # en noviembre, la de este año
+    # la cartera real de invest (01/12): sus operaciones mandan, las provisionales de aquí se van cuando llegan allí
+    import json as _json
+    inv.INVEST = d / "invest"
+    inv.INVEST.mkdir()
+    (inv.INVEST / "carteras.json").write_text(_json.dumps([
+        {"id": "sim1", "autor": "yo", "tipo": "simulada", "referencia": "X", "ops": [{"id": "s", "tipo": "compra", "s": "ZZZ", "fecha": "2026-01-01", "cantidad": 1, "precio": 1}]},
+        {"id": "r1", "autor": "yo", "tipo": "real", "n": "TR", "referencia": "iwda.as", "ops": [
+            {"id": "aa1", "tipo": "compra", "s": "NVDA", "isin": "US67066G1040", "n": "NVIDIA", "fecha": "2026-11-17", "cantidad": 2, "precio": 100, "comision": 1},
+            {"id": "aa2", "tipo": "compra", "s": "BTC-EUR", "n": "Bitcoin", "fecha": "2026-11-30", "cantidad": 0.001, "precio": 50000, "comision": 1},
+            {"id": "aa3", "tipo": "dividendo", "s": "NVDA", "isin": "US67066G1040", "fecha": "2026-11-20", "importe": 3, "impuestos": 0.5},
+            {"id": "aa4", "tipo": "deposito", "fecha": "2026-11-01", "importe": 500}]}]))
+    (inv.INVEST / "u-yo.json").write_text(_json.dumps({"perfil": {"nivel": 4, "horizonte": 5, "caida": 0.7, "max_empresa": 0.25, "minimo": 50},
+                                                       "tesis": {"NVDA": {"texto": "IA en centros de datos"}}, "seguimiento": ["MSFT", 3]}))
+    inv.guarda({"perfil": {"invest": {"usuario": "yo"}},
+                "activos": [{"id": "nvd", "simbolo": "NVD.DE", "isin": "US67066G1040", "nombre": "NVIDIA", "tipo": "accion"}],
+                "operaciones": [{"id": "vieja", "fecha": "2026-11-18", "activo": "nvd", "tipo": "compra", "cantidad": 2, "precio": 105},   # ya está en invest
+                                {"id": "plan-p-2026-12", "fecha": "2026-12-01", "activo": "nvd", "tipo": "compra", "cantidad": 1, "precio": 100, "src": "plan"}]})
+    x = inv.lee()
+    assert x["invest"] == {"ok": True, "id": "r1", "nombre": "TR", "operaciones": 3}, x["invest"]
+    assert [a["id"] for a in x["activos"]] == ["nvd", "btc-eur"] and x["activos"][1]["tipo"] == "cripto" and x["activos"][0]["papel"] == "IA en centros de datos"
+    assert [o["id"] for o in x["operaciones"]] == ["inv-aa1", "inv-aa3", "inv-aa2", "plan-p-2026-12"], x["operaciones"]
+    assert next(o for o in x["operaciones"] if o["tipo"] == "dividendo")["precio"] == 2.5
+    assert x["perfil"]["referencia"] == "IWDA.AS" and x["perfil"]["riesgo"]["nivel"] == 4 and x["perfil"]["tolerancia"] == "alta"
+    assert inv.seguimiento_invest(x["perfil"]) == ["MSFT"]
+    inv.guarda(x)   # lo de invest no se copia aquí y la provisional que ya está allí se va
+    assert [o["id"] for o in inv.lee_local()["operaciones"]] == ["plan-p-2026-12"]
+    assert inv.guarda_riesgo({"nivel": 9, "caida": 0.5})["caida"] == 0.5
+    yo = _json.loads((inv.INVEST / "u-yo.json").read_text())
+    assert yo["perfil"]["caida"] == 0.5 and yo["perfil"]["nivel"] == 4 and yo["perfil"]["minimo"] == 50 and yo["tesis"]   # lo demás, intacto
+    inv.guarda({**inv.lee_local(), "perfil": {"invest": {"usuario": ""}}})
+    assert inv.lee()["invest"] is None and [o["id"] for o in inv.lee()["operaciones"]] == ["plan-p-2026-12"]
 
 
 if __name__ == "__main__":
@@ -1667,7 +1672,6 @@ if __name__ == "__main__":
     test_aparato()
     test_inversiones()
     test_cubierto()
-    test_explorar()
     test_uso()
     test_cobro_y_anio()
     test_fit()

@@ -1,6 +1,8 @@
 import SwiftUI
 
 /// La pestaña Perfil: tu contexto para la review del domingo. Lo que quede vacío, la review lo supone y lo pregunta.
+/// Sincronizada con invest (01/12), el perfil de riesgo es el del comité de invest (se guarda allí) y la referencia, la de
+/// tu cartera de invest.
 struct PerfilInversiones: View {
     let perfil: PerfilInv
     @State private var datos = DatosInversiones.shared
@@ -9,6 +11,10 @@ struct PerfilInversiones: View {
     @State private var aportacion = ""
     @State private var perdidas = ""
     @State private var intereses = ""
+    @State private var caida = ""
+    @State private var maxEmpresa = ""
+
+    private var sincronizada: Bool { datos.inf?.sincronizada == true && perfil.riesgo != nil }
 
     /// La declaración en la que estás: los intereses que se apuntan son de ese año.
     private var ejercicio: String { String(datos.inf?.declaracion?.ejercicio ?? Calendar.current.component(.year, from: Date())) }
@@ -21,6 +27,11 @@ struct PerfilInversiones: View {
         var i = perfil.intereses ?? [:]
         if let n = DineroES.numero(intereses), n > 0 { i[ejercicio] = n } else { i[ejercicio] = nil }
         x.intereses = i
+        if var r = x.riesgo {
+            if let c = DineroES.numero(caida) { r.caida = c / 100 }
+            if let m = DineroES.numero(maxEmpresa) { r.maxEmpresa = m / 100 }
+            x.riesgo = r
+        }
         // esto se guarda aparte, al tocarlo (NoMiresInvAjuste, MultasInvCarta): no cuenta como «sin guardar»
         x.noMires = perfil.noMires; x.diaMirar = perfil.diaMirar; x.multas = perfil.multas
         return x
@@ -44,15 +55,38 @@ struct PerfilInversiones: View {
                 eleccion("¿Es estable?", [(nil, "Sin decir"), (true, "Sí"), (false, "No")], $p.estable)
                 campo("Fondo de emergencia", "Sí, 6 meses de gastos", $p.emergencia)
             }
-            grupo("Objetivo y riesgo") {
-                campo("Horizonte", "10+ años", $p.horizonte)
-                campoLargo("Objetivo", "Crecimiento a largo plazo, entrada de un piso en 2032…", $p.objetivo)
-                eleccion("Tolerancia al riesgo", [("", "Sin decir"), ("baja", "Baja"), ("media", "Media"), ("alta", "Alta")], $p.tolerancia)
-                campo("Caída que aguantarías sin vender", "-30 %", $p.caida)
-            }
-            grupo("Cuentas") {
-                campo("Broker(s)", "Trade Republic", $p.broker)
-                campo("Referencia para comparar", "VWCE.DE", $p.referencia, mayusculas: true)
+            if sincronizada, p.riesgo != nil {
+                grupo("Perfil de riesgo (el de invest)") {
+                    eleccion("Tolerancia al riesgo", [(1, "1 · Muy baja"), (2, "2 · Baja"), (3, "3 · Media"), (4, "4 · Alta"), (5, "5 · Muy alta")],
+                             Binding(get: { p.riesgo?.nivel ?? 3 }, set: { p.riesgo?.nivel = $0 }))
+                    Stepper(value: Binding(get: { p.riesgo?.horizonte ?? 10 }, set: { p.riesgo?.horizonte = $0 }), in: 1...40) {
+                        Text("Horizonte: \(p.riesgo?.horizonte ?? 10) años").font(Tema.fuente(.texto)).foregroundStyle(Tema.texto)
+                    }
+                    .padding(.vertical, 4)
+                    campo("Caída que aguantarías (%)", "30", $caida, numero: true)
+                    campo("Máximo en una empresa (%)", "10", $maxEmpresa, numero: true)
+                    Text("Cambiarlo aquí lo cambia en el comité de invest. Compara con \(perfil.referencia), la referencia de tu cartera de invest.")
+                        .font(Tema.fuente(.pequeno)).foregroundStyle(Tema.suave)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 4)
+                }
+                grupo("Objetivo") {
+                    campoLargo("Objetivo", "Crecimiento a largo plazo, entrada de un piso en 2032…", $p.objetivo)
+                }
+                grupo("Cuentas") {
+                    campo("Broker(s)", "Trade Republic", $p.broker)
+                }
+            } else {
+                grupo("Objetivo y riesgo") {
+                    campo("Horizonte", "10+ años", $p.horizonte)
+                    campoLargo("Objetivo", "Crecimiento a largo plazo, entrada de un piso en 2032…", $p.objetivo)
+                    eleccion("Tolerancia al riesgo", [("", "Sin decir"), ("baja", "Baja"), ("media", "Media"), ("alta", "Alta")], $p.tolerancia)
+                    campo("Caída que aguantarías sin vender", "-30 %", $p.caida)
+                }
+                grupo("Cuentas") {
+                    campo("Broker(s)", "Trade Republic", $p.broker)
+                    campo("Referencia para comparar", "VWCE.DE", $p.referencia, mayusculas: true)
+                }
             }
             grupo("Impuestos") {
                 eleccion("Dónde tributas", [("comun", "Régimen común"), ("foral", "Navarra o País Vasco")],
@@ -91,6 +125,8 @@ struct PerfilInversiones: View {
         aportacion = DineroES.campo(perfil.aportacion)
         perdidas = (perfil.perdidasPrevias ?? 0) == 0 ? "" : DineroES.campo(perfil.perdidasPrevias)
         intereses = perfil.intereses?[ejercicio].map { DineroES.campo($0) } ?? ""
+        caida = perfil.riesgo.map { DineroES.campo(($0.caida * 1000).rounded() / 10) } ?? ""
+        maxEmpresa = perfil.riesgo.map { DineroES.campo(($0.maxEmpresa * 1000).rounded() / 10) } ?? ""
     }
 
     private func guarda() {

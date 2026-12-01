@@ -1,6 +1,15 @@
-"""Inversiones: cartera a mano, precios de Yahoo y la review del domingo.
+"""Inversiones: la cartera real de invest, precios de Yahoo y la review del domingo.
 
-Las operaciones se apuntan a mano (Trade Republic no tiene API y Yago no quiere guardar su PIN en la Pi).
+Las operaciones salen de la cartera real de invest.yagotg.dev (01/12, Yago: «que se sincronice todo con el portfolio
+real mío en invest, y lo que haya redundante quítalo»): se apuntan o se importan del CSV de Trade Republic allí, y aquí
+se leen de `~/invest/datos/carteras.json` en cada `lee()` (sin copiarlas). `perfil.invest = {usuario, cartera}` dice
+cuál (sin cartera, la del perfil de riesgo de invest o la primera real); sin usuario no hay sincronización (la copia de
+Aitana). Lo de aquí que invest no sabe se queda aquí: planes, alertas, «no mires», multas, impuestos, la review…
+- Lo único que se apunta aquí son las compras provisionales (la estimada de un plan, la foto de Trade Republic por el
+  bot): valen hasta que invest tiene la de verdad (mismo activo y tipo, ±7 días, importe a ±25 %) y entonces se van.
+- El perfil de riesgo (tolerancia 1-5, horizonte, caída que aguantas, máximo por empresa) es el del comité de invest:
+  se lee y se guarda allí (`guarda_riesgo`, con su flock). La referencia para comparar es la de la cartera de invest.
+- El papel de cada activo es tu tesis de invest si la hay; el tipo se deduce (cripto, ETF o acción).
 Todo en euros: lo que pagaste por participación, con la comisión aparte. Los precios de lo que cotiza en otra
 divisa se pasan a euros con el cambio del mismo día al bajarlos, así el cálculo no tiene que saber de divisas.
 
@@ -20,6 +29,7 @@ Planes de ahorro y alertas de precio (19/11) los revisa `--precios` después de 
   Avisa una vez y se rearma cuando el precio vuelve un 2 % al otro lado («cae», una vez al día).
 - Los avisos van por aviso.py: el push de la app primero y Telegram si no llega.
 """
+import fcntl
 import json
 import os
 import re
@@ -44,7 +54,8 @@ EUROPA = (".DE", ".F", ".AS", ".PA", ".MI", ".MC", ".SG", ".MU", ".BE")
 PERFIL = {"edad": None, "horizonte": "", "objetivo": "", "aportacion": 0, "estable": None, "emergencia": "",
           "tolerancia": "", "caida": "", "broker": "Trade Republic", "referencia": "VWCE.DE", "notas": "",
           "regimen": "comun", "perdidas_previas": 0, "intereses": {}, "no_mires": False, "dia_mirar": 6,
-          "multas": {"activo": False, "fallo": 1, "racha": 5, "racha_min": 3, "desde": ""}}
+          "multas": {"activo": False, "fallo": 1, "racha": 5, "racha_min": 3, "desde": ""},
+          "invest": {"usuario": "", "cartera": ""}, "riesgo": None}
 VACIO = {"perfil": PERFIL, "activos": [], "operaciones": [], "planes": [], "alertas": []}
 ALERTAS = ("bajo", "sobre", "cae")
 
@@ -121,6 +132,11 @@ def limpia(d):
         "dia_mirar": int(x) if (x := _num(p.get("dia_mirar"), 0, 6)) is not None else 6,
         "multas": _multas(p.get("multas")),
         "modelo": _modelo_limpio(p.get("modelo")),
+        # de qué cartera real de invest salen las operaciones (sin usuario, de ninguna) y el perfil de riesgo sin invest
+        "invest": {"usuario": u if re.fullmatch(r"[a-z0-9_-]{1,32}", u := str((p.get("invest") or {}).get("usuario") or "")) else "",
+                   "cartera": c if re.fullmatch(r"[a-z0-9]{1,16}", c := str((p.get("invest") or {}).get("cartera") or "")) else ""}
+                  if isinstance(p.get("invest"), dict) else {"usuario": "", "cartera": ""},
+        "riesgo": riesgo_ok(p["riesgo"]) if isinstance(p.get("riesgo"), dict) else None,
     }
     activos, vistos = [], set()
     for a in d.get("activos") or []:
@@ -176,7 +192,170 @@ def limpia(d):
 
 
 def lee():
+    """Lo de aquí con las operaciones de la cartera real de invest (ver `con_invest`)."""
+    return con_invest(lee_local())
+
+
+def lee_local():
     return limpia(json.loads(DATOS.read_text("utf-8"))) if DATOS.exists() else limpia(VACIO)
+
+
+# ---------- la cartera real de invest (01/12) ----------
+INVEST = Path(os.getenv("INVEST_DATOS", "/home/pi/invest/datos"))
+NIVELES = {1: "muy baja", 2: "baja", 3: "media", 4: "alta", 5: "muy alta"}
+# los límites de comite.perfil_ok de invest (los mismos, para que lo guardado aquí no lo rechace allí)
+RIESGO = {"nivel": (1, 5, 3), "horizonte": (1, 40, 10), "caida": (0.05, 0.9, 0.3), "max_empresa": (0.01, 1, 0.1)}
+CRIPTO = re.compile(r"-(EUR|USD|USDT)$")
+ETF = re.compile(r"\b(ETF|UCITS|iShares|Vanguard|Xtrackers|Amundi|SPDR|Lyxor|Invesco|MSCI|FTSE|S&P 500|Index)\b", re.I)
+
+
+def riesgo_ok(r):
+    """{nivel, horizonte, caida, max_empresa} con los límites de invest (lo que falte, el valor por defecto)."""
+    out = {}
+    for k, (lo, hi, defecto) in RIESGO.items():
+        n = _num((r or {}).get(k), lo, hi)
+        n = defecto if n is None else n
+        out[k] = int(n) if k in ("nivel", "horizonte") else round(n, 4)
+    return out
+
+
+def _invest_lee(nombre, defecto):
+    try:
+        x = json.loads((INVEST / nombre).read_text("utf-8"))
+        return x if isinstance(x, type(defecto)) else defecto
+    except (OSError, ValueError):
+        return defecto
+
+
+def cartera_invest(perfil):
+    """(cartera real de invest, perfil de riesgo de invest, tesis) del usuario de `perfil.invest`, o (None, None, {})."""
+    u = perfil["invest"]["usuario"]
+    if not u:
+        return None, None, {}
+    yo = _invest_lee(f"u-{u}.json", {})
+    riesgo = yo.get("perfil") if isinstance(yo.get("perfil"), dict) else {}
+    cs = [c for c in _invest_lee("carteras.json", []) if isinstance(c, dict) and c.get("autor") == u and c.get("tipo") == "real"]
+    quiere = perfil["invest"]["cartera"] or riesgo.get("cartera")
+    c = next((c for c in cs if c.get("id") == quiere), None) or (cs[0] if cs else None)
+    tesis = yo.get("tesis") if isinstance(yo.get("tesis"), dict) else {}
+    return c, riesgo, tesis
+
+
+def _importe(o):
+    return o["precio"] if o["tipo"] == "dividendo" else o["cantidad"] * o["precio"]
+
+
+def _misma(local, real):
+    """¿La operación provisional de aquí es esta de invest? Mismo activo y tipo, ±7 días, importe a ±25 %."""
+    if (local["activo"], local["tipo"]) != (real["activo"], real["tipo"]):
+        return False
+    if abs((date.fromisoformat(local["fecha"]) - date.fromisoformat(real["fecha"])).days) > 7:
+        return False
+    a, b = _importe(local), _importe(real)
+    return abs(a - b) <= 0.25 * max(a, b, 0.01)
+
+
+def _tipo_de(s, nombre):
+    return "cripto" if CRIPTO.search(s) else "etf" if ETF.search(nombre or "") else "accion"
+
+
+def con_invest(d):
+    """`d` (lo de aquí, limpio) con las operaciones de la cartera real de invest: sus activos (los de aquí con el mismo
+    ISIN o símbolo se reutilizan, con su símbolo de precios), sus operaciones (src «invest», no se guardan aquí) y las
+    provisionales de aquí que invest aún no tiene. `d["invest"]` dice de dónde (o None sin sincronización)."""
+    if not d["perfil"]["invest"]["usuario"]:
+        d["invest"] = None
+        return d
+    c, riesgo, tesis = cartera_invest(d["perfil"])
+    if c is None:
+        d["invest"] = {"ok": False, "error": "No encuentro tu cartera real de invest"}
+        return d
+    d["invest"] = {"ok": True, "id": c.get("id"), "nombre": c.get("n") or "", "operaciones": 0}
+    d["perfil"]["riesgo"] = riesgo_ok(riesgo)
+    if isinstance(c.get("referencia"), str) and c["referencia"]:
+        d["perfil"]["referencia"] = c["referencia"].upper()[:20]
+    por_isin = {a["isin"]: a for a in d["activos"] if a["isin"]}
+    por_sim = {a["simbolo"]: a for a in d["activos"]}
+    ids = {a["id"] for a in d["activos"]}
+    reales = []
+    for o in c.get("ops") or []:
+        if not isinstance(o, dict) or o.get("tipo") not in OPERACIONES or not o.get("s"):
+            continue
+        s, isin = str(o["s"]).upper()[:20], str(o.get("isin") or "").upper()[:12]
+        a = (por_isin.get(isin) if isin else None) or por_sim.get(s)
+        if a is None:
+            i = base = _id(s.replace(".", "-")) or "x"
+            n = 2
+            while i in ids:
+                i, n = f"{base}-{n}", n + 1
+            a = {"id": i, "nombre": _txt(o.get("n")) or s, "isin": isin, "simbolo": s, "tipo": _tipo_de(s, o.get("n")),
+                 "divisa": "EUR", "ter": None, "papel": ""}
+            d["activos"].append(a)
+            ids.add(i)
+            por_sim[s] = a
+            if isin:
+                por_isin[isin] = a
+        a["invest"] = s   # el símbolo en invest (para el enlace a su ficha)
+        try:
+            dia = date.fromisoformat(str(o.get("fecha"))[:10]).isoformat()
+        except ValueError:
+            continue
+        if o["tipo"] == "dividendo":
+            cant, precio = 0, (_num(o.get("importe"), 0, 1e9) or 0) - (_num(o.get("impuestos"), 0, 1e9) or 0)
+        else:
+            cant, precio = _num(o.get("cantidad"), 0, 1e9) or 0, _num(o.get("precio"), 0, 1e9) or 0
+        if precio <= 0 or (o["tipo"] != "dividendo" and not cant):
+            continue
+        reales.append({"id": "inv-" + _id(o.get("id")), "fecha": dia, "activo": a["id"], "tipo": o["tipo"], "cantidad": cant,
+                       "precio": precio, "comision": _num(o.get("comision"), 0, 1e6) or 0, "nota": _txt(o.get("nota"), 200),
+                       "plan": "", "src": "invest"})
+    for a in d["activos"]:   # el papel de cada uno: tu tesis de invest, si la escribiste
+        x = tesis.get(a.get("invest") or "")
+        if isinstance(x, dict) and str(x.get("texto") or "").strip():
+            a["papel"] = _txt(x["texto"], 200)
+    libres = list(reales)
+    provisionales = []
+    for o in d["operaciones"]:
+        r = next((x for x in libres if _misma(o, x)), None)
+        if r is None:
+            provisionales.append(o)
+        else:
+            libres.remove(r)   # invest ya la tiene: la provisional sobra (y al guardar desaparece)
+    d["operaciones"] = sorted(reales + provisionales, key=lambda o: (o["fecha"], o["tipo"] != "compra"))
+    d["invest"]["operaciones"] = len(reales)
+    r = d["perfil"]["riesgo"]
+    d["perfil"].update(tolerancia=NIVELES[r["nivel"]], horizonte=f"{r['horizonte']} años", caida=f"{round(r['caida'] * 100)}")
+    return d
+
+
+def seguimiento_invest(perfil):
+    """Lo que sigues en invest (watchlist), o [] sin sincronización."""
+    u = perfil["invest"]["usuario"]
+    s = _invest_lee(f"u-{u}.json", {}).get("seguimiento") if u else None
+    return [x for x in s if isinstance(x, str)][:60] if isinstance(s, list) else []
+
+
+def guarda_riesgo(cambios):
+    """Guarda el perfil de riesgo: en invest (u-<usuario>.json → perfil, con su flock) si hay sincronización; si no, aquí."""
+    cambios = {k: v for k, v in (cambios or {}).items() if k in RIESGO and _num(v, *RIESGO[k][:2]) is not None}   # lo malo, fuera
+    d = lee_local()
+    u = d["perfil"]["invest"]["usuario"]
+    if not u:
+        d["perfil"]["riesgo"] = riesgo_ok({**(d["perfil"]["riesgo"] or {}), **cambios})
+        guarda(d)
+        return d["perfil"]["riesgo"]
+    ruta = INVEST / f"u-{u}.json"
+    with open(INVEST / ".cerrojo", "a") as cerrojo:   # el mismo que main._Cerrojo de invest
+        fcntl.flock(cerrojo, fcntl.LOCK_EX)
+        yo = json.loads(ruta.read_text("utf-8"))
+        perfil = yo.get("perfil") if isinstance(yo.get("perfil"), dict) else {}
+        perfil.update(riesgo_ok({**perfil, **cambios}))
+        yo["perfil"] = perfil
+        tmp = ruta.with_name(f".{ruta.name}.todo.tmp")
+        tmp.write_text(json.dumps(yo, ensure_ascii=False, indent=1), "utf-8")
+        os.chmod(tmp, 0o600)
+        tmp.replace(ruta)
+    return riesgo_ok(perfil)
 
 
 def _escribe(p, cosa):
@@ -186,7 +365,8 @@ def _escribe(p, cosa):
 
 
 def guarda(d):
-    d = limpia(d)
+    """Solo lo de aquí: lo que vino de invest (operaciones «invest») no se copia."""
+    d = limpia({**d, "operaciones": [o for o in d.get("operaciones") or [] if isinstance(o, dict) and o.get("src") != "invest"]})
     _escribe(DATOS, d)
     return d
 
@@ -369,7 +549,7 @@ def ejecuta_planes(d, p, hoy=None):
                 if precio:
                     o = {"id": f"plan-{x['id']}-{mes}", "fecha": cuando.isoformat(), "activo": x["activo"], "tipo": "compra",
                          "cantidad": round((x["importe"] - x["comision"]) / precio, 6), "precio": round(precio, 4),
-                         "comision": x["comision"], "nota": "Plan de ahorro · precio estimado: corrígelo con el de Trade Republic",
+                         "comision": x["comision"], "nota": "Plan de ahorro · estimado hasta que llegue a invest",
                          "plan": x["id"], "src": "plan"}
                     d["operaciones"] = [y for y in d["operaciones"] if y["id"] != o["id"]] + [o]
                     x["hechos"] = sorted(set(x["hechos"]) | {mes})
@@ -446,7 +626,7 @@ def revisa(hoy=None, ver=False):
     nombres = {a["id"]: a["nombre"] for a in d["activos"]}
     for x, o in planes:
         aviso.avisa("Plan de ahorro", f"{_e(x['importe'])} en {nombres[x['activo']]}: {str(o['cantidad']).replace('.', ',')} part. a {_e(o['precio'])} "
-                    "(precio estimado; corrígelo si TR dio otro)", f"plan-{x['id']}", "/inversiones.html#operaciones", ver=ver)
+                    "(estimado hasta que llegue a invest)", f"plan-{x['id']}", "/inversiones.html#cartera", ver=ver)
     for x, texto in alertas:
         aviso.avisa("Alerta de precio", texto + (f" · {x['nota']}" if x["nota"] else ""), f"alerta-{x['id']}",
                     "/inversiones.html#cartera", ver=ver)
@@ -614,7 +794,7 @@ def informe(hoy=None):
     return {
         "perfil": d["perfil"], "activos": d["activos"], "operaciones": d["operaciones"], "posiciones": pos,
         "planes": [{**x, "proximo": proximo_plan(x, hoy)} for x in d["planes"]], "alertas": d["alertas"],
-        "leccion": leccion(), "mirar": mirar_hoy(d["perfil"], hoy),
+        "leccion": leccion(), "mirar": mirar_hoy(d["perfil"], hoy), "invest": d.get("invest"),
         "total": {"valor": valor, "coste": coste, "latente": round(valor - coste, 2),
                   "rent": round((valor / coste - 1) * 100, 2) if coste else None,
                   "realizado": round(sum(x["realizado"] for x in pos), 2), "dividendos": round(sum(x["dividendos"] for x in pos), 2),

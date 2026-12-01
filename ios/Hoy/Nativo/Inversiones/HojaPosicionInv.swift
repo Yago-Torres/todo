@@ -2,13 +2,11 @@ import SwiftUI
 import Charts
 
 /// La ficha de una posición: sus cifras, el precio de los últimos tres años con tu coste medio y tus operaciones
-/// marcadas, y atajos para apuntar otra o cambiar el activo.
+/// marcadas, y el enlace a su ficha de invest (las operaciones se apuntan allí, 01/12).
 struct HojaPosicionInv: View {
     let posicion: PosicionInv
     @State private var datos = DatosInversiones.shared
     @State private var sel: Date?
-    @State private var apuntando = false
-    @State private var editando: ActivoInv?
     @Environment(\.dismiss) private var cierra
 
     private struct Cierre: Identifiable { let id: String; let fecha: Date; let precio: Double }
@@ -54,12 +52,6 @@ struct HojaPosicionInv: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Listo") { cierra() } }
             }
-            .sheet(isPresented: $apuntando) {
-                HojaOperacionInv(operacion: nil, activoInicial: p.id)
-            }
-            .sheet(item: $editando) { a in
-                HojaActivoInv(activo: a, alGuardar: { _ in })
-            }
             .tostada(datos.aviso) { datos.quitaAviso() }
         }
         .tint(Tema.acento)
@@ -79,25 +71,16 @@ struct HojaPosicionInv: View {
                 if let d = p.dia { Text("· hoy \(DineroES.pct(d))").foregroundStyle(DineroES.color(d)) }
             }
             .font(Tema.fuente(.texto))
-            HStack(spacing: Tema.Espacio.m) {
-                Button { apuntando = true } label: {
-                    Label("Apuntar operación", systemImage: "plus")
+            if let s = p.invest, let url = URL(string: "https://invest.yagotg.dev/#/c/\(s.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? s)") {
+                Link(destination: url) {
+                    Label("Ver en invest", systemImage: "arrow.up.right.square")
                         .font(Tema.fuente(.pequeno, peso: .semibold))
                         .foregroundStyle(Tema.acentoTexto)
                         .padding(.horizontal, 14).padding(.vertical, 9)
                         .background(Tema.acento, in: Capsule())
                 }
-                Button {
-                    editando = datos.inf?.activo(p.id)
-                } label: {
-                    Label("Editar activo", systemImage: "pencil")
-                        .font(Tema.fuente(.pequeno, peso: .medium))
-                        .foregroundStyle(Tema.texto)
-                        .padding(.horizontal, 14).padding(.vertical, 9)
-                        .background(Tema.carta, in: Capsule())
-                }
+                .buttonStyle(.plain)
             }
-            .buttonStyle(.plain)
             .padding(.top, Tema.Espacio.s)
         }
     }

@@ -6,7 +6,7 @@ de lo que me faltaría y por dónde tirar o qué investigar».
   día a las 09:30 y no hace nada si no toca.
 - Cuánto: lo que tienes puesto para invertir cada mes en Gastos (`inversion`) más las multas por hábitos del ciclo que
   acaba (inversiones multas). Las cuentas, aquí; Claude no se inventa la cifra.
-- Por dónde: Claude (con la web) mira tu cartera, tu perfil, lo último de Explorar (huecos, ideas y lo que respondiste)
+- Por dónde: Claude (con la web) mira tu cartera, tu perfil, lo que sigues en invest (watchlist; Explorar se quitó el 01/12)
   y propone dónde poner ESTE mes el dinero, qué te falta y qué investigar. Se guarda como una Pregunta de tipo «cobro»
   (Inversiones → Pregunta, en la web y en Tom) y por Telegram va el resumen.
 
@@ -42,7 +42,7 @@ Mi cartera ahora:
 {cartera}
 Planes de ahorro: {planes}
 {mirar}
-Lo último de Explorar (lo que le falta a mi cartera y las ideas que me propusiste, con lo que respondí):
+Lo que sigo en invest (mi watchlist):
 {explorar}
 
 Busca en la web lo que necesites de HOY (precios, comisiones de mi broker, TER) y di de dónde sale cada dato.
@@ -92,21 +92,8 @@ def multas_del_ciclo(multas, hoy, ajustes):
     return round(sum(m["euros"] for m in multas if previo.isoformat() <= m["dia"] < hoy.isoformat()), 2)
 
 
-def explorar_txt():
-    try:
-        import explorar
-        d = explorar.lee()
-        inf = next((x for x in d["informes"] if x.get("estado") == "listo"), None)
-        if not inf:
-            return "(todavía no hay)"
-        r = d["reacciones"]
-        nombres = {"interesa": "me interesa", "descarta": "descartada", "tengo": "ya la tengo"}
-        huecos = "; ".join(h["t"] for h in inf.get("huecos") or [])
-        ideas = "\n".join(f"- {i['nombre']} ({i['tipo']}{', ' + i['isin'] if i['isin'] else ''}): {i['gancho']}"
-                          + (f" [{nombres[r[i['id']]['estado']]}]" if i["id"] in r else "") for i in inf.get("ideas") or [])
-        return f"Del {inf['fecha']}. Huecos: {huecos}\n{ideas}"
-    except Exception as e:
-        return f"(no disponible: {e})"
+def explorar_txt(perfil):
+    return ", ".join(inversiones.seguimiento_invest(perfil)) or "(nada)"
 
 
 def prompt(hoy, total, desglose, hucha, sueldo, gasto_mes):
@@ -118,7 +105,7 @@ def prompt(hoy, total, desglose, hucha, sueldo, gasto_mes):
     return PROMPT.format(hoy=hoy.isoformat(), broker=p["broker"] or "?", horizonte=p["horizonte"] or "?", tolerancia=p["tolerancia"] or "?",
                          total=f"{total:.2f}".replace(".", ","), desglose=desglose, hucha=f"{hucha:.2f}".replace(".", ","),
                          sueldo=f"{sueldo:.0f}", gasto_mes=f"{gasto_mes:.0f}",
-                         cartera=cartera, planes=planes, mirar=mirar, explorar=explorar_txt())
+                         cartera=cartera, planes=planes, mirar=mirar, explorar=explorar_txt(p))
 
 
 def claude(texto):
