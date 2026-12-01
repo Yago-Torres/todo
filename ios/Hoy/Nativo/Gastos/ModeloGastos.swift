@@ -69,9 +69,16 @@ struct ResumenGastos: Decodable {
         var anterior = 0.0
         var sugerido = 0.0
         var por = ""
+        var subs: [Sub] = []            // el desglose por subcategorías (02/12), si tiene
+
+        struct Sub: Decodable, Hashable, Identifiable {
+            var id = ""
+            var n = ""
+            var gastado = 0.0
+        }
 
         enum CodingKeys: String, CodingKey {
-            case id, n, presu, gastado, proyeccion, estado, devuelto, anterior, sugerido, por
+            case id, n, presu, gastado, proyeccion, estado, devuelto, anterior, sugerido, por, subs
         }
 
         init(from d: Decoder) throws {
@@ -79,6 +86,7 @@ struct ResumenGastos: Decodable {
             id = c.v(.id, ""); n = c.v(.n, ""); presu = c.v(.presu, 0); gastado = c.v(.gastado, 0)
             proyeccion = c.v(.proyeccion, 0); estado = c.v(.estado, "ok"); devuelto = c.v(.devuelto, 0)
             anterior = c.v(.anterior, 0); sugerido = c.v(.sugerido, 0); por = c.v(.por, "")
+            subs = (try? c.decodeIfPresent([Sub].self, forKey: .subs)) ?? []
         }
     }
 
@@ -361,14 +369,15 @@ struct EstadoGastos: Decodable {
         var id = ""
         var n = ""
         var presu = 0.0
+        var padre = ""                  // subcategoría de… (02/12; vacío: de arriba)
 
         enum CodingKeys: String, CodingKey {
-            case id, n, presu
+            case id, n, presu, padre
         }
 
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: CodingKeys.self)
-            id = c.v(.id, ""); n = c.v(.n, ""); presu = c.v(.presu, 0)
+            id = c.v(.id, ""); n = c.v(.n, ""); presu = c.v(.presu, 0); padre = c.v(.padre, "")
         }
     }
 

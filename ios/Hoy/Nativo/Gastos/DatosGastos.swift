@@ -65,19 +65,34 @@ final class DatosGastos {
         }
     }
 
+    /// «Ocio · Escalada» para una subcategoría (02/12); el nombre a secas para las de arriba.
     func nombreCat(_ id: String) -> String {
-        resumen?.cats.first { $0.id == id }?.n ?? estado?.cats.first { $0.id == id }?.n ?? id
+        if let s = estado?.cats.first(where: { $0.id == id }), !s.padre.isEmpty,
+           let p = estado?.cats.first(where: { $0.id == s.padre }) {
+            return "\(p.n) · \(s.n)"
+        }
+        return resumen?.cats.first { $0.id == id }?.n ?? estado?.cats.first { $0.id == id }?.n ?? id
     }
 
-    /// Posición de la categoría en la lista (le da su color).
+    /// La categoría de arriba de una subcategoría (o ella misma).
+    func raizCat(_ id: String) -> String {
+        let p = estado?.cats.first { $0.id == id }?.padre ?? ""
+        return p.isEmpty ? id : p
+    }
+
+    /// Posición de la categoría en la lista (le da su color); una subcategoría lleva el de su madre.
     func indiceCat(_ id: String) -> Int {
-        let ids = estado?.cats.map(\.id) ?? resumen?.cats.map(\.id) ?? []
-        return ids.firstIndex(of: id) ?? 0
+        let ids = estado.map { $0.cats.filter { $0.padre.isEmpty }.map(\.id) } ?? resumen?.cats.map(\.id) ?? []
+        return ids.firstIndex(of: raizCat(id)) ?? 0
     }
 
-    /// Las categorías para elegir (id y nombre), en el orden del servidor.
+    /// Las categorías para elegir (id y nombre), en el orden del servidor: cada una y, detrás, sus subcategorías.
     var categorias: [OpcionCat] {
-        if let e = estado, !e.cats.isEmpty { return e.cats.map { OpcionCat(id: $0.id, n: $0.n) } }
+        if let e = estado, !e.cats.isEmpty {
+            return e.cats.filter { $0.padre.isEmpty }.flatMap { m in
+                [OpcionCat(id: m.id, n: m.n)] + e.cats.filter { $0.padre == m.id }.map { OpcionCat(id: $0.id, n: "\(m.n) · \($0.n)") }
+            }
+        }
         return (resumen?.cats ?? []).map { OpcionCat(id: $0.id, n: $0.n) }
     }
 

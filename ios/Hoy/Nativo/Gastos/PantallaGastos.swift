@@ -505,6 +505,7 @@ private struct CategoriasGastos: View {
                     FilaPresupuesto(c: c, color: datos.color(c.id)) { aviso = $0 }
                 } else {
                     fila(c)
+                    ForEach(c.subs.filter { $0.gastado > 0 }) { s in filaSub(s, de: c) }
                 }
             }
             if editando { FilaNuevaCategoria { aviso = $0 } }
@@ -551,6 +552,26 @@ private struct CategoriasGastos: View {
         }
         .carta()
         .animation(Tema.Muelle.pantalla, value: editando)
+    }
+
+    /// Una subcategoría, debajo de su madre (02/12): lo gastado en ella; tocarla filtra los movimientos.
+    private func filaSub(_ s: ResumenGastos.Categoria.Sub, de c: ResumenGastos.Categoria) -> some View {
+        let elegida = filtro == s.id
+        return Button {
+            Haptica.shared.toca(.marcar)
+            withAnimation(Tema.Muelle.pantalla) { filtro = elegida ? nil : s.id }
+        } label: {
+            HStack(spacing: Tema.Espacio.s) {
+                Circle().fill(datos.color(c.id).opacity(0.55)).frame(width: 6, height: 6)
+                Text(s.n).font(Tema.fuente(.pequeno, peso: elegida ? .semibold : .regular)).foregroundStyle(Tema.texto)
+                Spacer()
+                Text(Eur.texto(s.gastado)).font(Tema.fuente(.pequeno)).monospacedDigit().foregroundStyle(Tema.suave)
+            }
+            .padding(.leading, 18)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(EstiloHundir())
+        .accessibilityAddTraits(elegida ? .isSelected : [])
     }
 
     private func fila(_ c: ResumenGastos.Categoria) -> some View {
@@ -797,7 +818,7 @@ private struct MovimientosGastos: View {
                 sinTildes("\(m.comercio) \(m.nota) \(datos.nombreCat(m.cat)) \(Eur.campo(m.importe))").contains(q)
             }
         } else {
-            l = todos.filter { $0.dia >= r.inicio && $0.dia <= r.fin && (filtro == nil || $0.cat == filtro) }
+            l = todos.filter { $0.dia >= r.inicio && $0.dia <= r.fin && (filtro == nil || $0.cat == filtro || datos.raizCat($0.cat) == filtro) }
         }
         return Array(l.sorted { $0.dia != $1.dia ? $0.dia > $1.dia : $0.id > $1.id }.prefix(150))
     }
