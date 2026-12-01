@@ -25,6 +25,8 @@ struct TareaVault: Codable, Identifiable, Hashable {
     /// [hechas, total] de las subtareas de una historia.
     var progreso: [Int]? = nil
     var hecha_el: String? = nil
+    /// «Notificar» (🔔 en el vault): Avisos.swift avisa cada hora (9:00–22:00) el día que toca, hasta tacharla.
+    var avisar: Bool? = nil
 
     /// El día, o nil si no tiene (el servidor a veces manda «»).
     var dia: String? { (due?.isEmpty ?? true) ? nil : due }
@@ -171,13 +173,14 @@ final class DatosPendientes {
     // MARK: apuntar
 
     /// `tags`, `historia` y `padre` (la historia de la que cuelga, si es una subtarea), para el board.
-    func apunta(_ texto: String, due: String?, hora: String?, tags: [String] = [], historia: Bool = false,
-                padre: String? = nil) async -> Bool {
+    func apunta(_ texto: String, due dueElegido: String?, hora: String?, tags: [String] = [], historia: Bool = false,
+                padre: String? = nil, avisar: Bool = false) async -> Bool {
         let limpio = texto.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !limpio.isEmpty else { return false }
+        let due = dueElegido ?? (avisar ? Fecha.hoy() : nil)   // «Notificar» sin día es para hoy (como el servidor)
         let provisional = TareaVault(id: "tmp:\(UUID().uuidString)", t: limpio, due: due, hora: due == nil ? nil : hora,
                                      ruta: nil, nota: nil, grupo: "Pendientes", fija: false, abrir: nil,
-                                     estado: "nueva", tags: tags, historia: historia, padre: padre)
+                                     estado: "nueva", tags: tags, historia: historia, padre: padre, avisar: avisar ? true : nil)
         withAnimation(Tema.Muelle.pantalla) { bandeja?.tareas.append(provisional) }
         var json: [String: Any] = ["t": limpio]
         if let due { json["due"] = due }
@@ -185,6 +188,8 @@ final class DatosPendientes {
         if !tags.isEmpty { json["tags"] = tags }
         if historia { json["historia"] = true }
         if let padre { json["padre"] = padre }
+        if avisar { json["avisar"] = true }
+        defer { if avisar { Task { await Avisos.programa() } } }
         do {
             let r = try await API.escribeOEncola("/api/tarea", json: json, tmp: provisional.id)
             if let r, let real = try? JSONDecoder().decode(TareaVault.self, from: r) {
@@ -208,8 +213,8 @@ final class DatosPendientes {
 
     // MARK: cambiar
 
-    /// `tags` nil = los proyectos se quedan como estaban.
-    func edita(_ t: TareaVault, texto: String, due: String?, hora: String?, tags: [String]? = nil) async {
+    /// `tags` nil = los proyectos se quedan como estaban; `avisar` nil, igual.
+    func edita(_ t: TareaVault, texto: String, due: String?, hora: String?, tags: [String]? = nil, avisar: Bool? = nil) async {
         let limpio = texto.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !limpio.isEmpty else { return }
         let nuevaHora = due == nil ? nil : hora
@@ -222,6 +227,9 @@ final class DatosPendientes {
         }
         var json: [String: Any] = ["id": t.id, "t": limpio, "due": due ?? "", "hora": nuevaHora ?? ""]
         if let tags { json["tags"] = tags }
+        if let avisar { json["avisar"] = avisar }
+        // los avisos de cada hora dependen del día y del 🔔: se recalculan al acabar
+        defer { if avisar != nil || t.avisar == true { Task { await Avisos.programa() } } }
         do {
             let r = try await API.escribeOEncola("/api/tarea/edita", json: json)
             if let r, let real = try? JSONDecoder().decode(TareaVault.self, from: r) {
@@ -316,6 +324,7 @@ final class DatosPendientes {
         withAnimation(Tema.Muelle.pantalla) { bandeja?.tareas.removeAll { $0.id == t.id } }
         do {
             let r = try await envio.value
+            if t.avisar == true { Task { await Avisos.programa() } }   // tachada, deja de avisar cada hora
             if let nuevo = Self.objeto(r)?["id"] as? String {
                 avisa("Hecha: \(t.t)") { [weak self] in await self?.deshazHecha(t, id: nuevo) }
             } else {

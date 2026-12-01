@@ -66,7 +66,7 @@ ssh pi@192.168.1.70 'sudo cat /etc/cloudflare-access/todo-bot.json'
 Después, en la pantalla de **Configuración** (la primera vez sale sola; luego, en **Ajustes › Ajustes de la app**, manteniendo pulsado el icono → **Ajustes de Tom** o con el enlace `hoy://configurar`), activa:
 
 - **Salud**, para que la app lea sueño, pasos, peso y entrenos.
-- **Avisos**, para los recordatorios locales.
+- **Avisos**, para los recordatorios locales. Una tarea con **Notificar** (la campana al apuntarla o en su ficha) avisa cada hora, de 9:00 a 22:00, el día que toca, hasta que la taches.
 - **Face ID**, si quieres que pida huella o cara al abrir.
 
 ## Qué sustituye

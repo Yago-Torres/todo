@@ -144,7 +144,15 @@ enum Avisos {
         for n in nuevos.prefix(60) { try? await UNUserNotificationCenter.current().add(n) }
     }
 
+    /// Una tarea con «Notificar» (🔔).
+    private struct TareaAvisar {
+        let id: String
+        let texto: String
+        let hora: String?
+    }
+
     /// Las tareas con fecha de los próximos 7 días, a su hora (o a las 9:00 si no tienen), con Hecho / Posponer 1 h / Mañana.
+    /// Las de «Notificar» (🔔), además, cada hora en punto de 9:00 a 22:00 hoy (también si ya vencieron) y mañana.
     private static func avisosDeTareas(cal: Calendar, hoy0: Date) async -> [UNNotificationRequest] {
         guard let crudo = try? await API.datos("/api/bandeja?solo=tareas"),
               let objeto = (try? JSONSerialization.jsonObject(with: crudo)) as? [String: Any],
@@ -158,6 +166,7 @@ enum Avisos {
                   let dia = Fecha.fecha(due) else { continue }
             let horaTexto = (tarea["hora"] as? String) ?? ""
             let hora: String? = horaTexto.count == 5 ? horaTexto : nil
+            if (tarea["avisar"] as? Bool) == true && hora == nil { continue }   // ya avisa a las 9:00 la de cada hora
             let h = hora == nil ? 9 : (Int(horaTexto.prefix(2)) ?? 9)
             let m = hora == nil ? 0 : (Int(horaTexto.suffix(2)) ?? 0)
             guard let cuando = cal.date(bySettingHour: h, minute: m, second: 0, of: dia), cuando > Date() else { continue }
@@ -172,6 +181,37 @@ enum Avisos {
             salida.append(UNNotificationRequest(identifier: "\(prefijo)\(due).tarea.\(id)", content: c,
                                                 trigger: UNCalendarNotificationTrigger(dateMatching: comp, repeats: false)))
             if salida.count >= 20 { break }
+        }
+        // «Notificar»: una sola notificación por hora; con una tarea lleva sus botones, con varias es la lista
+        let manana = Fecha.dia(cal.date(byAdding: .day, value: 1, to: hoy0) ?? hoy0)
+        var porDia: [String: [TareaAvisar]] = [:]
+        for tarea in lista where (tarea["avisar"] as? Bool) == true {
+            guard let id = tarea["id"] as? String, let texto = tarea["t"] as? String,
+                  let due = tarea["due"] as? String, !due.isEmpty, due <= manana else { continue }
+            let horaTexto = (tarea["hora"] as? String) ?? ""
+            porDia[max(due, hoy), default: []].append(TareaAvisar(id: id, texto: texto, hora: horaTexto.count == 5 ? horaTexto : nil))
+        }
+        for (dia, tareas) in porDia {
+            guard let fecha = Fecha.fecha(dia) else { continue }
+            for h in 9...22 {
+                guard let cuando = cal.date(bySettingHour: h, minute: 0, second: 0, of: fecha), cuando > Date() else { continue }
+                let c = UNMutableNotificationContent()
+                c.sound = .default
+                c.threadIdentifier = "tareas"
+                if tareas.count == 1, let t = tareas.first {
+                    c.title = "Para hoy"
+                    c.body = t.texto
+                    c.categoryIdentifier = categoriaTarea
+                    c.userInfo = ["ruta": "/pendientes.html", "tarea": t.id, "texto": t.texto, "hora": t.hora ?? "", "dia": dia]
+                } else {
+                    c.title = "Para hoy: \(tareas.count) tareas"
+                    c.body = tareas.map(\.texto).joined(separator: " · ")
+                    c.userInfo = ["ruta": "/pendientes.html"]
+                }
+                let comp = cal.dateComponents([.year, .month, .day, .hour, .minute], from: cuando)
+                salida.append(UNNotificationRequest(identifier: "\(prefijo)\(dia).avisar.\(h)", content: c,
+                                                    trigger: UNCalendarNotificationTrigger(dateMatching: comp, repeats: false)))
+            }
         }
         return salida
     }

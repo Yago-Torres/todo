@@ -14,6 +14,7 @@ struct PantallaPendientes: View {
     @State private var nueva = ""
     @State private var nuevaDia: String? = Fecha.hoy()
     @State private var nuevaHora: String?
+    @State private var nuevaAvisar = false
     @State private var eligiendoCuando = false
     @State private var enviando = false
     @State private var editando: TareaVault?
@@ -52,7 +53,11 @@ struct PantallaPendientes: View {
             HojaTarea(titulo: "Cambiar tarea", texto: t.t, dia: t.dia, hora: t.horaTexto,
                       alGuardar: { texto, dia, hora in await datos.edita(t, texto: texto, due: dia, hora: hora) },
                       alBorrar: { await datos.borra(t) },
-                      estado: t.estadoBoard, alMover: { e in await datos.mueve(t, a: e) })
+                      estado: t.estadoBoard, alMover: { e in await datos.mueve(t, a: e) },
+                      avisar: t.avisar == true,
+                      alGuardarConAviso: { texto, dia, hora, avisar in
+                          await datos.edita(t, texto: texto, due: dia, hora: hora, avisar: avisar)
+                      })
         }
         .fullScreenCover(isPresented: $viendoBoard) { BoardHorizontal(datos: datos) }
         // las notas rápidas (el botón «Notas», o /notas.html desde un enlace): al cerrarlas, lo que pasó a tarea ya está
@@ -129,6 +134,21 @@ struct PantallaPendientes: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Cuándo: \(Self.etiqueta(nuevaDia, nuevaHora))")
+                // «Notificar»: Tom avisa cada hora (9:00–22:00) el día que toca, hasta tacharla. Sin día, hoy
+                Button {
+                    Haptica.shared.toca(.marcar)
+                    nuevaAvisar.toggle()
+                    if nuevaAvisar && nuevaDia == nil { nuevaDia = Fecha.hoy() }
+                } label: {
+                    Label("Notificar", systemImage: nuevaAvisar ? "bell.fill" : "bell")
+                        .font(Tema.fuente(.pequeno, peso: .medium))
+                        .foregroundStyle(nuevaAvisar ? Tema.acentoTexto : Tema.texto)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(nuevaAvisar ? Tema.acento : Tema.carta2, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Notificar cada hora")
+                .accessibilityValue(nuevaAvisar ? "Sí" : "No")
                 Spacer()
                 Button(action: envia) {
                     Image(systemName: "arrow.up")
@@ -151,10 +171,11 @@ struct PantallaPendientes: View {
         enviando = true
         Haptica.shared.toca(.marcar)
         Task {
-            if await datos.apunta(nueva, due: nuevaDia, hora: nuevaHora) {
+            if await datos.apunta(nueva, due: nuevaDia, hora: nuevaHora, avisar: nuevaAvisar) {
                 nueva = ""
                 nuevaDia = Fecha.hoy()
                 nuevaHora = nil
+                nuevaAvisar = false
             }
             enviando = false
         }
@@ -468,7 +489,8 @@ private struct FilaTarea: View {
             Spacer(minLength: Tema.Espacio.s)
             if let dia = tarea.dia {
                 let color = (dias ?? 0) < 0 ? Tema.peligro : (dias ?? 0) == 0 ? Tema.acento : Tema.suave
-                Text(FechasES.cuando(dia) + (tarea.horaTexto.map { " \($0)" } ?? ""))
+                let cuandoTexto: String = (tarea.avisar == true ? "🔔 " : "") + FechasES.cuando(dia)
+                Text(cuandoTexto + (tarea.horaTexto.map { " \($0)" } ?? ""))
                     .font(Tema.fuente(.pequeno, peso: .medium))
                     .foregroundStyle(color)
                     .padding(.horizontal, 8).padding(.vertical, 3)

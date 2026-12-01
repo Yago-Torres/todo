@@ -11,6 +11,8 @@ struct HojaTarea: View {
     /// Con estado, la hoja empieza por él (por hacer, activa, bloqueada, hecha): elegir uno la mueve y cierra.
     var estado: EstadoBoard?
     var alMover: ((EstadoBoard) async -> Void)?
+    /// Con esto, la hoja enseña «Notificar» y guarda por aquí (texto, día, hora y si avisa cada hora).
+    var alGuardarConAviso: ((_ texto: String, _ dia: String?, _ hora: String?, _ avisar: Bool) async -> Void)?
 
     @Environment(\.dismiss) private var cierra
     @State private var texto: String
@@ -20,11 +22,16 @@ struct HojaTarea: View {
     @State private var hora: Date
     @State private var confirmaBorrar = false
     @State private var guardando = false
+    @State private var avisar: Bool
     @FocusState private var enfocado: Bool
 
     init(titulo: String, texto: String = "", dia: String?, hora: String?, conTexto: Bool = true,
          alGuardar: @escaping (_ texto: String, _ dia: String?, _ hora: String?) async -> Void,
-         alBorrar: (() async -> Void)? = nil, estado: EstadoBoard? = nil, alMover: ((EstadoBoard) async -> Void)? = nil) {
+         alBorrar: (() async -> Void)? = nil, estado: EstadoBoard? = nil, alMover: ((EstadoBoard) async -> Void)? = nil,
+         avisar: Bool = false,
+         alGuardarConAviso: ((_ texto: String, _ dia: String?, _ hora: String?, _ avisar: Bool) async -> Void)? = nil) {
+        self.alGuardarConAviso = alGuardarConAviso
+        _avisar = State(initialValue: avisar)
         self.estado = estado
         self.alMover = alMover
         self.titulo = titulo
@@ -101,6 +108,17 @@ struct HojaTarea: View {
                     Text(conHora ? "A esa hora te aviso por Telegram." : "Con hora, te aviso por Telegram.")
                 }
                 .listRowBackground(Tema.carta)
+                if alGuardarConAviso != nil {
+                    Section {
+                        Toggle("Notificar cada hora", isOn: $avisar.animation(Tema.Muelle.pantalla))
+                            .onChange(of: avisar) { _, activa in
+                                if activa { withAnimation(Tema.Muelle.pantalla) { conFecha = true } }
+                            }
+                    } footer: {
+                        Text("Tom te avisa cada hora, de 9:00 a 22:00, el día que toca, hasta que la taches.")
+                    }
+                    .listRowBackground(Tema.carta)
+                }
                 if alBorrar != nil {
                     Section {
                         Button("Borrar tarea", role: .destructive) { confirmaBorrar = true }
@@ -174,8 +192,9 @@ struct HojaTarea: View {
         let dia = conFecha ? Fecha.dia(fecha) : nil
         let h = (conFecha && conHora) ? FechasES.texto(hora, "HH:mm") : nil
         let t = texto
+        let av = avisar
         Task {
-            await alGuardar(t, dia, h)
+            if let alGuardarConAviso { await alGuardarConAviso(t, dia, h, av) } else { await alGuardar(t, dia, h) }
             cierra()
         }
     }
