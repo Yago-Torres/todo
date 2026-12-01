@@ -935,8 +935,12 @@ html[data-aparato="oficina"] .of-globo { position: absolute; z-index: 1; backgro
   html[data-aparato="oficina"] .app { max-width: none !important; gap: 18px !important;
     padding-left: clamp(24px, 2.6vw, 52px) !important; padding-right: clamp(24px, 2.6vw, 52px) !important; }
   html[data-aparato="oficina"] .app > header.top { padding-top: 10px; }
-  html[data-aparato="oficina"] #v-cartera:not([hidden]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+  /* 01/12: dos columnas que se apilan cada una por su lado (.col-main y .col-lado de inversiones.html); en una rejilla de
+     filas, cada fila medía lo de la carta más alta (la Lección) y la de al lado dejaba un hueco */
+  html[data-aparato="oficina"] #v-cartera:not([hidden]) { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; align-items: start; }
   html[data-aparato="oficina"] #v-cartera > .kpis { grid-column: 1 / -1; }
+  html[data-aparato="oficina"] #v-cartera .col-main, html[data-aparato="oficina"] #v-cartera .col-lado { gap: 18px; }
+  html[data-aparato="oficina"] #v-cartera:not(:has(.col-lado > :not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ---------- Michi, el gato de la oficina (oficina.js): arriba a la derecha, en vez del fantasma ---------- */

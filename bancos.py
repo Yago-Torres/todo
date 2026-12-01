@@ -193,7 +193,9 @@ def resumen(cartera=None, serie_cartera=(), hoy=None):
         ult_cart = cart[previos[-1]] if previos else 0
         serie.append({"dia": dia, "efectivo": round(sum(ultimo.values()), 2), "total": round(sum(ultimo.values()) + ult_cart, 2)})
     caducan = {b: s["valid_until"] for b, s in d["sesiones"].items() if s.get("valid_until")}
-    return {"total": total, "sitios": sitios, "por_banco": por_banco, "serie": serie[-400:], "caducan": caducan,
+    invertido = round(sum(x["importe"] or 0 for x in sitios if x["tipo"] == "inversion"), 2)
+    # 01/12, Yago: «total guión invertido, para poder ver separado cuánto tengo en cash»
+    return {"total": total, "invertido": invertido, "efectivo": round(total - invertido, 2), "sitios": sitios, "por_banco": por_banco, "serie": serie[-400:], "caducan": caducan,
             "faltan": [b for b in BANCOS if b not in d["sesiones"]], "nombres": NOMBRES}
 
 

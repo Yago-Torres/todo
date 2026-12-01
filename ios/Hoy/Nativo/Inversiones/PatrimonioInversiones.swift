@@ -16,6 +16,8 @@ struct SitioPatrimonioInv: Decodable, Hashable {
 
 struct PatrimonioInv: Decodable, Hashable {
     var total: Double?
+    var invertido: Double?
+    var efectivo: Double?                   // total − invertido (01/12, Yago: «para poder ver separado cuánto tengo en cash»)
     var sitios: [SitioPatrimonioInv]?
     var porBanco: [String: Double]?
     var caducan: [String: String]?
@@ -23,7 +25,7 @@ struct PatrimonioInv: Decodable, Hashable {
     var error: String?
 
     enum CodingKeys: String, CodingKey {
-        case total, sitios, caducan, faltan, error
+        case total, invertido, efectivo, sitios, caducan, faltan, error
         case porBanco = "por_banco"
     }
 
@@ -77,6 +79,12 @@ struct PatrimonioInvCarta: View {
             VStack(alignment: .leading, spacing: Tema.Espacio.s) {
                 Text(DineroES.eur(p.total)).font(Tema.fuente(.cifra)).foregroundStyle(Tema.texto)
                     .contentTransition(.numericText())
+                if let inv = p.invertido, let ef = p.efectivo {
+                    HStack(spacing: Tema.Espacio.m) {
+                        parte("Invertido", inv)
+                        parte("Efectivo", ef)
+                    }
+                }
                 barra
                 ForEach(Array((p.sitios ?? []).enumerated()), id: \.offset) { _, s in fila(s) }
             }
@@ -108,6 +116,11 @@ struct PatrimonioInvCarta: View {
         }
         .frame(height: 8)
         .accessibilityLabel(bancos.map { "\($0.0) \(DineroES.eur($0.1))" }.joined(separator: ", "))
+    }
+
+    private func parte(_ titulo: String, _ v: Double) -> some View {
+        (Text("\(titulo) ").foregroundStyle(Tema.suave) + Text(DineroES.eur(v)).foregroundStyle(Tema.texto).fontWeight(.semibold))
+            .font(Tema.fuente(.texto)).monospacedDigit()
     }
 
     private func fila(_ s: SitioPatrimonioInv) -> some View {

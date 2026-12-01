@@ -1045,6 +1045,7 @@ def test_bancos():
     assert r["total"] == 1850 and r["por_banco"] == {"Santander": 700, "N26": 500, "Trade Republic": 650}, r
     assert r["serie"] == [{"dia": "2026-12-01", "efectivo": 1200, "total": 1800}, {"dia": "2026-12-02", "efectivo": 1200, "total": 1850}]
     assert r["faltan"] == ["tr"] and r["sitios"][0]["iban4"] == "1234"
+    assert (r["invertido"], r["efectivo"]) == (650, 1200)
     try:
         bancos.termina("x", "no-lo-pedi"); assert False
     except ValueError:

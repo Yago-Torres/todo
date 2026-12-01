@@ -13,11 +13,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Inversiones">
 <link rel="preload" href="/fuentes/instrument-sans-normal-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/calma.css?v=2782e24d">
+<link rel="stylesheet" href="/calma.css?v=774ba5e9">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="/calma.js?v=2782e24d"></script>
+<script src="/calma.js?v=774ba5e9"></script>
 <script src="/anime-4.5.0.min.js"></script>
-<script src="/anima.js?v=2782e24d"></script>
+<script src="/anima.js?v=774ba5e9"></script>
 <style>
   @view-transition { navigation: auto; }
   @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
@@ -35,6 +35,8 @@
   /* .c-btn y las label con display propio le ganan a [hidden] */
   .app [hidden] { display: none !important; }
   .vista { display: grid; gap: 14px; min-width: 0; }
+  .col-main, .col-lado { display: grid; gap: 14px; min-width: 0; align-content: start; }
+  .col-lado:not(:has(> :not([hidden]))) { display: none; }
 
   .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
   .kpi { padding: 14px 16px; min-width: 0; }
@@ -79,6 +81,8 @@
   .patri-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 8px 2px; border-top: 1px solid var(--linea); font-size: var(--t-texto); }
   .patri-fila small { display: block; color: var(--suave); font-size: var(--t-pequeno); }
   .patri-fila b { font-weight: 550; font-variant-numeric: tabular-nums; }
+  .patri-parte { display: flex; gap: 6px 18px; flex-wrap: wrap; margin: -4px 0 12px; font-size: var(--t-texto); color: var(--suave); font-variant-numeric: tabular-nums; }
+  .patri-parte b { color: var(--texto); font-weight: 600; }
   .patri-barra { display: flex; height: 8px; border-radius: 999px; overflow: hidden; margin: 4px 0 12px; background: var(--linea); }
   .patri-acc { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
   body[data-nomires] #v-cartera .patri-num { filter: blur(9px); pointer-events: none; user-select: none; }
@@ -196,63 +200,61 @@
       <div class="kpi c-carta"><small>Hoy</small><b id="k-dia">—</b><small id="k-dia-s"></small></div>
       <div class="kpi c-carta"><small>Metido (neto)</small><b id="k-met">—</b><small id="k-met-s"></small></div>
     </div>
-    <p class="nota-p sync" id="sync" hidden></p>
-
-    <section class="carta c-carta" id="c-patri" hidden>
-      <h2 style="margin:0">Patrimonio</h2>
-      <div class="patri-num"><div class="patri-total" id="patri-total">—</div><div class="patri-barra" id="patri-barra"></div><div id="patri-sitios"></div></div>
-      <p class="nota-p" id="patri-nota"></p>
-      <div class="patri-acc" id="patri-acc"></div>
-    </section>
-
-    <section class="carta c-carta nomires" id="c-nomires" hidden>
-      <div><h2 style="margin:0">Hoy no toca mirar</h2><p class="nota-p" id="nomires-txt"></p></div>
-      <button class="c-btn" id="b-ver">Ver igualmente</button>
-    </section>
-
-    <section class="carta c-carta leccion" id="c-leccion" hidden>
-      <h2><span id="leccion-t">Lección de la semana</span> <small id="leccion-f"></small></h2>
-      <div class="md" id="leccion"></div>
-    </section>
-
-    <section class="carta c-carta c-evol">
-      <div class="cab">
-        <h2>Evolución</h2>
-        <div class="c-seg rangos" id="rangos">
-          <button data-r="30">1M</button><button data-r="182">6M</button><button data-r="365">1A</button><button data-r="0">Todo</button>
-        </div>
-      </div>
-      <div class="lienzo"><canvas id="g-serie" role="img" aria-label="Valor de la cartera frente a lo metido y a la referencia"></canvas></div>
-      <div class="ley" id="ley-serie"></div>
-      <p class="nota-p" id="nota-serie"></p>
-    </section>
-
-    <section class="carta c-carta" id="c-modelo" hidden>
-      <h2>Cartera modelo <small class="c-eti" id="modelo-auto"></small></h2>
-      <ul class="modelo" id="modelo-lista"></ul>
-      <p class="nota-p" id="modelo-porque"></p>
-      <p class="nota-p">Es ficticia: cada compra que apuntas se reparte así en el gráfico de arriba, para ver qué habría pasado. Tres piezas baratas que hay en Trade Republic.</p>
-    </section>
-
-    <div class="dos">
-      <section class="carta c-carta">
-        <h2>Posiciones</h2>
-        <div id="posiciones"></div>
-        <div class="botones" style="margin-top:12px">
-          <button class="c-btn mini" id="b-precios">Actualizar precios</button>
-          <span class="nota-p" id="hora-precios" style="margin:auto 0"></span>
-        </div>
+    <!-- dos columnas que se apilan cada una por su lado (01/12: en una rejilla de filas, la Lección dejaba huecos) -->
+    <div class="col-main">
+      <p class="nota-p sync" id="sync" hidden></p>
+      <section class="carta c-carta nomires" id="c-nomires" hidden>
+        <div><h2 style="margin:0">Hoy no toca mirar</h2><p class="nota-p" id="nomires-txt"></p></div>
+        <button class="c-btn" id="b-ver">Ver igualmente</button>
       </section>
-      <section class="carta c-carta">
-        <h2>Reparto</h2>
-        <div class="lienzo bajo"><canvas id="g-reparto" role="img" aria-label="Peso de cada posición"></canvas></div>
-        <div class="ley" id="ley-reparto"></div>
-        <p class="nota-p">Por la etiqueta de cada producto. Lo que hay dentro de los ETFs (países, sectores, empresas) lo mira la review del domingo.</p>
+      <section class="carta c-carta c-evol">
+        <div class="cab">
+          <h2>Evolución</h2>
+          <div class="c-seg rangos" id="rangos">
+            <button data-r="30">1M</button><button data-r="182">6M</button><button data-r="365">1A</button><button data-r="0">Todo</button>
+          </div>
+        </div>
+        <div class="lienzo"><canvas id="g-serie" role="img" aria-label="Valor de la cartera frente a lo metido y a la referencia"></canvas></div>
+        <div class="ley" id="ley-serie"></div>
+        <p class="nota-p" id="nota-serie"></p>
+      </section>
+      <div class="dos">
+        <section class="carta c-carta">
+          <h2>Posiciones</h2>
+          <div id="posiciones"></div>
+          <div class="botones" style="margin-top:12px">
+            <button class="c-btn mini" id="b-precios">Actualizar precios</button>
+            <span class="nota-p" id="hora-precios" style="margin:auto 0"></span>
+          </div>
+        </section>
+        <section class="carta c-carta">
+          <h2>Reparto</h2>
+          <div class="lienzo bajo"><canvas id="g-reparto" role="img" aria-label="Peso de cada posición"></canvas></div>
+          <div class="ley" id="ley-reparto"></div>
+          <p class="nota-p">Por la etiqueta de cada producto. Lo que hay dentro de los ETFs (países, sectores, empresas) lo mira la review del domingo.</p>
+        </section>
+      </div>
+      <section class="carta c-carta" id="c-modelo" hidden>
+        <h2>Cartera modelo <small class="c-eti" id="modelo-auto"></small></h2>
+        <ul class="modelo" id="modelo-lista"></ul>
+        <p class="nota-p" id="modelo-porque"></p>
+        <p class="nota-p">Es ficticia: cada compra que apuntas se reparte así en el gráfico de arriba, para ver qué habría pasado. Tres piezas baratas que hay en Trade Republic.</p>
+      </section>
+    </div>
+    <div class="col-lado">
+      <section class="carta c-carta" id="c-patri" hidden>
+        <h2 style="margin:0">Patrimonio</h2>
+        <div class="patri-num"><div class="patri-total" id="patri-total">—</div><div class="patri-parte" id="patri-parte"></div><div class="patri-barra" id="patri-barra"></div><div id="patri-sitios"></div></div>
+        <p class="nota-p" id="patri-nota"></p>
+        <div class="patri-acc" id="patri-acc"></div>
+      </section>
+      <section class="carta c-carta leccion" id="c-leccion" hidden>
+        <h2><span id="leccion-t">Lección de la semana</span> <small id="leccion-f"></small></h2>
+        <div class="md" id="leccion"></div>
       </section>
     </div>
   </section>
 
-  <!-- OPERACIONES -->
   <!-- PLANES: presupuesto (de gastos), planes de ahorro, alertas y avisos -->
   <section class="vista" id="v-planes" hidden>
     <section class="carta c-carta presu-inv">
@@ -531,7 +533,7 @@ function pintaPatrimonio() {
   caja.hidden = !P && !I.invest?.ok;
   if (caja.hidden) return;
   const acc = $("#patri-acc"), sitios = $("#patri-sitios"), barra = $("#patri-barra");
-  acc.replaceChildren(); sitios.replaceChildren(); barra.replaceChildren();
+  acc.replaceChildren(); sitios.replaceChildren(); barra.replaceChildren(); $("#patri-parte").replaceChildren();
   const conecta = (b, txt) => {
     const x = el("button", "c-btn mini" + (txt.startsWith("Conectar") ? " pri" : ""), txt);
     x.onclick = async () => {
@@ -545,6 +547,8 @@ function pintaPatrimonio() {
   const faltan = P ? P.faltan : Object.keys(NOMBRE_BANCO);
   if (P && !P.error) {
     $("#patri-total").textContent = eur(P.total);
+    const parte = (k, v) => { const s = el("span", null, k + " "); s.append(el("b", null, eur(v))); return s; };
+    $("#patri-parte").replaceChildren(parte("Invertido", P.invertido), parte("Efectivo (total − invertido)", P.efectivo));
     const tot = P.total || 1, colores = ["var(--serie-1)", "var(--serie-2)", "var(--serie-3)", "var(--serie-4)"];
     Object.entries(P.por_banco).forEach(([n, v], i) => {
       const s = el("span"); s.style.width = `${Math.max(0, v / tot * 100)}%`; s.style.background = colores[i % colores.length]; s.title = `${n}: ${eur(v)}`;
