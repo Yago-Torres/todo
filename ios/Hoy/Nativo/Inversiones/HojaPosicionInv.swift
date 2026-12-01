@@ -80,8 +80,8 @@ struct HojaPosicionInv: View {
                         .background(Tema.acento, in: Capsule())
                 }
                 .buttonStyle(.plain)
+                .padding(.top, Tema.Espacio.s)
             }
-            .padding(.top, Tema.Espacio.s)
         }
     }
 
