@@ -442,6 +442,8 @@ proyección): Tom solo pinta `GET /api/inversiones`, así que la web y el iPhone
   tablas que se desplazan de lado y los bloques ```grafica (tarta, barras o líneas) con Swift Charts.
 - `ImpuestosInversiones`: lo que te quedaría si vendes hoy, la renta del año, consejos y las ventas para la declaración
   (todo de `informe.fiscal`, calculado en el servidor).
+- `PatrimonioInversiones` (01/12): la carta Patrimonio de Cartera (`informe.patrimonio`: saldos de Santander, N26 y
+  Trade Republic por Enable Banking + la cartera de invest), con «Conectar», «Renovar» (abre el banco) y «Actualizar saldos».
 - `PerfilInversiones`: el contexto que lee la review (y dónde tributas y las pérdidas de años anteriores). Sincronizada,
   el perfil de riesgo (tolerancia 1-5, horizonte, caída, máximo por empresa) se guarda en invest y la referencia es la suya.
 - `PlanesInversiones` (19/11): el presupuesto de inversión (de `/api/gastos/resumen`), los planes de ahorro (el servidor

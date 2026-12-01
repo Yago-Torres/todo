@@ -19,6 +19,7 @@ struct CarteraInversiones: View {
             }
             CifrasInv(inf: inf).tapada(tapa)
             if let x = inf.invest { sincro(x) }
+            if let p = inf.patrimonio { PatrimonioInvCarta(p: p, tapa: tapa) }
             if let l = inf.leccion { LeccionInvCarta(leccion: l) }
             GraficaEvolucionInv(inf: inf).tapada(tapa)
             posiciones.tapada(tapa)

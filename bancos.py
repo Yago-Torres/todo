@@ -168,6 +168,8 @@ def resumen(cartera=None, serie_cartera=(), hoy=None):
         for c in s["cuentas"]:
             serie = d["saldos"].get(c["uid"]) or []
             ult = serie[-1] if serie else {}
+            if not c["iban"] and not c["nombre"] and not ult.get("importe"):
+                continue   # un «espacio» de N26 vacío, sin IBAN ni nombre: no dice nada
             sitios.append({"banco": banco, "nombre": NOMBRES.get(banco, banco), "cuenta": c["nombre"] or "Cuenta",
                            "iban4": c["iban"][-4:], "importe": ult.get("importe"), "dia": ult.get("dia"), "tipo": "efectivo"})
     if cartera:
@@ -190,7 +192,7 @@ def resumen(cartera=None, serie_cartera=(), hoy=None):
         previos = [k for k in cdias if k <= dia]
         ult_cart = cart[previos[-1]] if previos else 0
         serie.append({"dia": dia, "efectivo": round(sum(ultimo.values()), 2), "total": round(sum(ultimo.values()) + ult_cart, 2)})
-    caducan = {b: s.get("valid_until") for b, s in d["sesiones"].items()}
+    caducan = {b: s["valid_until"] for b, s in d["sesiones"].items() if s.get("valid_until")}
     return {"total": total, "sitios": sitios, "por_banco": por_banco, "serie": serie[-400:], "caducan": caducan,
             "faltan": [b for b in BANCOS if b not in d["sesiones"]], "nombres": NOMBRES}
 

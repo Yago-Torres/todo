@@ -263,6 +263,7 @@ struct InformeInv: Decodable {
     /// false con «no mires» fuera del día de mirar (las cifras se tapan)
     var mirar: Bool?
     var invest: InvestInv?
+    var patrimonio: PatrimonioInv?          // los bancos (Enable Banking) + la cartera; nil sin ninguno conectado
 
     /// Sincronizada con la cartera real de invest (el perfil de riesgo y la referencia vienen de allí).
     var sincronizada: Bool { invest?.ok == true }
