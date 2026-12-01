@@ -1050,6 +1050,26 @@ def test_bancos():
         bancos.termina("x", "no-lo-pedi"); assert False
     except ValueError:
         pass
+    # movimientos: traspasos entre tus cuentas, compras de invest en TR, nómina, gasto y la tarjeta de TR
+    guardado = {"s": {"banco": "santander", "iban4": "1234", "movs": [
+                    {"status": "BOOK", "credit_debit_indicator": "DBIT", "transaction_amount": {"amount": "16.54"}, "booking_date": "2026-11-30",
+                     "remittance_information": ["COMPRA DICE.FM, MADRID, TARJETA 5489 , COMISION 0,00"]},
+                    {"status": "BOOK", "credit_debit_indicator": "DBIT", "transaction_amount": {"amount": "100"}, "booking_date": "2026-12-01",
+                     "remittance_information": ["TRANSFERENCIA INMEDIATA A FAVOR DE yago torres garcia"]},
+                    {"status": "BOOK", "credit_debit_indicator": "CRDT", "transaction_amount": {"amount": "1611.82"}, "booking_date": "2026-10-28",
+                     "remittance_information": ["TRANSFERENCIA DE CAPGEMINI ESPANA SL, ."]},
+                    {"status": "BOOK", "credit_debit_indicator": "CRDT", "transaction_amount": {"amount": "30"}, "booking_date": "2026-12-01",
+                     "remittance_information": ["BIZUM DE ALBERTO G CONCEPTO cena"]}]},
+                "t": {"banco": "tr", "iban4": "9999", "movs": [
+                    {"status": "BOOK", "credit_debit_indicator": "DBIT", "transaction_amount": {"amount": "-101.0"}, "booking_date": "2026-12-01"},
+                    {"status": "BOOK", "credit_debit_indicator": "DBIT", "transaction_amount": {"amount": "-17.63"}, "booking_date": "2026-11-30"}]}}
+    ms = {m["concepto"] + str(m["imp"]): m for m in bancos.clasifica(bancos.normaliza(guardado), [("2026-12-01", 101.0)])}
+    assert ms["Dice.Fm16.54"]["tipo"] == "gasto" and ms["Tarjeta Trade Republic101.0"]["tipo"] == "inversion", ms
+    assert ms["Tarjeta Trade Republic17.63"]["tipo"] == "gasto" and ms["Bizum de Alberto G (cena)30.0"]["tipo"] == "entrada"
+    assert {m["imp"]: m["tipo"] for m in ms.values() if m["imp"] in (100, 1611.82)} == {100: "traspaso", 1611.82: "nomina"}
+    assert len({m["id"] for m in ms.values()}) == 6 and bancos.normaliza(guardado)[0]["id"] == bancos.normaliza(guardado)[0]["id"]   # estables
+    ya, sobran = bancos.emparejar([ms["Dice.Fm16.54"]], [{"id": "g1", "dia": "2026-11-26", "importe": 16.54}, {"id": "g2", "dia": "2026-11-30", "importe": 9}])
+    assert ya[0]["id"] == "g1" and [g["id"] for g in sobran] == ["g2"]   # 4 días de diferencia: es él
     print("bancos ok")
 
 

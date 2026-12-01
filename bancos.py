@@ -74,7 +74,8 @@ def lee():
         d = json.loads(FICHERO.read_text("utf-8"))
     except (OSError, ValueError):
         d = {}
-    return {"sesiones": d.get("sesiones") or {}, "pendientes": d.get("pendientes") or {}, "saldos": d.get("saldos") or {}}
+    return {"sesiones": d.get("sesiones") or {}, "pendientes": d.get("pendientes") or {}, "saldos": d.get("saldos") or {},
+            "avisados": d.get("avisados") or []}
 
 
 def guarda(d):
@@ -154,6 +155,201 @@ def actualiza_saldos(hoy=None):
     return out, fallos
 
 
+# ---------- movimientos → Gastos (02/12, Yago: «lleva movimientos de bancos a gastos en vez de capturas») ----------
+import hashlib
+import re
+
+MOVS = FICHERO.with_name("bancos-movs.json")   # {uid: {banco, iban4, movs: [lo que da Enable Banking]}}
+GASTOS = os.getenv("GASTOS_URL", "http://127.0.0.1:8085")
+INVEST_CARTERAS = Path(os.getenv("INVEST_DATOS", "/home/pi/invest/datos")) / "carteras.json"
+YO = re.compile(r"yago torres|torres garcia,? yago", re.I)
+INTERNO = re.compile(r"de compartido|a cuenta principal|regla autom[aá]tica|enviada desde n26", re.I)
+MARGEN = 5   # días entre el cargo del banco y lo apuntado a mano o por captura (el banco fecha cuando liquida)
+
+
+def lee_movs():
+    try:
+        return json.loads(MOVS.read_text("utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def actualiza_movimientos(dias=None):
+    """Baja los movimientos de cada cuenta desde 5 días antes del último que hay (o `dias` atrás) y los junta."""
+    d, guardado, fallos = lee(), lee_movs(), []
+    for banco, s in d["sesiones"].items():
+        for c in s["cuentas"]:
+            viejo = guardado.get(c["uid"], {}).get("movs") or []
+            ult = max((m.get("booking_date") or "" for m in viejo), default="")
+            desde = (date.fromisoformat(ult) - timedelta(days=5)).isoformat() if ult and not dias else \
+                (date.today() - timedelta(days=dias or 90)).isoformat()
+            nuevos, key = [], None
+            try:
+                for _ in range(40):
+                    r = api("GET", f"/accounts/{c['uid']}/transactions", params={"date_from": desde, **({"continuation_key": key} if key else {})})
+                    nuevos += r.get("transactions") or []
+                    if not (key := r.get("continuation_key")):
+                        break
+            except Exception as e:
+                fallos.append(f"{banco}: {e}"[:300])
+                continue
+            # lo de antes de `desde` se queda; lo de después, lo que dice el banco ahora
+            guardado[c["uid"]] = {"banco": banco, "iban4": c["iban"][-4:],
+                                  "movs": [m for m in viejo if (m.get("booking_date") or "") < desde] + nuevos}
+    tmp = MOVS.with_name(f".{MOVS.name}.tmp")
+    tmp.write_text(json.dumps(guardado, ensure_ascii=False, indent=1), "utf-8")
+    os.chmod(tmp, 0o600)
+    tmp.replace(MOVS)
+    return fallos
+
+
+def _concepto(banco, m, sale):
+    crudo = " ".join(x for x in (m.get("remittance_information") or []) if x).strip()
+    otro = ((m.get("creditor") if sale else m.get("debtor")) or {}).get("name") or ""
+    if banco == "santander":
+        x = re.match(r"(?:COMPRA|PAGO MOVIL EN) (?:BIZUM )?(.+?)(?:,|\s\d\d/\d\d/\d{4}|$)", crudo)
+        if x:
+            return x.group(1).strip().title(), crudo
+        x = re.match(r"BIZUM (A FAVOR )?DE (.+?) CONCEPTO:? ?(.*)", crudo, re.I)
+        if x:
+            c = x.group(3).strip()
+            return f"Bizum {'a' if x.group(1) else 'de'} {x.group(2).title()}" + (f" ({c})" if c and c.lower() != "sin concepto" else ""), crudo
+        return crudo[:60], crudo
+    if banco == "tr":
+        return ("Tarjeta Trade Republic" if sale else "Trade Republic"), crudo
+    return (otro or crudo)[:60].strip(), crudo
+
+
+def normaliza(guardado=None):
+    """Todos los movimientos con forma fija: {id, cuenta, banco, espacio, dia, imp, sale, concepto, crudo, codigo}."""
+    out = []
+    for uid, x in (guardado if guardado is not None else lee_movs()).items():
+        vistos = {}
+        for m in x["movs"]:
+            if m.get("status") not in (None, "BOOK"):
+                continue
+            sale = m.get("credit_debit_indicator") == "DBIT"
+            imp = round(abs(float((m.get("transaction_amount") or {}).get("amount") or 0)), 2)
+            dia = m.get("booking_date") or m.get("value_date")
+            if not imp or not dia:
+                continue
+            c, crudo = _concepto(x["banco"], m, sale)
+            ref = m.get("entry_reference") or ""
+            if not re.fullmatch(r"[0-9a-f-]{20,}", ref):   # Santander da «día.n», que cambia si entra otro ese día
+                ref = crudo
+            # N26 repite referencia en un cargo y su devolución, y en las dos cuentas de un traspaso: el id lleva todo
+            base = f"{uid}|{ref}|{dia}|{imp}|{sale}"
+            vistos[base] = vistos.get(base, 0) + 1
+            out.append({"id": "eb-" + hashlib.sha1(f"{base}|{vistos[base]}".encode()).hexdigest()[:16], "cuenta": uid, "banco": x["banco"], "espacio": not x["iban4"],
+                        "dia": dia, "imp": imp, "sale": sale, "concepto": c, "crudo": crudo,
+                        "codigo": (m.get("bank_transaction_code") or {}).get("code") or ""})
+    return sorted(out, key=lambda m: (m["dia"], m["id"]))
+
+
+def _dias(a, b):
+    return abs((date.fromisoformat(a) - date.fromisoformat(b)).days)
+
+
+def clasifica(movs, compras_tr=()):
+    """Pone `tipo` a cada movimiento: traspaso (entre tus cuentas, también lo que mandas a Trade Republic), inversion
+    (las compras de la cartera de invest en TR), nomina, gasto o entrada. Lo que sale en TR y no es una compra es la tarjeta."""
+    for m in movs:
+        m["tipo"] = None
+        if m["espacio"] or INTERNO.search(m["crudo"]) or YO.search(m["crudo"] + " " + m["concepto"]):
+            m["tipo"] = "traspaso"
+        elif m["banco"] != "tr" and "trade republic" in (m["crudo"] + m["concepto"]).lower():
+            m["tipo"] = "traspaso"
+        elif m["banco"] == "tr" and not m["sale"]:
+            m["tipo"] = "traspaso" if m["imp"] >= 5 else "entrada"   # lo que metes; céntimos: intereses
+    # parejas: sale de una cuenta tuya y entra en otra, mismo importe, ±3 días
+    for m in movs:
+        if m["tipo"] or not m["sale"]:
+            continue
+        p = next((x for x in movs if not x["sale"] and x["cuenta"] != m["cuenta"] and x["imp"] == m["imp"]
+                  and _dias(x["dia"], m["dia"]) <= 3 and x["tipo"] in (None, "traspaso") and not x.get("_par")), None)
+        if p:
+            m["tipo"] = p["tipo"] = "traspaso"
+            p["_par"] = True
+    libres = list(compras_tr)
+    for m in movs:
+        if m["tipo"]:
+            continue
+        if m["banco"] == "tr" and m["sale"]:
+            o = next((o for o in libres if abs(o[1] - m["imp"]) < 0.05 and _dias(o[0], m["dia"]) <= 3), None)
+            if o:
+                libres.remove(o)
+                m["tipo"] = "inversion"
+                continue
+        if not m["sale"] and (m["imp"] > 900 or re.search(r"capgemini|n[oó]mina", m["crudo"], re.I)):
+            m["tipo"] = "nomina"
+        else:
+            m["tipo"] = "gasto" if m["sale"] else "entrada"
+    for m in movs:
+        m.pop("_par", None)
+    return movs
+
+
+def compras_tr():
+    """[(día, importe con comisión)] de las compras y ventas de tus carteras reales de invest (lo que mueve TR)."""
+    try:
+        cs = json.loads(INVEST_CARTERAS.read_text("utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [(o["fecha"], o["cantidad"] * o["precio"] + (o.get("comision") or 0)) for c in cs if c.get("autor") == "yago" and c.get("tipo") == "real"
+            for o in c.get("ops") or [] if o.get("tipo") == "compra" and o.get("cantidad") and o.get("precio")]
+
+
+def _gastos(metodo, ruta, cuerpo=None):
+    req = urllib.request.Request(GASTOS + ruta, method=metodo, data=json.dumps(cuerpo).encode() if cuerpo is not None else None,
+                                 headers={"Authorization": f"Bearer {os.environ['GASTOS_PASS']}", "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read() or b"{}")
+
+
+def emparejar(movs, apuntados, clave="importe"):
+    """Para cada movimiento, lo ya apuntado que es él (mismo importe, a ±MARGEN días, el más cercano) o None."""
+    libres, out = list(apuntados), []
+    for m in movs:
+        cand = [g for g in libres if g["id"] == m["id"]] or \
+               [g for g in libres if abs(g[clave] - m["imp"]) < 0.005 and _dias(g["dia"], m["dia"]) <= MARGEN]
+        g = min(cand, key=lambda g: _dias(g["dia"], m["dia"]), default=None)
+        if g:
+            libres.remove(g)
+        out.append(g)
+    return out, libres
+
+
+DESDE = "2026-12-02"   # lo de antes lo cuadró Yago a mano el 02/12 (ver docs); de aquí en adelante, solo
+
+
+def a_gastos(desde=DESDE, ver=False):
+    """Apunta en Gastos los cargos (y las devoluciones de tarjeta) desde `desde` que aún no están. Devuelve lo hecho
+    y las entradas que no sabe qué son (Bizums, transferencias de otros: las decides tú)."""
+    movs = [m for m in clasifica(normaliza(), compras_tr()) if m["dia"] >= desde]
+    estado = _gastos("GET", "/api/estado")
+    cargos = [m for m in movs if m["tipo"] == "gasto"]
+    ya, _ = emparejar(cargos, [g for g in estado["gastos"] if g["dia"] >= (date.fromisoformat(desde) - timedelta(days=MARGEN)).isoformat()])
+    hechos, dudas = [], []
+    for m, g in zip(cargos, ya):
+        if g:
+            continue
+        hechos.append(m)
+        if not ver:
+            _gastos("POST", "/api/gasto", {"id": m["id"], "importe": m["imp"], "comercio": m["concepto"], "dia": m["dia"], "src": "banco"})
+    entradas = [m for m in movs if m["tipo"] == "entrada"]
+    yai, _ = emparejar(entradas, [i for i in estado.get("ingresos") or [] if i["dia"] >= desde])
+    for m, i in zip(entradas, yai):
+        if i:
+            continue
+        if m["codigo"] in ("MCRD", "CCRD") or re.match(r"(?:DEVOLUCION|ABONO)", m["crudo"], re.I):   # devolución de una tienda
+            hechos.append(m)
+            if not ver:
+                _gastos("POST", "/api/ingreso", {"id": m["id"], "importe": m["imp"], "tipo": "devuelve", "comercio": m["concepto"], "dia": m["dia"], "src": "banco"})
+        else:
+            dudas.append(m)
+    return hechos, dudas
+
+
 # ---------- patrimonio (sin red: lo apuntado) ----------
 NOMBRES = {"santander": "Santander", "n26": "N26", "tr": "Trade Republic"}
 
@@ -208,5 +404,22 @@ if __name__ == "__main__":
         print(empieza(a[1]))
     elif a[:1] == ["--saldos"]:
         print(actualiza_saldos())
+    elif a[:1] == ["--diario"]:   # lo que lanza bancos.timer: saldos, movimientos y lo nuevo a Gastos
+        _, f1 = actualiza_saldos()
+        f2 = actualiza_movimientos()
+        hechos, dudas = a_gastos(ver="--ver" in a)
+        # las entradas que no sé qué son (un Bizum: ¿te devuelven algo o te lo regalan?), una vez cada una
+        d = lee()
+        avisados = set(d.get("avisados") or [])
+        nuevas = [m for m in dudas if m["id"] not in avisados]
+        if nuevas and "--ver" not in a:
+            import aviso
+            aviso.avisa("Dinero que entra", "; ".join(f"+{m['imp']:.2f} € {m['concepto']}".replace(".", ",", 1) for m in nuevas[:5])
+                        + ". Apúntalo en Gastos como devolución o extra.", "bancos-entradas", "/gastos.html")
+            d["avisados"] = sorted(avisados | {m["id"] for m in nuevas})[-500:]
+            guarda(d)
+        print(f"gastos: {len(hechos)} apuntados, {len(dudas)} entradas por decidir; fallos: {f1 + f2}")
+        for m in hechos + dudas:
+            print(f"  {m['tipo']:8} {m['dia']} {'-' if m['sale'] else '+'}{m['imp']:.2f} {m['concepto']}")
     else:
         print(__doc__)
