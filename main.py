@@ -3441,6 +3441,49 @@ def inv_perfil(p: dict, todo_sesion: str = Cookie(None), authorization: str = He
     return inversiones.lee()["perfil"]
 
 
+# ---------- bancos (bancos.py, Enable Banking): el permiso de cada banco y sus saldos ----------
+@app.post("/api/bancos/conecta")
+def bancos_conecta(d: dict, todo_sesion: str = Cookie(None), authorization: str = Header(None)):
+    """{banco: santander|n26|tr} → {url} donde dar (o renovar) el permiso."""
+    exige(todo_sesion, authorization)
+    import bancos
+    b = str(d.get("banco") or "")
+    if b not in bancos.BANCOS:
+        raise HTTPException(400, "Banco desconocido")
+    try:
+        return {"url": bancos.empieza(b)}
+    except RuntimeError as e:
+        raise HTTPException(502, str(e))
+
+
+@app.post("/api/bancos/saldos")
+def bancos_saldos(todo_sesion: str = Cookie(None), authorization: str = Header(None)):
+    exige(todo_sesion, authorization)
+    import bancos
+    _, fallos = bancos.actualiza_saldos()
+    return {"fallos": fallos}
+
+
+@app.get("/bancos/vuelta", response_class=HTMLResponse)
+def bancos_vuelta(code: str = "", state: str = "", error: str = "", error_description: str = ""):
+    """Adonde manda el banco al dar el permiso. Sin login de la app (puede abrirse en otro navegador): vale el `state`,
+    que solo conoce quien pidió el permiso, y Access delante."""
+    import html as _h
+    import bancos
+    if error or not code:
+        texto = f"El banco no ha dado el permiso: {_h.escape(error_description or error or 'sin código')}"
+    else:
+        try:
+            b = bancos.termina(code, state)
+            bancos.actualiza_saldos()
+            texto = f"{bancos.NOMBRES.get(b, b)} conectado. Ya puedes cerrar esta pestaña."
+        except (ValueError, RuntimeError) as e:
+            texto = f"No se ha podido conectar: {_h.escape(str(e))}"
+    return HTMLResponse(f"""<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bancos</title><link rel="stylesheet" href="/calma.css"><body style="font-family:system-ui;padding:24px;max-width:520px;margin:auto">
+<h1 style="font-size:1.3rem">{texto}</h1><p><a href="/inversiones.html#cartera">Volver a Inversiones</a></p></body>""")
+
+
 @app.post("/api/inversiones/precios")
 def inv_precios(todo_sesion: str = Cookie(None), authorization: str = Header(None)):
     exige(todo_sesion, authorization)

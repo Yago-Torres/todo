@@ -1032,6 +1032,26 @@ def test_cubierto():
     print("cubierto ok")
 
 
+def test_bancos():
+    """Patrimonio: último saldo de cada cuenta + la cartera; un traspaso entre cuentas no cambia el total."""
+    import bancos, tempfile
+    from pathlib import Path
+    bancos.FICHERO = Path(tempfile.mkdtemp()) / "bancos.json"
+    bancos.guarda({"sesiones": {"santander": {"id": "s", "valid_until": "2027-05-30T00:00:00+00:00", "cuentas": [{"uid": "a", "iban": "ES1200001234", "nombre": "Nómina", "moneda": "EUR"}]},
+                                "n26": {"id": "n", "valid_until": None, "cuentas": [{"uid": "b", "iban": "ES990000999", "nombre": "", "moneda": "EUR"}]}},
+                   "pendientes": {}, "saldos": {"a": [{"dia": "2026-12-01", "importe": 1000}, {"dia": "2026-12-02", "importe": 700}],   # traspasa 300 a N26
+                                                 "b": [{"dia": "2026-12-01", "importe": 200}, {"dia": "2026-12-02", "importe": 500}]}})
+    r = bancos.resumen(650, [{"dia": "2026-11-30", "valor": 600}, {"dia": "2026-12-02", "valor": 650}], date(2026, 12, 2))
+    assert r["total"] == 1850 and r["por_banco"] == {"Santander": 700, "N26": 500, "Trade Republic": 650}, r
+    assert r["serie"] == [{"dia": "2026-12-01", "efectivo": 1200, "total": 1800}, {"dia": "2026-12-02", "efectivo": 1200, "total": 1850}]
+    assert r["faltan"] == ["tr"] and r["sitios"][0]["iban4"] == "1234"
+    try:
+        bancos.termina("x", "no-lo-pedi"); assert False
+    except ValueError:
+        pass
+    print("bancos ok")
+
+
 def test_uso():
     import uso, tempfile
     from pathlib import Path
@@ -1672,6 +1692,7 @@ if __name__ == "__main__":
     test_aparato()
     test_inversiones()
     test_cubierto()
+    test_bancos()
     test_uso()
     test_cobro_y_anio()
     test_fit()

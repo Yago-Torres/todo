@@ -804,9 +804,20 @@ def informe(hoy=None):
         "historicos": {a["simbolo"]: dict(sorted(p.get(a["simbolo"], {}).get("dias", {}).items())[-1300:]) for a in d["activos"]},
         "referencia": {"simbolo": d["perfil"]["referencia"], "nombre": p.get(d["perfil"]["referencia"], {}).get("nombre")},
         "proyeccion": proyeccion(valor, d["perfil"]["aportacion"]), "stress": stress(pos), "fiscal": fz, "declaracion": declaracion(d, fz, valor, hoy),
-        "reviews": reviews(),
+        "reviews": reviews(), "patrimonio": _patrimonio(valor, serie),
         "modelo": {**mod, "nombres": {s: MODELO_NOMBRES.get(s) or p.get(s, {}).get("nombre") or s for s in mod["pesos"]}},
     }
+
+
+def _patrimonio(valor, serie):
+    """El total de tus cuentas (bancos.py, Enable Banking) con la cartera; None si no hay ninguna conectada ni pedida."""
+    try:
+        import bancos
+        if not bancos.FICHERO.exists():
+            return None
+        return bancos.resumen(valor, serie)
+    except Exception as e:   # sin patrimonio, el resto del informe sigue
+        return {"error": str(e)[:200]}
 
 
 # ---------- impuestos (IRPF, base del ahorro, régimen común) ----------

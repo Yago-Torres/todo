@@ -74,6 +74,14 @@
   form.rejilla .c-campo { width: 100%; min-width: 0; }
   .botones { display: flex; gap: 8px; flex-wrap: wrap; grid-column: 1 / -1; }
   .sync { margin: 0 2px; }
+  /* Patrimonio (bancos.py): lo que tienes y dónde */
+  .patri-total { font-size: var(--t-cifra, 2rem); font-weight: 650; font-variant-numeric: tabular-nums; margin: 2px 0 10px; }
+  .patri-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 8px 2px; border-top: 1px solid var(--linea); font-size: var(--t-texto); }
+  .patri-fila small { display: block; color: var(--suave); font-size: var(--t-pequeno); }
+  .patri-fila b { font-weight: 550; font-variant-numeric: tabular-nums; }
+  .patri-barra { display: flex; height: 8px; border-radius: 999px; overflow: hidden; margin: 4px 0 12px; background: var(--linea); }
+  .patri-acc { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+  body[data-nomires] #v-cartera .patri-num { filter: blur(9px); pointer-events: none; user-select: none; }
   .sync a { color: var(--acento); }
   .op { display: grid; grid-template-columns: 74px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 9px 4px; border-top: 1px solid var(--linea); font-size: var(--t-texto); }
   .op:first-child { border-top: 0; }
@@ -189,6 +197,13 @@
       <div class="kpi c-carta"><small>Metido (neto)</small><b id="k-met">—</b><small id="k-met-s"></small></div>
     </div>
     <p class="nota-p sync" id="sync" hidden></p>
+
+    <section class="carta c-carta" id="c-patri" hidden>
+      <h2 style="margin:0">Patrimonio</h2>
+      <div class="patri-num"><div class="patri-total" id="patri-total">—</div><div class="patri-barra" id="patri-barra"></div><div id="patri-sitios"></div></div>
+      <p class="nota-p" id="patri-nota"></p>
+      <div class="patri-acc" id="patri-acc"></div>
+    </section>
 
     <section class="carta c-carta nomires" id="c-nomires" hidden>
       <div><h2 style="margin:0">Hoy no toca mirar</h2><p class="nota-p" id="nomires-txt"></p></div>
@@ -509,8 +524,57 @@ function pintaSync() {
   s.replaceChildren("Tu cartera real de invest: ", a, ` · ${x.operaciones} operaciones` +
     (prov ? ` y ${prov} provisional${prov === 1 ? "" : "es"} (planes o fotos del bot) hasta que lleguen allí.` : ". Las operaciones se apuntan o se importan allí."));
 }
+// Patrimonio (01/12): saldos de Santander, N26 y Trade Republic (Enable Banking) + la cartera de invest
+const NOMBRE_BANCO = {santander: "Santander", n26: "N26", tr: "Trade Republic"};
+function pintaPatrimonio() {
+  const P = I.patrimonio, caja = $("#c-patri");
+  caja.hidden = !P && !I.invest?.ok;
+  if (caja.hidden) return;
+  const acc = $("#patri-acc"), sitios = $("#patri-sitios"), barra = $("#patri-barra");
+  acc.replaceChildren(); sitios.replaceChildren(); barra.replaceChildren();
+  const conecta = (b, txt) => {
+    const x = el("button", "c-btn mini" + (txt.startsWith("Conectar") ? " pri" : ""), txt);
+    x.onclick = async () => {
+      x.disabled = true;
+      try { const r = await api("/api/bancos/conecta", {banco: b}); location.href = r.url; }
+      catch (e) { toast(`No se pudo: ${e.message}`); x.disabled = false; }
+    };
+    return x;
+  };
+  if (P?.error) { $("#patri-total").textContent = "—"; $("#patri-nota").textContent = `Sin datos de los bancos: ${P.error}`; }
+  const faltan = P ? P.faltan : Object.keys(NOMBRE_BANCO);
+  if (P && !P.error) {
+    $("#patri-total").textContent = eur(P.total);
+    const tot = P.total || 1, colores = ["var(--serie-1)", "var(--serie-2)", "var(--serie-3)", "var(--serie-4)"];
+    Object.entries(P.por_banco).forEach(([n, v], i) => {
+      const s = el("span"); s.style.width = `${Math.max(0, v / tot * 100)}%`; s.style.background = colores[i % colores.length]; s.title = `${n}: ${eur(v)}`;
+      barra.append(s);
+    });
+    for (const x of P.sitios) {
+      const f = el("div", "patri-fila"), a = el("div", null, x.nombre);
+      a.append(el("small", null, `${x.cuenta}${x.iban4 ? " ···" + x.iban4 : ""}${x.dia && x.tipo === "efectivo" ? " · " + corta(x.dia) : ""}`));
+      f.append(a, el("b", null, x.importe == null ? "sin saldo" : eur(x.importe)));
+      sitios.append(f);
+    }
+    const hoy = new Date();
+    const renovar = Object.entries(P.caducan).filter(([, v]) => v && (new Date(v) - hoy) / 864e5 < 15);
+    $("#patri-nota").textContent = (Object.keys(P.caducan).length ? "Los traspasos entre tus cuentas no cambian el total. " : "") +
+      Object.entries(P.caducan).map(([b, v]) => v ? `${NOMBRE_BANCO[b]}: permiso hasta ${corta(v.slice(0, 10))}` : "").filter(Boolean).join(" · ");
+    for (const [b] of renovar) acc.append(conecta(b, `Renovar ${NOMBRE_BANCO[b]}`));
+    if (Object.keys(P.caducan).length) {
+      const up = el("button", "c-btn mini", "Actualizar saldos");
+      up.onclick = async () => { up.disabled = true; try { const r = await api("/api/bancos/saldos", {}); if (r.fallos.length) toast(r.fallos[0]); await cargar(); } catch (e) { toast(e.message); } up.disabled = false; };
+      acc.append(up);
+    }
+  } else if (!P) {
+    $("#patri-total").textContent = I.total.valor ? eur(I.total.valor) : "—";
+    $("#patri-nota").textContent = "Conecta tus cuentas para ver el total de lo que tienes y dónde está (solo lectura, por la API de cada banco).";
+  }
+  for (const b of faltan) acc.append(conecta(b, `Conectar ${NOMBRE_BANCO[b]}`));
+}
 function pintaCartera() {
   pintaSync();
+  pintaPatrimonio();
   const t = I.total, abiertas = I.posiciones.filter(p => p.cantidad > 0);
   $("#k-valor").textContent = eur(t.valor);
   $("#k-valor-s").textContent = abiertas.length ? `${abiertas.length} posici${abiertas.length === 1 ? "ón" : "ones"}` : "Sin posiciones";
