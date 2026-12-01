@@ -1070,6 +1070,19 @@ def test_bancos():
     assert len({m["id"] for m in ms.values()}) == 6 and bancos.normaliza(guardado)[0]["id"] == bancos.normaliza(guardado)[0]["id"]   # estables
     ya, sobran = bancos.emparejar([ms["Dice.Fm16.54"]], [{"id": "g1", "dia": "2026-11-26", "importe": 16.54}, {"id": "g2", "dia": "2026-11-30", "importe": 9}])
     assert ya[0]["id"] == "g1" and [g["id"] for g in sobran] == ["g2"]   # 4 días de diferencia: es él
+    # el ingreso semanal del espacio compartido de N26 y el alquiler neto (tu mitad)
+    g2 = {"e": {"banco": "n26", "iban4": "", "movs": [
+              {"status": "BOOK", "credit_debit_indicator": "CRDT", "transaction_amount": {"amount": "70"}, "booking_date": "2026-11-25", "remittance_information": ["Regla automática semanal"]},
+              {"status": "BOOK", "credit_debit_indicator": "DBIT", "transaction_amount": {"amount": "70"}, "booking_date": "2026-11-26", "remittance_information": ["De Compartido yaguito a Cuenta principal"]}]},
+          "p": {"banco": "n26", "iban4": "3957", "movs": [
+              {"status": "BOOK", "credit_debit_indicator": "CRDT", "transaction_amount": {"amount": "70"}, "booking_date": "2026-11-26", "remittance_information": [""], "debtor": {"name": "x"}},
+              {"status": "BOOK", "credit_debit_indicator": "DBIT", "transaction_amount": {"amount": "950"}, "booking_date": "2026-11-02", "creditor": {"name": "LAKE RINS S.L."}},
+              {"status": "BOOK", "credit_debit_indicator": "CRDT", "transaction_amount": {"amount": "475"}, "booking_date": "2026-11-03", "remittance_information": ["ALQUILER NOVIEMBRE"]},
+              {"status": "BOOK", "credit_debit_indicator": "DBIT", "transaction_amount": {"amount": "500"}, "booking_date": "2026-11-05", "remittance_information": ["Enviada desde N26"]}]}}
+    ms = bancos.clasifica(bancos.normaliza(g2))
+    tipos = sorted((m["imp"], m["tipo"]) for m in ms)
+    assert tipos == [(70, "ingreso"), (70, "traspaso"), (70, "traspaso"), (475, "neteado"), (500, "gasto"), (950, "gasto")], tipos
+    assert next(m for m in ms if m["imp"] == 950)["neto"] == 475
     print("bancos ok")
 
 

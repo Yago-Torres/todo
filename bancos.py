@@ -163,7 +163,9 @@ MOVS = FICHERO.with_name("bancos-movs.json")   # {uid: {banco, iban4, movs: [lo 
 GASTOS = os.getenv("GASTOS_URL", "http://127.0.0.1:8085")
 INVEST_CARTERAS = Path(os.getenv("INVEST_DATOS", "/home/pi/invest/datos")) / "carteras.json"
 YO = re.compile(r"yago torres|torres garcia,? yago", re.I)
-INTERNO = re.compile(r"de compartido|a cuenta principal|regla autom[aá]tica|enviada desde n26", re.I)
+INTERNO = re.compile(r"de compartido|a cuenta principal", re.I)
+SEMANAL = re.compile(r"regla autom[aá]tica", re.I)   # lo que entra cada semana en el espacio compartido de N26: ingreso (Yago, 02/12)
+ALQUILER = re.compile(r"alquiler", re.I)            # lo que te pasa tu compañero del alquiler: se descuenta del cargo (tu mitad neta)
 MARGEN = 5   # días entre el cargo del banco y lo apuntado a mano o por captura (el banco fecha cuando liquida)
 
 
@@ -255,7 +257,9 @@ def clasifica(movs, compras_tr=()):
     (las compras de la cartera de invest en TR), nomina, gasto o entrada. Lo que sale en TR y no es una compra es la tarjeta."""
     for m in movs:
         m["tipo"] = None
-        if m["espacio"] or INTERNO.search(m["crudo"]) or YO.search(m["crudo"] + " " + m["concepto"]):
+        if m["espacio"] and not m["sale"] and SEMANAL.search(m["crudo"]):
+            m["tipo"], m["concepto"] = "ingreso", "Espacio compartido (semanal)"
+        elif m["espacio"] or INTERNO.search(m["crudo"]) or YO.search(m["crudo"] + " " + m["concepto"]):
             m["tipo"] = "traspaso"
         elif m["banco"] != "tr" and "trade republic" in (m["crudo"] + m["concepto"]).lower():
             m["tipo"] = "traspaso"
@@ -263,13 +267,13 @@ def clasifica(movs, compras_tr=()):
             m["tipo"] = "traspaso" if m["imp"] >= 5 else "entrada"   # lo que metes; céntimos: intereses
     # parejas: sale de una cuenta tuya y entra en otra, mismo importe, ±3 días
     for m in movs:
-        if m["tipo"] or not m["sale"]:
+        if not m["sale"] or (m["tipo"] and not m["espacio"]) or m.get("_par"):   # lo que sale del espacio también busca pareja
             continue
         p = next((x for x in movs if not x["sale"] and x["cuenta"] != m["cuenta"] and x["imp"] == m["imp"]
                   and _dias(x["dia"], m["dia"]) <= 3 and x["tipo"] in (None, "traspaso") and not x.get("_par")), None)
         if p:
             m["tipo"] = p["tipo"] = "traspaso"
-            p["_par"] = True
+            p["_par"] = m["_par"] = True
     libres = list(compras_tr)
     for m in movs:
         if m["tipo"]:
@@ -284,6 +288,14 @@ def clasifica(movs, compras_tr=()):
             m["tipo"] = "nomina"
         else:
             m["tipo"] = "gasto" if m["sale"] else "entrada"
+    # alquiler: lo que entra con «alquiler» se descuenta del cargo más grande de esos días (±10): se apunta tu mitad neta
+    for e in movs:
+        if e["tipo"] == "entrada" and ALQUILER.search(e["crudo"] + " " + e["concepto"]):
+            g = max((m for m in movs if m["tipo"] == "gasto" and m["imp"] > e["imp"] and _dias(m["dia"], e["dia"]) <= 10),
+                    key=lambda m: m["imp"], default=None)
+            if g:
+                g["neto"] = round(g.get("neto", g["imp"]) - e["imp"], 2)
+                e["tipo"] = "neteado"
     for m in movs:
         m.pop("_par", None)
     return movs
@@ -328,14 +340,23 @@ def a_gastos(desde=DESDE, ver=False):
     movs = [m for m in clasifica(normaliza(), compras_tr()) if m["dia"] >= desde]
     estado = _gastos("GET", "/api/estado")
     cargos = [m for m in movs if m["tipo"] == "gasto"]
-    ya, _ = emparejar(cargos, [g for g in estado["gastos"] if g["dia"] >= (date.fromisoformat(desde) - timedelta(days=MARGEN)).isoformat()])
+    ya, _ = emparejar([{**m, "imp": m.get("neto", m["imp"])} for m in cargos], [g for g in estado["gastos"] if g["dia"] >= (date.fromisoformat(desde) - timedelta(days=MARGEN)).isoformat()])
     hechos, dudas = [], []
     for m, g in zip(cargos, ya):
-        if g:
+        imp = m.get("neto", m["imp"])
+        if g and not (g["id"] == m["id"] and abs(g["importe"] - imp) > 0.005):   # ya está (y con su importe)
             continue
         hechos.append(m)
         if not ver:
-            _gastos("POST", "/api/gasto", {"id": m["id"], "importe": m["imp"], "comercio": m["concepto"], "dia": m["dia"], "src": "banco"})
+            _gastos("POST", "/api/gasto", {"id": m["id"], "importe": imp, "comercio": m["concepto"], "dia": m["dia"], "src": "banco",
+                                           **({"cat": g["cat"]} if g else {})})
+    semanales = [m for m in movs if m["tipo"] == "ingreso"]
+    yas, _ = emparejar(semanales, [i for i in estado.get("ingresos") or [] if i["dia"] >= desde])
+    for m, i in zip(semanales, yas):
+        if not i:
+            hechos.append(m)
+            if not ver:
+                _gastos("POST", "/api/ingreso", {"id": m["id"], "importe": m["imp"], "tipo": "extra", "comercio": m["concepto"], "dia": m["dia"], "src": "banco"})
     entradas = [m for m in movs if m["tipo"] == "entrada"]
     yai, _ = emparejar(entradas, [i for i in estado.get("ingresos") or [] if i["dia"] >= desde])
     for m, i in zip(entradas, yai):
