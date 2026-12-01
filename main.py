@@ -482,11 +482,18 @@ def limpia_apariencia(v):
     for k in ("base", "acento"):
         if HEX.fullmatch(str(v.get(k) or "")):
             d[k] = v[k].upper()
-    for k, lista in (("fuente", "fuentes"), ("titulos", "fuentes"), ("esquinas", "esquinas"), ("fondo", "fondos"), ("aparato", "aparatos")):
+    # oficinista: el personaje de arriba a la derecha con el aparato Oficina (gato, técnico, fontanero o inversor)
+    for k, lista in (("fuente", "fuentes"), ("titulos", "fuentes"), ("esquinas", "esquinas"), ("fondo", "fondos"), ("aparato", "aparatos"),
+                     ("oficinista", "oficinistas")):
         if v.get(k) in ids(lista):
             d[k] = v[k]
     if v.get("modo") in ("sistema", "claro", "oscuro"):
         d["modo"] = v["modo"]
+    # los colores del personaje de la oficina (de la lista del catálogo; "" = los suyos de siempre)
+    colores = c.get("oficina_colores", {})
+    for k, lista in (("of_piel", "piel"), ("of_pelo", "pelo"), ("of_ropa", "ropa")):
+        x = str(v.get(k) or "").upper()
+        d[k] = x if x in colores.get(lista, []) else ""
     # una página vieja (de la copia del service worker) no manda aparato: que lo ponga el tema
     if "aparato" not in v:
         d["aparato"] = next((x.get("aparato", "calma") for x in c.get("temas", []) if x["id"] == d["tema"]), d["aparato"])
@@ -2941,7 +2948,7 @@ def nueva_tarea(t: dict, todo_sesion: str = Cookie(None), authorization: str = H
     hora = str(t.get("hora") or "")[:5]
     tags = t.get("tags") if isinstance(t.get("tags"), list) else []
     return _valida(vault.nueva_tarea, t.get("t"), day(t.get("due")), hora if len(hora) == 5 and hora[2] == ":" else "",
-                   tags, t.get("historia") is True, str(t.get("padre") or ""))
+                   tags, t.get("historia") is True, str(t.get("padre") or ""), t.get("avisar") is True)
 
 
 # Notas rápidas (vault.RAPIDAS): ideas que no son tareas. «A tarea» la pasa a Pendientes.md.
@@ -3038,7 +3045,8 @@ def edita_tarea(t: dict, todo_sesion: str = Cookie(None), authorization: str = H
     hora = str(t.get("hora") or "")[:5]
     nueva = _valida(vault.edita, str(t.get("id") or ""), t.get("t"), day(t.get("due")),
                     hora if len(hora) == 5 and hora[2] == ":" else "",
-                    t.get("tags") if isinstance(t.get("tags"), list) else None)   # sin tags, se quedan los que tenía
+                    t.get("tags") if isinstance(t.get("tags"), list) else None,   # sin tags, se quedan los que tenía
+                    t.get("avisar") if isinstance(t.get("avisar"), bool) else None)   # sin avisar, igual
     if not nueva:
         raise HTTPException(404, "Esa tarea ya no está (¿la has cambiado en Obsidian?)")
     return nueva

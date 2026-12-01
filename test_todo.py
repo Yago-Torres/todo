@@ -2,7 +2,7 @@ import os
 import time
 
 os.environ["AGENDA_SIN_HILO"] = "1"   # que el hilo del calendario no cuadre los ficheros de verdad
-from datetime import date
+from datetime import date, timedelta
 
 import main
 from main import EMPTY, clean, firma, vale
@@ -15,6 +15,15 @@ def test_aparato():
     a = main.limpia_apariencia({"tema": "propio", "acento": "#112233", "aparato": "hardware"})
     assert a["aparato"] == "hardware" and a["acento"] == "#112233" and a["tema"] == "propio"
     assert main.limpia_apariencia({"aparato": "tostadora"})["aparato"] == "calma"
+    # la Oficina (la carcasa de invest, 25/11) está en el catálogo y se puede elegir con cualquier tema
+    assert main.limpia_apariencia({"tema": "propio", "aparato": "oficina"})["aparato"] == "oficina"
+    # su personaje: del catálogo, y si no, el gato
+    assert main.limpia_apariencia({"oficinista": "fontanero"})["oficinista"] == "fontanero"
+    assert main.limpia_apariencia({"oficinista": "astronauta"})["oficinista"] == "astronauta"
+    assert main.limpia_apariencia({"oficinista": "dragón"})["oficinista"] == "gato"
+    # y sus colores: de la lista del catálogo (en mayúsculas); si no, "" (los suyos)
+    a = main.limpia_apariencia({"of_piel": "#c68c62", "of_pelo": "#123456", "of_ropa": "#3E8E4E"})
+    assert a["of_piel"] == "#C68C62" and a["of_pelo"] == "" and a["of_ropa"] == "#3E8E4E"
     assert main.limpia_apariencia({})["aparato"] == "calma"
     assert any(t["id"] == "hardware" and t["aparato"] == "hardware" for t in main.catalogo()["temas"])
 
@@ -237,6 +246,25 @@ def test_vault():
     # las de Curro/ son del trabajo: no salen (22/11); la bucket list del hub no es una tarea
     assert [x["t"] for x in ts] == ["llamar al dentista", "rotar token"], [x["t"] for x in ts]
     assert ts[1]["due"] == "2026-11-02"
+    # lo que vence a más de 6 meses no sale hasta entonces (01/12), pero sigue en el vault
+    hoy_ = date(2026, 12, 1)
+    assert vault.lejana({"due": "2027-06-03"}, hoy_) and not vault.lejana({"due": "2027-06-01"}, hoy_) and not vault.lejana({"due": ""}, hoy_)
+    lejos = vault.nueva_tarea("renovar el DNI", (date.today() + timedelta(days=400)).isoformat())
+    cerca = vault.nueva_tarea("renovar el carné", (date.today() + timedelta(days=100)).isoformat())
+    nombres_ = [x["t"] for x in vault.tareas()]
+    assert "renovar el DNI" not in nombres_ and "renovar el carné" in nombres_ and lejos["id"] in [x["id"] for x in vault.todas()]
+    vault.borra(cerca["id"]); vault.borra(lejos["id"])
+    # «Notificar» (🔔): sin día es para hoy; va antes de ⏰ y 📅 (Tasks lee desde el final) y editar lo conserva o lo quita
+    av = vault.nueva_tarea("llamar a Hacienda", "", "", ["papeles"], avisar=True)
+    assert av["avisar"] and av["due"] == date.today().isoformat() and av["t"] == "llamar a Hacienda" and av["tags"] == ["papeles"]
+    assert f"- [ ] llamar a Hacienda #papeles 🔔 📅 {av['due']}" in (vault.VAULT / "Pendientes.md").read_text("utf-8")
+    av = vault.edita(av["id"], "llamar a Hacienda ya", av["due"], "10:00")
+    assert av["avisar"] and av["hora"] == "10:00"
+    av = vault.edita(av["id"], av["t"], av["due"], av["hora"], None, False)
+    assert not av["avisar"] and "🔔" not in (vault.VAULT / "Pendientes.md").read_text("utf-8")
+    av = vault.edita(av["id"], av["t"], "", "", None, True)   # activarlo sin día: hoy
+    assert av["avisar"] and av["due"] == date.today().isoformat()
+    vault.borra(av["id"])   # la última primero: el id es ruta + línea
     nuevo = vault.marca(ts[0]["id"])
     assert nuevo and "- [x] llamar al dentista ⏰ 10:00 📅 2026-10-30 ✅" in (vault.VAULT / "Pendientes.md").read_text("utf-8")
     assert vault.marca(nuevo, False) == ts[0]["id"]          # deshacer devuelve el id de antes

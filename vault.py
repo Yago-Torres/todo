@@ -36,7 +36,9 @@ OTROS = re.compile("\\s*(?:[🔺⏫🔼🔽⏬]\ufe0f?|[🛫⏳➕]\ufe0f?\\s*\\
 # plugin Reminder, el que usa en el curro: (@2026-10-30 10:00)
 AVISO = re.compile(r"\s*\(@(\d{4}-\d{2}-\d{2})(?: (\d{1,2}:\d{2}))?\)")
 HECHA_EL = re.compile("✅\ufe0f?\\s*(\\d{4}-\\d{2}-\\d{2})")
-CAMPOS = (FECHA, HORA, HECHA, OTROS, AVISO)
+# «Notificar» (01/12): con 🔔, Tom avisa cada hora (9:00–22:00) el día que toca hasta tacharla. Va antes de ⏰ y 📅
+AVISAR = re.compile("\\s*🔔\ufe0f?")
+CAMPOS = (FECHA, HORA, HECHA, OTROS, AVISO, AVISAR)
 
 # ---------- el board ----------
 # Las etiquetas de Obsidian (#algo, con alguna letra) son los proyectos; las de Proyectos/X.md llevan X sin
@@ -119,12 +121,12 @@ def parsea(linea):
         due, hora = r[1], r[2] or ""
     marcas = [x[1] for x in MARCA.finditer(resto)]
     bajas = {x.lower() for x in marcas}
-    t = " ".join(MARCA.sub("", AVISO.sub("", OTROS.sub("", HECHA.sub("", HORA.sub("", FECHA.sub("", resto)))))).split())
+    t = " ".join(MARCA.sub("", AVISAR.sub("", AVISO.sub("", OTROS.sub("", HECHA.sub("", HORA.sub("", FECHA.sub("", resto))))))).split())
     hecha = m[2] != " "
     return {"t": t, "due": due, "hora": hora.zfill(5) if hora else "", "hecha": hecha,
             "estado": "hecha" if hecha else "bloqueada" if "bloqueada" in bajas else "activa" if "activa" in bajas else "nueva",
             "tags": list(dict.fromkeys(x for x in marcas if x.lower() not in RESERVADAS)),
-            "historia": "historia" in bajas, "hecha_el": (HECHA_EL.search(resto) or [None, ""])[1]}
+            "historia": "historia" in bajas, "hecha_el": (HECHA_EL.search(resto) or [None, ""])[1], "avisar": bool(AVISAR.search(resto))}
 
 
 def valida(dia):
@@ -226,11 +228,21 @@ def una(id_):
     return next((t for t in todas() if t["id"] == id_), None)
 
 
+LEJOS = 183   # días: lo que vence más allá no sale hasta entonces (01/12, Yago: renovar el DNI en 2028)
+
+
+def lejana(t, hoy=None):
+    """Si su fecha cae a más de 6 meses: no sale en Pendientes, el board, Tom, el bot ni los widgets hasta entonces.
+    Sigue en el vault y en el calendario (que lee `todas()`)."""
+    return bool(t["due"]) and t["due"] > ((hoy or date.today()) + timedelta(days=LEJOS)).isoformat()
+
+
 def tareas():
-    """Las abiertas de todo el vault (las nuevas, activas y bloqueadas del board): la web, el bot y los widgets."""
+    """Las abiertas de todo el vault (las nuevas, activas y bloqueadas del board): la web, el bot y los widgets.
+    Sin las lejanas (`lejana`)."""
     out, vistas = [], set()
     for t in todas():
-        if not t["hecha"] and t["t"] and (t["grupo"], t["t"]) not in vistas:
+        if not t["hecha"] and t["t"] and not lejana(t) and (t["grupo"], t["t"]) not in vistas:
             vistas.add((t["grupo"], t["t"]))
             out.append(t)
     o = orden()
@@ -516,17 +528,20 @@ def nota_a_tarea(id_, due="", hora="", tags=()):
     return {"tarea": tarea, "nota": borra_nota(id_)}
 
 
-def nueva_tarea(texto, due="", hora="", tags=(), historia=False, padre=""):
-    """En Pendientes.md, o debajo de su historia (`padre`, en la nota de esta) si es una subtarea."""
+def nueva_tarea(texto, due="", hora="", tags=(), historia=False, padre="", avisar=False):
+    """En Pendientes.md, o debajo de su historia (`padre`, en la nota de esta) si es una subtarea. `avisar` (🔔) sin
+    día la pone para hoy: es «avísame hoy»."""
     texto = " ".join(str(texto).split())[:200]
     if not texto:
         raise ValueError("tarea vacía")
+    due = due or (date.today().isoformat() if avisar else "")
     h = una(padre) if padre else None
     if padre and (not h or h["fija"] or h["hecha"]):
         raise ValueError("esa historia ya no está abierta (¿la has cambiado en Obsidian?)")
     marcas = limpia_tags(tags, h["ruta"] if h else "") + (["historia"] if historia else [])
     # Tasks lee sus campos desde el final: la hora (nuestra) va antes de la fecha o no la reconoce
-    cuerpo = f"[ ] {texto}" + "".join(f" #{x}" for x in marcas) + (f" ⏰ {hora}" if due and hora else "") + (f" 📅 {due}" if due else "")
+    cuerpo = (f"[ ] {texto}" + "".join(f" #{x}" for x in marcas) + (" 🔔" if avisar else "")
+              + (f" ⏰ {hora}" if due and hora else "") + (f" 📅 {due}" if due else ""))
     if h:
         p = VAULT / h["ruta"]
         lineas = p.read_text("utf-8").splitlines(keepends=True)
@@ -570,9 +585,10 @@ def marca(id_, hecha=True):
     return None
 
 
-def edita(id_, texto, due="", hora="", tags=None):
-    """Cambia el texto, el día, la hora y (si llegan) los proyectos de una tarea, en su nota y en su sitio. Conserva
-    el estado del board y lo demás del plugin Tasks (prioridad, fechas de inicio…). Devuelve la tarea como todas()."""
+def edita(id_, texto, due="", hora="", tags=None, avisar=None):
+    """Cambia el texto, el día, la hora y (si llegan) los proyectos y el 🔔 de una tarea, en su nota y en su sitio.
+    Conserva el estado del board y lo demás del plugin Tasks (prioridad, fechas de inicio…). Devuelve la tarea como
+    todas(). `avisar` None: se queda como estaba."""
     texto = " ".join(str(texto).split())[:200]
     if not texto:
         raise ValueError("tarea vacía")
@@ -589,8 +605,10 @@ def edita(id_, texto, due="", hora="", tags=None):
                 marcas = ([x for x in marcas if x.lower() in RESERVADAS] + limpia_tags(tags, rel) if tags is not None
                           else marcas)
                 el = HECHA_EL.search(m[4])
+                av = bool(AVISAR.search(m[4])) if avisar is None else bool(avisar)
+                due = due or (date.today().isoformat() if av and avisar is not None else "")
                 # como en nueva_tarea: Tasks lee desde el final, la hora antes de la fecha
-                nueva = (f"{m[1]}{m[2]}{m[3]}{texto}" + "".join(f" #{x}" for x in marcas) + otros
+                nueva = (f"{m[1]}{m[2]}{m[3]}{texto}" + "".join(f" #{x}" for x in marcas) + otros + (" 🔔" if av else "")
                          + (f" ⏰ {hora}" if due and hora else "") + (f" 📅 {due}" if due else "") + (f" ✅ {el[1]}" if el else ""))
                 viejo = una(id_)
                 lineas[i] = nueva + ("\n" if linea.endswith("\n") else "")

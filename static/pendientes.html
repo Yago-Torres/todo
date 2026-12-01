@@ -15,13 +15,13 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Pendientes">
 <link rel="preload" href="/fuentes/instrument-sans-normal-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/calma.css?v=1c2c21b0">
-<script src="/calma.js?v=1c2c21b0"></script>
+<link rel="stylesheet" href="/calma.css?v=2782e24d">
+<script src="/calma.js?v=2782e24d"></script>
 <script src="/tom.js?v=1"></script>
 <script src="/mascota.js?v=6"></script>
 <script src="/anime-4.5.0.min.js"></script>
-<script src="/anima.js?v=1c2c21b0"></script>
-<script src="/hoja.js?v=1c2c21b0"></script>
+<script src="/anima.js?v=2782e24d"></script>
+<script src="/hoja.js?v=2782e24d"></script>
 <style>
   /* de una página a otra, la cabecera vuela y la barra de abajo se queda quieta (calma.css, calma.js) */
   @view-transition { navigation: auto; }
@@ -50,6 +50,9 @@
                 border-radius: 999px; border: 1px solid var(--linea); background: var(--carta-2); font-weight: 500; }
   .cuando-btn svg, .h-cab svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .cuando-btn:hover { border-color: var(--acento); }
+  .n-cuando { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .cuando-btn[aria-pressed="true"] { border-color: var(--acento); color: var(--acento); }
+  .f-avisar { display: flex; gap: 8px; align-items: center; }
 
   .tarea .t[role="button"] { cursor: pointer; }
 
@@ -262,11 +265,16 @@
           <input class="c-campo" name="tags" list="l-tags" autocomplete="off" maxlength="120" placeholder="Proyecto" aria-label="Proyectos, separados por comas">
           <select class="c-campo" name="padre" aria-label="Dentro de una historia"></select>
         </div>
-        <button class="cuando-btn" type="button" id="b-cuando" aria-haspopup="dialog">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span id="b-cuando-txt">Hoy</span>
-        </button>
+        <div class="n-cuando">
+          <button class="cuando-btn" type="button" id="b-cuando" aria-haspopup="dialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg><span id="b-cuando-txt">Hoy</span>
+          </button>
+          <button class="cuando-btn" type="button" id="b-avisar" aria-pressed="false" title="Tom te avisa cada hora (9:00–22:00) el día que toca, hasta que la taches">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/></svg><span>Notificar</span>
+          </button>
+        </div>
         <button class="c-btn pri" type="submit">Añadir</button>
-        <p class="pista">Toca una tarjeta para cambiarla o moverla de columna (en el ordenador, también arrastrándola; arrastrando también cambias el orden, y se queda). Con hora, te aviso por Telegram. También vale decírselo al bot: «recuérdame llamar al dentista el jueves a las 10».</p>
+        <p class="pista">Toca una tarjeta para cambiarla o moverla de columna (en el ordenador, también arrastrándola; arrastrando también cambias el orden, y se queda). Con hora, te aviso por Telegram. Con «Notificar», Tom te avisa cada hora (de 9:00 a 22:00) el día que toca hasta que la taches. También vale decírselo al bot: «recuérdame llamar al dentista el jueves a las 10».</p>
       </form>
     </section>
 
@@ -307,6 +315,7 @@
       <label class="f-eti">Día <input class="c-campo" type="date" name="due"></label>
       <label class="f-eti">Hora <input class="c-campo" type="time" name="hora" step="300"></label>
     </div>
+    <label class="f-eti f-avisar"><input type="checkbox" name="avisar"> Notificar: Tom me avisa cada hora (9:00–22:00) el día que toca</label>
     <div class="f-hijas" id="f-hijas"></div>
     <p class="f-nota" id="f-nota"></p>
     <div class="f-pie">
@@ -414,7 +423,7 @@ function fila(t, conNota = true) {
   f.append(bx, txt);
   if (t.due) {
     const n = entre(HOY, t.due);
-    f.append(el("span", `cuando ${n < 0 ? "mal" : n === 0 ? "hoy" : ""}`, cuando(t.due) + (t.hora ? ` ${t.hora}` : "")));
+    f.append(el("span", `cuando ${n < 0 ? "mal" : n === 0 ? "hoy" : ""}`, (t.avisar ? "🔔 " : "") + cuando(t.due) + (t.hora ? ` ${t.hora}` : "")));
   }
   return f;
 }
@@ -581,7 +590,7 @@ function tarjeta(t) {
   if (t.estado === "hecha" && t.hecha_el) meta.append(el("span", "cuando", hace(t.hecha_el)));
   else if (t.due) {
     const n = entre(HOY, t.due);
-    meta.append(el("span", `cuando ${n < 0 ? "mal" : n === 0 ? "hoy" : ""}`, cuando(t.due) + (t.hora ? ` ${t.hora}` : "")));
+    meta.append(el("span", `cuando ${n < 0 ? "mal" : n === 0 ? "hoy" : ""}`, (t.avisar ? "🔔 " : "") + cuando(t.due) + (t.hora ? ` ${t.hora}` : "")));
   }
   if (meta.childNodes.length) c.append(meta);
   c.onclick = () => ficha(t);
@@ -613,7 +622,8 @@ function ficha(t) {
   f.tags.dataset.antes = f.tags.value;
   f.due.value = t.due || "";
   f.hora.value = t.hora || "";
-  for (const x of [f.t, f.tags, f.due, f.hora]) x.disabled = !!t.fija;
+  f.avisar.checked = !!t.avisar;
+  for (const x of [f.t, f.tags, f.due, f.hora, f.avisar]) x.disabled = !!t.fija;
   $("#f-guardar").style.display = $("#f-borrar").style.display = t.fija ? "none" : "";
   $("#f-estado").replaceChildren(...ESTADOS.map(([e, txt]) => {
     const b = el("button", null, txt);
@@ -671,7 +681,7 @@ $("#f-ficha").onsubmit = async e => {
   e.preventDefault();
   const f = e.target, t = F;
   if (!f.t.value.trim()) return;
-  const x = {id: t.id, t: f.t.value, due: f.due.value, hora: f.due.value ? f.hora.value : ""};
+  const x = {id: t.id, t: f.t.value, due: f.due.value, hora: f.due.value ? f.hora.value : "", avisar: f.avisar.checked};
   if (f.tags.value !== f.tags.dataset.antes) x.tags = partes(f.tags.value);   // si no los toca, se quedan como estaban
   try {
     const n = await api("/api/tarea/edita", x);
@@ -821,8 +831,13 @@ function pinta() {
 }
 
 // apuntar: por defecto hoy, sin hora
-const NUEVA = {due: HOY, hora: ""};
-const pintaCuando = () => { $("#b-cuando-txt").textContent = hoja.etiqueta(NUEVA.due, NUEVA.hora); };
+const NUEVA = {due: HOY, hora: "", avisar: false};
+const pintaCuando = () => {
+  $("#b-cuando-txt").textContent = hoja.etiqueta(NUEVA.due, NUEVA.hora);
+  $("#b-avisar").setAttribute("aria-pressed", NUEVA.avisar);
+};
+// «Notificar» sin día es para hoy (el servidor hace lo mismo)
+$("#b-avisar").onclick = () => { NUEVA.avisar = !NUEVA.avisar; if (NUEVA.avisar && !NUEVA.due) NUEVA.due = HOY; pintaCuando(); };
 $("#b-cuando").onclick = () => hoja.abre({titulo: "Cuándo", due: NUEVA.due, hora: NUEVA.hora,
   alGuardar: x => { Object.assign(NUEVA, {due: x.due, hora: x.hora}); pintaCuando(); }});
 pintaCuando();
@@ -833,10 +848,10 @@ $("#f-nueva").onsubmit = async e => {
   btn.disabled = true;
   try {
     const t = await api("/api/tarea", {t: f.t.value, due: NUEVA.due, hora: NUEVA.due ? NUEVA.hora : "", tags: partes(f.tags.value),
-                                       historia: tipoNuevo === "historia", padre: tipoNuevo === "historia" ? "" : f.padre.value});
+                                       historia: tipoNuevo === "historia", padre: tipoNuevo === "historia" ? "" : f.padre.value, avisar: NUEVA.avisar});
     f.reset();
     document.querySelector('#n-tipo button[data-t=""]').click();
-    Object.assign(NUEVA, {due: HOY, hora: ""});
+    Object.assign(NUEVA, {due: HOY, hora: "", avisar: false});
     pintaCuando();
     recien = t.id;
     toast(`Apuntado${t.due ? ` para ${cuando(t.due)}${t.hora ? " a las " + t.hora : ""}` : ""}: ${t.t}`);
