@@ -128,7 +128,7 @@ final class WebInvest: NSObject, WKNavigationDelegate, WKUIDelegate {
         if !Self.esInvest(url) {
             // fuera de invest: un enlace tocado o una ventana nueva va a Safari; lo demás (el login de Access, iframes) aquí
             if ["http", "https"].contains(url.scheme ?? ""), a.navigationType == .linkActivated || a.targetFrame == nil {
-                UIApplication.shared.open(url)
+                UIApplication.shared.open(url, options: [:], completionHandler: nil)   // no la async: en una función async el compilador la elegiría
                 return .cancel
             }
             return .allow
@@ -161,7 +161,7 @@ final class WebInvest: NSObject, WKNavigationDelegate, WKUIDelegate {
     /// window.open / target="_blank": lo de invest en esta misma vista, lo demás en Safari.
     func webView(_ w: WKWebView, createWebViewWith c: WKWebViewConfiguration, for a: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = a.request.url {
-            if Self.esInvest(url) { carga(url) } else { UIApplication.shared.open(url) }
+            if Self.esInvest(url) { carga(url) } else { UIApplication.shared.open(url, options: [:], completionHandler: nil) }
         }
         return nil
     }
