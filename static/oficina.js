@@ -178,6 +178,25 @@
   const COSAS = [["café", 1.2], ["plátanos/kg", .89], ["chicle", .5], ["pizza", 9.9], ["patito de goma", 3.5], ["cruasán", 1.6], ["grapadora", 7.2], ["una siesta", .01],
     ["DUCK", 42], ["BNNA", 13.37], ["SNAK", 4.2], ["MEOW", 88.8], ["NAP", .99], ["CAFE", 21.5], ["BLOOP", 6.66]];
   const euros = p => p.toLocaleString("es-ES", {minimumFractionDigits: 2, maximumFractionDigits: 2}) + " €";
+  // La pantalla de los becarios y la del inversor siguen al S&P 500 de la última sesión (03/12, Yago: «que la gráfica
+  // siga al sp500, aquí y en el resto de sitios»): /api/sp500 cada 5 minutos. Sin datos (gastos no la tiene, sin red) se
+  // mueven solas, como antes. Igual que en invest (static/oficina.js) y en su widget de escritorio.
+  let SP = null, spPedido = 0;
+  async function pideSp500() {
+    if (Date.now() - spPedido < 5 * 60 * 1000) return;
+    spPedido = Date.now();
+    try { const r = await fetch("/api/sp500", {credentials: "same-origin"}); if (r.ok) { const d = await r.json(); SP = d.puntos && d.puntos.length > 1 ? d : null; } } catch { /* sin red */ }
+  }
+  // los puntos del día en `ancho` columnas, de 0 (arriba) a `alto` (abajo)
+  function pixelesSerie(puntos, ancho, alto) {
+    const p = (puntos || []).filter(x => x != null);
+    if (p.length < 2) return null;
+    const col = Array.from({length: ancho}, (_, i) => p[Math.round(i * (p.length - 1) / (ancho - 1))]);
+    const min = Math.min(...col), max = Math.max(...col), r = max - min || 1;
+    return col.map(v => Math.round((max - v) / r * alto));
+  }
+  const spTexto = () => `el S&P 500 va ${SP.cambio_pct >= 0 ? "+" : "−"}${Math.abs(SP.cambio_pct * 100).toFixed(2).replace(".", ",")} % hoy`;
+
   function frase() {
     const datos = [];   // en Hoy, de vez en cuando comentan tus cifras
     const d = id => (document.getElementById(id)?.textContent || "").trim();
@@ -203,8 +222,9 @@
     const puntos = [6, 27, 47];   // planta, pantalla, cafetera
     const gente = [{s: 11, x: 13, y: 17, sentado: true, que: "teclea", hasta: 60},
       {s: 23, x: 30, y: 21, destino: 47, que: "anda", hasta: 0}, {s: 47, x: 40, y: 21, destino: 6, que: "anda", hasta: 0}];
-    const grafica = Array.from({length: 18}, () => 4);
+    let grafica = Array.from({length: 18}, () => 4), visibles = 18, espera = 0;   // con el S&P: se dibuja y se queda
     let t = 0, P = luz();
+    pideSp500();
     const habla = (p, texto) => {
       if (caja.querySelector(".of-globo")) return;   // de uno en uno: dos a la vez se pisan
       const b = document.createElement("span"); b.className = "of-globo"; b.textContent = texto;
@@ -223,9 +243,10 @@
     const sombra = (x, w) => { g.fillStyle = "rgba(0,0,0,.16)"; g.fillRect(x + 1, 34, w - 2, 1); g.fillRect(x, 35, w, 1); };
     const pinta = () => {
       g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); g.setTransform(k, 0, 0, k, 0, 0);
-      // sin suelo: pantalla de pie con una gráfica que no significa nada, planta y cafetera, cada cosa con su sombra
+      // sin suelo: pantalla de pie con el S&P 500 de hoy (o una gráfica que se mueve sola), planta y cafetera, con sus sombras
       g.fillStyle = P.monitor; g.fillRect(19, 4, 20, 11); g.fillStyle = "#11161c"; g.fillRect(20, 5, 18, 9);
-      grafica.forEach((v, i) => { if (i) { const a = grafica[i - 1]; g.fillStyle = v <= a ? "#2fd17a" : "#ff5d62"; g.fillRect(20 + i, 5 + Math.min(a, v), 1, Math.abs(a - v) + 1); } });
+      grafica.forEach((v, i) => { if (i && i < visibles) { const a = grafica[i - 1]; g.fillStyle = v <= a ? "#2fd17a" : "#ff5d62"; g.fillRect(20 + i, 5 + Math.min(a, v), 1, Math.abs(a - v) + 1); } });
+      if (SP && visibles >= grafica.length && t % 6 < 3) { g.fillStyle = "#ffffff"; g.fillRect(20 + grafica.length - 1, 5 + grafica[grafica.length - 1], 1, 1); }   // ahora
       g.fillStyle = P.monitor; g.fillRect(28, 15, 2, 19); g.fillRect(24, 33, 10, 1);
       g.fillStyle = "#3e8e4e"; g.fillRect(3, 22, 5, 7); g.fillRect(2, 20, 2, 3); g.fillRect(7, 19, 2, 4); g.fillStyle = "#9a5b3a"; g.fillRect(3, 29, 5, 5);
       g.fillStyle = "#6b6f78"; g.fillRect(50, 20, 8, 14); g.fillStyle = "#454950"; g.fillRect(51, 25, 6, 4); g.fillStyle = t % 10 < 5 ? "#ff5d62" : "#7a2a2c"; g.fillRect(56, 22, 1, 1);
@@ -252,12 +273,18 @@
       if (document.hidden || !caja.getClientRects().length) return;   // sin gastar si no se ve (offsetParent es null en un fixed: no vale)
       t++;
       if (t % 50 === 0) P = luz();
-      if (t % 3 === 0) { grafica.shift(); grafica.push(Math.max(0, Math.min(8, grafica[grafica.length - 1] + Math.round(Math.random() * 4 - 2)))); }
+      if (t % 300 === 0) pideSp500();
+      const real = SP && pixelesSerie(SP.puntos, 18, 8);
+      if (real) {   // se va dibujando, se queda medio minuto con el último punto parpadeando y vuelve a empezar
+        grafica = real;
+        if (visibles < grafica.length) visibles++;
+        else if (++espera > 180) { visibles = 1; espera = 0; }
+      } else if (t % 3 === 0) { visibles = 18; grafica.shift(); grafica.push(Math.max(0, Math.min(8, grafica[grafica.length - 1] + Math.round(Math.random() * 4 - 2)))); }
       for (const p of gente) {
         if (p.que === "anda") { if (p.x === p.destino) decide(p); else if (t % 2 === 0) p.x += Math.sign(p.destino - p.x); }
         else if (t >= p.hasta) decide(p);
       }
-      if (Math.random() < .025) { const p = gente[Math.floor(Math.random() * 3)]; habla(p, p.que === "duerme" ? "zzz..." : frase()); }
+      if (Math.random() < .025) { const p = gente[Math.floor(Math.random() * 3)]; habla(p, p.que === "duerme" ? "zzz..." : SP && SP.cambio_pct != null && Math.random() < .15 ? spTexto() : frase()); }
       pinta();
     }, quieto() ? 700 : 160);
     becarios = caja;
@@ -339,7 +366,8 @@
     caja.setAttribute("aria-label", `El personaje de la oficina: tócalo y te dice algo`);
     const [c, g] = lienzo(W, H, k); caja.append(c); cab.append(caja);
     let t = 0, P = luz(), que = C.acc[0][0], hasta = 40, boli = null, datos = null, ultimoGlobo = 0, gotas = 0, sube = true, lienzoP = [];
-    const grafica = Array.from({length: 12}, () => 3);
+    let grafica = Array.from({length: 12}, () => 3), visiblesI = 12;
+    if (yo === "inversor") pideSp500();
     const di = (texto, ms = 4200) => {
       caja.querySelector(".of-globo")?.remove();
       const b = document.createElement("span"); b.className = "of-globo"; b.textContent = texto;
@@ -365,7 +393,10 @@
       if ((datos.sin_venir || 0) >= 2) f.push("¡cuánto tiempo! te eché de menos");
       return f;
     };
-    const charla = () => { const x = Math.random(); di(x < .4 ? sinsentido() : x < .7 ? azar(delDia()) : x < .9 ? azar(C.frases) : precio()); };
+    const charla = () => {
+      if (yo === "inversor" && SP && SP.cambio_pct != null && Math.random() < .3) return di(spTexto());   // lo que ve en sus pantallas
+      const x = Math.random(); di(x < .4 ? sinsentido() : x < .7 ? azar(delDia()) : x < .9 ? azar(C.frases) : precio());
+    };
     const pideDatos = async () => {
       try { const res = await fetch("/api/fantasma", {credentials: "same-origin"}); if (res.ok) datos = await res.json(); } catch { /* sin red */ }
     };
@@ -473,7 +504,7 @@
           for (const mx of [21, 29]) {
             r(mx, D - 8, 7, 7, P.monitor); r(mx + 1, D - 7, 5, 5, "#0e1218"); r(mx + 3, D - 1, 1, 1, P.monitor);
             const o = mx === 21 ? 0 : 6;
-            grafica.slice(o, o + 6).forEach((v, i) => { if (i < 5) r(mx + 1 + i, D - 7 + v, 1, 2, grafica[i + o + 1] <= v ? "#2fd17a" : "#ff5d62"); });
+            grafica.slice(o, o + 6).forEach((v, i) => { if (i < 5 && i + o < visiblesI) r(mx + 1 + i, D - 7 + v, 1, 2, grafica[i + o + 1] <= v ? "#2fd17a" : "#ff5d62"); });
           }
           break;
         case "cocinera": {   // la sartén con lo que salta
@@ -555,9 +586,15 @@
       if (document.hidden) return;
       t++;
       if (t % 60 === 0) P = luz();
-      if (yo === "inversor" && t % 4 === 0) {
-        const ult = grafica[grafica.length - 1], v = Math.max(0, Math.min(4, ult + Math.round(Math.random() * 2 - 1)));
-        grafica.shift(); grafica.push(v); sube = v <= ult;
+      if (yo === "inversor") {   // sus dos pantallas: el S&P 500 de hoy (la mañana y la tarde), o se mueve sola sin datos
+        if (t % 300 === 0) pideSp500();
+        const real = SP && pixelesSerie(SP.puntos, 12, 4);
+        if (real) { grafica = real; sube = real[real.length - 1] <= real[real.length - 2]; if (t % 2 === 0) visiblesI = visiblesI >= 12 + 90 ? 1 : visiblesI + 1; }
+        else if (t % 4 === 0) {
+          visiblesI = 12;
+          const ult = grafica[grafica.length - 1], v = Math.max(0, Math.min(4, ult + Math.round(Math.random() * 2 - 1)));
+          grafica.shift(); grafica.push(v); sube = v <= ult;
+        }
       }
       if (t >= hasta) { if (boli && que !== "boli") boli = null; decide(); }
       if (Date.now() - ultimoGlobo > 24000 + Math.random() * 30000 && Math.random() < .02) charla();

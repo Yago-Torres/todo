@@ -31,12 +31,22 @@ multas.json
 mercado/
 mercado-eventos.json
 preguntas-inversiones.json
+explorar.json
+uso.jsonl
+charla.json
+yo.md
+anio-*.json
+cobro-avisados.json
+actividades/
 lecciones-inversiones/
 comunidad-vistos.json
 observa.db
 observa.db-*
 observa-estado.json
+# lo corregido a mano en peso, pasos y sueño (23/11)
 a_mano.json
-salud.log
+# bancos (01/12): sesiones, cuentas y saldos de Enable Banking
 bancos.json
+.bancos.json.tmp
 bancos-movs.json
+hora-tr/

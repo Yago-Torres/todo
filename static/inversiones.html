@@ -13,11 +13,11 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Inversiones">
 <link rel="preload" href="/fuentes/instrument-sans-normal-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/calma.css?v=774ba5e9">
+<link rel="stylesheet" href="/calma.css?v=0ccbc379">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
-<script src="/calma.js?v=774ba5e9"></script>
+<script src="/calma.js?v=0ccbc379"></script>
 <script src="/anime-4.5.0.min.js"></script>
-<script src="/anima.js?v=774ba5e9"></script>
+<script src="/anima.js?v=0ccbc379"></script>
 <style>
   @view-transition { navigation: auto; }
   @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
@@ -162,6 +162,10 @@
     .op span:not(.acc) { white-space: normal; }
     .op .acc { grid-column: 2 / -1; }
   }
+.tabla-hora-tr { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; margin-top: var(--s-2, 8px); }
+.tabla-hora-tr th, .tabla-hora-tr td { text-align: right; padding: 3px 6px; border-bottom: 1px solid var(--borde, rgba(127,127,127,.2)); }
+.tabla-hora-tr th:first-child, .tabla-hora-tr td:first-child { text-align: left; }
+.tabla-hora-tr tr.mejor td { font-weight: 600; }
 </style>
 <body>
 <div class="c-toast" id="toast" role="status"><b id="toast-txt"></b><button id="toast-btn">Deshacer</button></div>
@@ -327,6 +331,11 @@
       <div class="md" id="mercado"><p class="vacio">Cargando…</p></div>
     </section>
     <section class="carta c-carta">
+      <h2>¿A qué hora comprar en Trade Republic?</h2>
+      <p class="nota-p" style="margin-top:0">Cada noche se guarda la curva del día de Lang &amp; Schwarz (donde ejecuta TR) y el precio justo: Nueva York pasado a euros, o Xetra para los ETF. Por media hora, cuánto se separa L&amp;S del justo (positivo = pagas de más) y del precio de las 22:00. Es su precio medio: el diferencial que cobra no se ve.</p>
+      <div id="hora-tr"><p class="vacio">Cargando…</p></div>
+    </section>
+    <section class="carta c-carta">
       <h2>Lo que viene</h2>
       <p class="nota-p" style="margin-top:0">También en el calendario, en «Mercados» (con su interruptor: por defecto no se ve).</p>
       <ul class="eventos-m" id="eventos-m"></ul>
@@ -481,6 +490,7 @@ function vista(v) {
   document.querySelectorAll("#pestanas button").forEach(b => b.setAttribute("aria-selected", String(b.dataset.v === v)));
   document.querySelectorAll(".vista").forEach(s => s.hidden = s.id !== `v-${v}`);
   history.replaceState(null, "", `${location.pathname}${location.search}#${v}`);
+  if (v === "mercado") pintaHoraTR();
   if (I) ({cartera: pintaCartera, planes: pintaPlanes, mercado: pintaMercado, impuestos: pintaImpuestos, review: pintaReview, pregunta: pintaPreguntas, perfil: pintaPerfil})[v]();
 }
 $("#pestanas").onclick = e => { const b = e.target.closest("button"); if (b) vista(b.dataset.v); };
@@ -966,6 +976,27 @@ async function pintaMercado(fecha) {
   } catch (e) { $("#mercado").replaceChildren(el("p", "vacio", `No se pudo cargar: ${e.message}`)); }
 }
 $("#mercado-f").onchange = e => pintaMercado(e.target.value);
+
+// ¿a qué hora comprar en TR? (hora_tr.py): mediana por tramo de media hora, con cuántas observaciones hay detrás
+async function pintaHoraTR() {
+  const caja = $("#hora-tr");
+  try {
+    const r = await api("/api/inversiones/hora-tr");
+    if (!r.tramos.length) return caja.replaceChildren(el("p", "vacio", "Aún no hay días guardados: el primero, esta noche."));
+    const pc = v => v == null ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v * 100).toFixed(2).replace(".", ",") + " %";
+    const t = el("table", "tabla-hora-tr");
+    t.append(Object.assign(el("tr"), {innerHTML: "<th>Hora</th><th>Sobre el justo</th><th>Sobre las 22:00</th>"}));
+    for (const x of r.tramos) {
+      const tr = el("tr");
+      if (x.tramo === r.mejor) tr.className = "mejor";
+      tr.append(el("td", null, x.tramo), el("td", null, pc(x.sobre_justo)), el("td", null, pc(x.sobre_cierre)));
+      t.append(tr);
+    }
+    const poco = r.dias < 15;
+    caja.replaceChildren(el("p", null, `${r.dias} ${r.dias === 1 ? "día" : "días"} y ${r.valores} valores.` +
+      (r.mejor ? ` Más barato frente al justo: ${r.mejor}; más caro: ${r.peor}.` : "") + (poco ? " Con menos de 15 días es ruido: míralo dentro de unas semanas." : "")), t);
+  } catch (e) { caja.replaceChildren(el("p", "vacio", `No se pudo cargar: ${e.message}`)); }
+}
 
 function pintaPerfil() {
   const f = $("#f-perfil"), p = I.perfil;

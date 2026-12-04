@@ -2405,6 +2405,26 @@ def olvidos(s, hoy):
             "sin_venir": (d - date.fromisoformat(max(con_algo))).days if con_algo else 0}
 
 
+_SP500 = {"t": 0.0, "d": None}
+
+
+@app.get("/api/sp500")
+def sp500(todo_sesion: str = Cookie(None), authorization: str = Header(None)):
+    """El S&P 500 de la última sesión (barras de 5 min de Yahoo, 5 min en memoria): la pantalla de los becarios y del
+    personaje inversor del aparato Oficina (oficina.js) lo sigue (03/12, Yago). Sin Yahoo, puntos vacíos y se mueve sola."""
+    exige(todo_sesion, authorization)
+    if time.time() - _SP500["t"] > 300:
+        try:
+            r = inversiones._yahoo("https://query1.finance.yahoo.com/v8/finance/chart/%5EGSPC?range=1d&interval=5m")["chart"]["result"][0]
+            cierres = [round(x, 2) for x in r["indicators"]["quote"][0]["close"] if x is not None]
+            base = r["meta"].get("chartPreviousClose") or r["meta"].get("previousClose")
+            _SP500["d"] = {"puntos": cierres, "anterior": base, "cambio_pct": cierres[-1] / base - 1 if cierres and base else None}
+        except Exception:
+            pass   # se queda lo último (o nada)
+        _SP500["t"] = time.time()
+    return _SP500["d"] or {"puntos": []}
+
+
 @app.get("/api/fantasma")
 def fantasma(todo_sesion: str = Cookie(None), authorization: str = Header(None)):
     """Lo justo para el fantasma de cada página; /api/hoy pregunta a todas las apps y es más lento."""
@@ -3285,6 +3305,24 @@ def _inv_cambia(fn):
 def inv_informe(todo_sesion: str = Cookie(None), authorization: str = Header(None)):
     exige(todo_sesion, authorization)
     return inversiones.informe()
+
+
+@app.get("/api/inversiones/hora-tr")
+def inv_hora_tr(todo_sesion: str = Cookie(None), authorization: str = Header(None)):
+    """¿A qué hora comprar en Trade Republic? L&S frente al precio justo por tramos de media hora (hora_tr.py)."""
+    exige(todo_sesion, authorization)
+    import hora_tr
+    return hora_tr.analiza()
+
+
+@app.post("/api/inversiones/csv")
+def inv_csv(d: dict, todo_sesion: str = Cookie(None), authorization: str = Header(None)):
+    """El CSV de Trade Republic ({texto}), compartido desde el iPhone a Tom: a tu cartera real de invest (04/12)."""
+    exige(todo_sesion, authorization)
+    try:
+        return inversiones.importa_csv_tr(str(dct(d).get("texto") or ""))
+    except ValueError as e:
+        raise HTTPException(400, str(e))
 
 
 @app.get("/api/inversiones/busca")

@@ -259,6 +259,47 @@ def _tipo_de(s, nombre):
     return "cripto" if CRIPTO.search(s) else "etf" if ETF.search(nombre or "") else "accion"
 
 
+INVEST_CODIGO = Path(os.getenv("INVEST_CODIGO", "/home/pi/invest"))
+
+
+def importa_csv_tr(texto):
+    """El CSV que exporta Trade Republic (compartido desde el iPhone a Tom, 04/12): lo importa invest en tu cartera real
+    (`carteras.py importa-csv`, con su cerrojo y sin repetir por transaction_id) y se bajan los precios de lo nuevo.
+    {cartera, importadas, repetidas, sin_ticker, saltadas}. ValueError con el motivo si no se puede."""
+    u = lee_local()["perfil"]["invest"]["usuario"]
+    if not u:
+        raise ValueError("Inversiones no está unida a una cartera de invest")
+    if not texto or len(texto) > 3_000_000:
+        raise ValueError("El fichero está vacío o es demasiado grande")
+    py = INVEST_CODIGO / ".venv/bin/python"
+    try:
+        r = subprocess.run([str(py), "carteras.py", "importa-csv", u], input=texto, capture_output=True, text=True,
+                           cwd=INVEST_CODIGO, timeout=180)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        raise ValueError(f"invest no ha podido importarlo ({type(e).__name__})")
+    try:
+        x = json.loads(r.stdout.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        raise ValueError("invest no ha contestado bien" + (f": {r.stderr.strip().splitlines()[-1][:200]}" if r.stderr.strip() else ""))
+    if "error" in x:
+        raise ValueError(x["error"])
+    if x.get("importadas"):
+        d, p = lee(), lee_precios()
+        faltan = sorted({a["simbolo"] for a in d["activos"]} - set(p))
+        if faltan:
+            actualiza(faltan)
+    return x
+
+
+def listados_tr():
+    """{ticker de invest: listado de Trade Republic} que guarda invest (datos/listados-tr.json; NVDA → NVD.DE)."""
+    try:
+        x = json.loads((INVEST / "listados-tr.json").read_text("utf-8"))
+        return {k: v for k, v in x.items() if isinstance(k, str) and isinstance(v, str)} if isinstance(x, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
 def con_invest(d):
     """`d` (lo de aquí, limpio) con las operaciones de la cartera real de invest: sus activos (los de aquí con el mismo
     ISIN o símbolo se reutilizan, con su símbolo de precios), sus operaciones (src «invest», no se guardan aquí) y las
@@ -276,6 +317,7 @@ def con_invest(d):
         d["perfil"]["referencia"] = c["referencia"].upper()[:20]
     por_isin = {a["isin"]: a for a in d["activos"] if a["isin"]}
     por_sim = {a["simbolo"]: a for a in d["activos"]}
+    tr = listados_tr()
     ids = {a["id"] for a in d["activos"]}
     reales = []
     for o in c.get("ops") or []:
@@ -296,6 +338,11 @@ def con_invest(d):
             if isin:
                 por_isin[isin] = a
         a["invest"] = s   # el símbolo en invest (para el enlace a su ficha)
+        # el ticker de Trade Republic (04/12, Yago: «todas las compras tienen que salir en el exchange de TR»): CI → CGN.DE.
+        # Solo si el símbolo es el de invest (no se pisa uno puesto a mano); los precios se bajan de ese listado en euros
+        if tr.get(s) and a["simbolo"] == s:
+            a["simbolo"] = tr[s]
+            por_sim[tr[s]] = a
         try:
             dia = date.fromisoformat(str(o.get("fecha"))[:10]).isoformat()
         except ValueError:

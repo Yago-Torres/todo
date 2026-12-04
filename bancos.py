@@ -252,9 +252,22 @@ def _dias(a, b):
     return abs((date.fromisoformat(a) - date.fromisoformat(b)).days)
 
 
-def clasifica(movs, compras_tr=()):
+# Una compra en TR que invest aún no tiene (04/12): el banco solo da el importe, sin producto. Se compra por importe
+# redondo (50 €, 100 €) más 1 € de comisión, o un plan de ahorro sin comisión: si lo que sale de TR es eso, se espera
+# ESPERA_COMPRA días a que llegue el CSV a invest antes de tomarlo por un gasto con tarjeta, y se avisa una vez.
+ESPERA_COMPRA = 7
+
+
+def parece_compra(imp):
+    """¿Un importe de compra de TR? Múltiplo de 5 (≥ 10 €), tal cual (plan de ahorro) o con 1 € de comisión, ±2 céntimos."""
+    return any(x >= 10 and abs(x - round(x / 5) * 5) <= 0.02 for x in (imp, imp - 1))
+
+
+def clasifica(movs, compras_tr=(), hoy=None):
     """Pone `tipo` a cada movimiento: traspaso (entre tus cuentas, también lo que mandas a Trade Republic), inversion
-    (las compras de la cartera de invest en TR), nomina, gasto o entrada. Lo que sale en TR y no es una compra es la tarjeta."""
+    (las compras de la cartera de invest en TR), posible_compra (sale de TR un importe de compra que invest aún no
+    tiene, los primeros ESPERA_COMPRA días), nomina, gasto o entrada. Lo demás que sale en TR es la tarjeta."""
+    hoy = (hoy or date.today()).isoformat()
     for m in movs:
         m["tipo"] = None
         if m["espacio"] and not m["sale"] and SEMANAL.search(m["crudo"]):
@@ -283,6 +296,9 @@ def clasifica(movs, compras_tr=()):
             if o:
                 libres.remove(o)
                 m["tipo"] = "inversion"
+                continue
+            if parece_compra(m["imp"]) and _dias(m["dia"], hoy) <= ESPERA_COMPRA:
+                m["tipo"] = "posible_compra"
                 continue
         if not m["sale"] and (m["imp"] > 900 or re.search(r"capgemini|n[oó]mina", m["crudo"], re.I)):
             m["tipo"] = "nomina"
@@ -341,7 +357,7 @@ def a_gastos(desde=DESDE, ver=False):
     estado = _gastos("GET", "/api/estado")
     cargos = [m for m in movs if m["tipo"] == "gasto"]
     ya, _ = emparejar([{**m, "imp": m.get("neto", m["imp"])} for m in cargos], [g for g in estado["gastos"] if g["dia"] >= (date.fromisoformat(desde) - timedelta(days=MARGEN)).isoformat()])
-    hechos, dudas = [], []
+    hechos, dudas = [], [m for m in movs if m["tipo"] == "posible_compra"]
     for m, g in zip(cargos, ya):
         imp = m.get("neto", m["imp"])
         if g and not (g["id"] == m["id"] and abs(g["importe"] - imp) > 0.005):   # ya está (y con su importe)
@@ -429,14 +445,21 @@ if __name__ == "__main__":
         _, f1 = actualiza_saldos()
         f2 = actualiza_movimientos()
         hechos, dudas = a_gastos(ver="--ver" in a)
-        # las entradas que no sé qué son (un Bizum: ¿te devuelven algo o te lo regalan?), una vez cada una
+        # las entradas que no sé qué son (un Bizum: ¿te devuelven algo o te lo regalan?) y las compras en TR que invest
+        # aún no tiene, una vez cada una
         d = lee()
         avisados = set(d.get("avisados") or [])
         nuevas = [m for m in dudas if m["id"] not in avisados]
         if nuevas and "--ver" not in a:
             import aviso
-            aviso.avisa("Dinero que entra", "; ".join(f"+{m['imp']:.2f} € {m['concepto']}".replace(".", ",", 1) for m in nuevas[:5])
-                        + ". Apúntalo en Gastos como devolución o extra.", "bancos-entradas", "/gastos.html")
+            entran = [m for m in nuevas if m["tipo"] != "posible_compra"]
+            compras = [m for m in nuevas if m["tipo"] == "posible_compra"]
+            if entran:
+                aviso.avisa("Dinero que entra", "; ".join(f"+{m['imp']:.2f} € {m['concepto']}".replace(".", ",", 1) for m in entran[:5])
+                            + ". Apúntalo en Gastos como devolución o extra.", "bancos-entradas", "/gastos.html")
+            if compras:
+                aviso.avisa("¿Compra en Trade Republic?", "; ".join(f"−{m['imp']:.2f} € el {m['dia'][8:]}/{m['dia'][5:7]}".replace(".", ",", 1) for m in compras[:5])
+                            + " no está en invest. En Trade Republic exporta las transacciones y compártelas con Tom.", "bancos-compras", "/inversiones.html")
             d["avisados"] = sorted(avisados | {m["id"] for m in nuevas})[-500:]
             guarda(d)
         print(f"gastos: {len(hechos)} apuntados, {len(dudas)} entradas por decidir; fallos: {f1 + f2}")

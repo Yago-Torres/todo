@@ -1068,6 +1068,11 @@ def test_bancos():
     assert ms["Tarjeta Trade Republic17.63"]["tipo"] == "gasto" and ms["Bizum de Alberto G (cena)30.0"]["tipo"] == "entrada"
     assert {m["imp"]: m["tipo"] for m in ms.values() if m["imp"] in (100, 1611.82)} == {100: "traspaso", 1611.82: "nomina"}
     assert len({m["id"] for m in ms.values()}) == 6 and bancos.normaliza(guardado)[0]["id"] == bancos.normaliza(guardado)[0]["id"]   # estables
+    # 04/12: lo que sale de TR con importe de compra (redondo + 1 € de comisión, o un plan sin ella) y que invest aún no
+    # tiene: posible compra los primeros días (aviso: exporta el CSV); pasado ese tiempo, la tarjeta
+    assert [bancos.parece_compra(x) for x in (101, 100.99, 51, 50, 51.5, 69.9, 6, 17.63)] == [True, True, True, True, False, False, False, False]
+    tr = lambda hoy: {m["imp"]: m["tipo"] for m in bancos.clasifica(bancos.normaliza(guardado), [], hoy) if m["banco"] == "tr"}
+    assert tr(date(2026, 12, 3)) == {101: "posible_compra", 17.63: "gasto"} and tr(date(2026, 12, 20))[101] == "gasto"
     ya, sobran = bancos.emparejar([ms["Dice.Fm16.54"]], [{"id": "g1", "dia": "2026-11-26", "importe": 16.54}, {"id": "g2", "dia": "2026-11-30", "importe": 9}])
     assert ya[0]["id"] == "g1" and [g["id"] for g in sobran] == ["g2"]   # 4 días de diferencia: es él
     # el ingreso semanal del espacio compartido de N26 y el alquiler neto (tu mitad)
@@ -1084,6 +1089,21 @@ def test_bancos():
     assert tipos == [(70, "ingreso"), (70, "traspaso"), (70, "traspaso"), (475, "neteado"), (500, "gasto"), (950, "gasto")], tipos
     assert next(m for m in ms if m["imp"] == 950)["neto"] == 475
     print("bancos ok")
+
+
+def test_hora_tr():
+    """04/12: ¿a qué hora comprar en TR? L&S frente al justo y frente a las 22:00, por tramos de media hora."""
+    import hora_tr
+    dias = {"2026-12-03": {"X": {"ls": {"08:00": 101, "08:05": 101, "16:00": 100, "22:00": 100}, "justo": {"16:00": 99.9}}},
+            "2026-12-04": {"X": {"ls": {"08:10": 103, "16:10": 100, "22:00": 100}, "justo": {"16:10": 100}}}}
+    r = hora_tr.analiza(dias)
+    t = {x["tramo"]: x for x in r["tramos"]}
+    assert r["dias"] == 2 and r["valores"] == 1 and set(t) == {"08:00", "16:00", "22:00"}
+    assert abs(t["08:00"]["sobre_cierre"] - 0.01) < 1e-9 and t["08:00"]["n_cierre"] == 3 and t["08:00"]["sobre_justo"] is None
+    assert abs(t["16:00"]["sobre_justo"] - 0.0005005) < 1e-6 and t["16:00"]["n_justo"] == 2
+    assert r["mejor"] is None   # menos de 20 observaciones por tramo: no se elige
+    assert hora_tr._tramo("16:25") == "16:00" and hora_tr._tramo("07:35") == "07:30"
+    print("hora tr ok")
 
 
 def test_uso():
@@ -1691,6 +1711,25 @@ def test_inversiones():
     assert inv.seguimiento_invest(x["perfil"]) == ["MSFT"]
     inv.guarda(x)   # lo de invest no se copia aquí y la provisional que ya está allí se va
     assert [o["id"] for o in inv.lee_local()["operaciones"]] == ["plan-p-2026-12"]
+    # 04/12: el ticker de TR que guarda invest (listados-tr.json) pasa a ser el símbolo del activo (no si está puesto a mano)
+    (inv.INVEST / "listados-tr.json").write_text(_json.dumps({"NVDA": "NVD.DE", "BTC-EUR": "XBT.DE"}))
+    assert [a["simbolo"] for a in inv.lee()["activos"]] == ["NVD.DE", "XBT.DE"]
+    (inv.INVEST / "listados-tr.json").unlink()
+    # el CSV de TR desde Tom: lo importa invest (carteras.py importa-csv) y se bajan los precios de lo nuevo
+    import subprocess as _sp
+    orig_run, orig_act, llamadas = inv.subprocess.run, inv.actualiza, []
+    inv.actualiza = lambda ss=None, rango=None: llamadas.append(ss) or []
+    try:
+        inv.subprocess.run = lambda cmd, **kw: _sp.CompletedProcess(cmd, 0, '{"cartera": "TR", "importadas": 2, "repetidas": 1}\n', "")
+        assert inv.importa_csv_tr("a,b\n1,2")["importadas"] == 2 and all(isinstance(x, list) for x in llamadas)
+        inv.subprocess.run = lambda cmd, **kw: _sp.CompletedProcess(cmd, 2, '{"error": "yo has no real portfolio in invest"}\n', "")
+        try:
+            inv.importa_csv_tr("a,b\n1,2")
+            assert False
+        except ValueError as e:
+            assert "no real portfolio" in str(e)
+    finally:
+        inv.subprocess.run, inv.actualiza = orig_run, orig_act
     assert inv.guarda_riesgo({"nivel": 9, "caida": 0.5})["caida"] == 0.5
     yo = _json.loads((inv.INVEST / "u-yo.json").read_text())
     assert yo["perfil"]["caida"] == 0.5 and yo["perfil"]["nivel"] == 4 and yo["perfil"]["minimo"] == 50 and yo["tesis"]   # lo demás, intacto
@@ -1727,6 +1766,7 @@ if __name__ == "__main__":
     test_inversiones()
     test_cubierto()
     test_bancos()
+    test_hora_tr()
     test_uso()
     test_cobro_y_anio()
     test_fit()
