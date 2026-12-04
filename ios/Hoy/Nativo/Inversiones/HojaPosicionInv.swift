@@ -2,11 +2,12 @@ import SwiftUI
 import Charts
 
 /// La ficha de una posición: sus cifras, el precio de los últimos tres años con tu coste medio y tus operaciones
-/// marcadas, y el enlace a su ficha de invest (las operaciones se apuntan allí, 01/12).
+/// marcadas, y el enlace a su ficha de invest (las operaciones se apuntan allí, 01/12), que se abre dentro de Tom.
 struct HojaPosicionInv: View {
     let posicion: PosicionInv
     @State private var datos = DatosInversiones.shared
     @State private var sel: Date?
+    @State private var fichaInvest: String?   // su ficha de invest, dentro de Tom (WebInvest.swift)
     @Environment(\.dismiss) private var cierra
 
     private struct Cierre: Identifiable { let id: String; let fecha: Date; let precio: Double }
@@ -54,6 +55,9 @@ struct HojaPosicionInv: View {
             }
             .tostada(datos.aviso) { datos.quitaAviso() }
         }
+        .fullScreenCover(isPresented: Binding(get: { fichaInvest != nil }, set: { if !$0 { fichaInvest = nil } })) {
+            PantallaWebInvest(ruta: fichaInvest ?? "/")
+        }
         .tint(Tema.acento)
         .environment(\.locale, FechasES.locale)
         .presentationDetents([.large])
@@ -71,8 +75,8 @@ struct HojaPosicionInv: View {
                 if let d = p.dia { Text("· hoy \(DineroES.pct(d))").foregroundStyle(DineroES.color(d)) }
             }
             .font(Tema.fuente(.texto))
-            if let s = p.invest, let url = URL(string: "https://invest.yagotg.dev/#/c/\(s.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? s)") {
-                Link(destination: url) {
+            if let s = p.invest {
+                Button { fichaInvest = "/#/c/\(s.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? s)" } label: {
                     Label("Ver en invest", systemImage: "arrow.up.right.square")
                         .font(Tema.fuente(.pequeno, peso: .semibold))
                         .foregroundStyle(Tema.acentoTexto)

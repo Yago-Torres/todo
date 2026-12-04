@@ -8,6 +8,7 @@ struct PantallaInversiones: View {
 
     @State private var datos = DatosInversiones.shared
     @State private var vista: Vista = .cartera
+    @State private var webAbierta = false   // invest.yagotg.dev dentro de la app (WebInvest.swift)
     @ObservedObject private var navegador = Navegador.shared
 
     private let opciones: [(valor: Vista, titulo: String)] = [
@@ -51,6 +52,7 @@ struct PantallaInversiones: View {
         .scrollDismissesKeyboard(.interactively)
         .refreshable { await datos.carga() }
         .tostada(datos.aviso) { datos.quitaAviso() }
+        .fullScreenCover(isPresented: $webAbierta) { PantallaWebInvest() }
         .task { await datos.carga() }
         .environment(\.locale, FechasES.locale)
         .onChange(of: vista) { _, v in Uso.apunta("inversiones:\(v)") }
@@ -72,6 +74,15 @@ struct PantallaInversiones: View {
                 Text("Inversiones").font(Tema.fuente(.titulo)).foregroundStyle(Tema.texto)
             }
             Spacer()
+            Button { webAbierta = true } label: {
+                Label("Abrir invest", systemImage: "chart.line.uptrend.xyaxis")
+                    .font(Tema.fuente(.pequeno, peso: .semibold))
+                    .foregroundStyle(Tema.acentoTexto)
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .background(Tema.acento, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Abre invest.yagotg.dev dentro de Tom")
         }
     }
 }
