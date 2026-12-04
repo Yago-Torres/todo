@@ -149,6 +149,20 @@ enum API {
         return (objeto?["texto"] as? String) ?? "Guardado en Leer luego"
     }
 
+    /// POST /api/inversiones/csv: el CSV que exporta Trade Republic, desde la hoja de compartir (04/12). El servidor lo
+    /// importa en tu cartera real de invest sin repetir lo que ya estaba. Devuelve la frase para la hoja.
+    static func mandaCSVTR(_ texto: String) async throws -> String {
+        var p = try peticion("/api/inversiones/csv", metodo: "POST", json: ["texto": texto])
+        p.timeoutInterval = 180   // invest busca el ticker de cada ISIN nuevo
+        let crudo = try await manda(p)
+        let o = (try? JSONSerialization.jsonObject(with: crudo) as? [String: Any]) ?? [:]
+        let nuevas = o["importadas"] as? Int ?? 0, repetidas = o["repetidas"] as? Int ?? 0, sinTicker = o["sin_ticker"] as? Int ?? 0
+        var frase = nuevas == 0 ? "Nada nuevo: invest ya lo tenía todo" : nuevas == 1 ? "1 operación nueva en invest" : "\(nuevas) operaciones nuevas en invest"
+        if nuevas > 0 && repetidas > 0 { frase += " (\(repetidas) ya estaban)" }
+        if sinTicker > 0 { frase += ". \(sinTicker) sin ticker: complétalas en invest" }
+        return frase
+    }
+
     /// POST /api/foto: una captura o foto desde la hoja de compartir. El bot la lee como las de Telegram (ticket,
     /// captura del banco o de Trade Republic, documento) y contesta por Telegram.
     @discardableResult

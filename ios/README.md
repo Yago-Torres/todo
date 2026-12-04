@@ -79,6 +79,7 @@ Después, en la pantalla de **Configuración** (la primera vez sale sola; luego,
 | Scriptable en la pantalla de bloqueo | Widget **Un dato**: al añadirlo eliges pasos, sueño, hábitos, pendientes, gastos (lo que queda del ciclo), entreno, carrera o peso. Sirve en la pantalla de bloqueo y en StandBy (el pequeño). |
 | Atajo de apuntar gastos | «Oye Siri, apunta un gasto en Tom» (o la acción **Apuntar un gasto** en Atajos, con nota y categoría). Contesta lo mismo que la notificación del atajo. El atajo de Apple Pay sigue igual. |
 | Mandar un enlace al bot para leer luego | Compartir > **Leer luego** desde Safari. El bot lo resume igual y te lo manda por Telegram. |
+| Importar en invest a mano lo de Trade Republic | En Trade Republic, Perfil › Extractos › **Exportar transacciones** (CSV) y Compartir > **Leer luego**: entra en tu cartera real de invest sin repetir lo que ya estaba (`POST /api/inversiones/csv`). Si el banco ve en TR un cargo con pinta de compra que invest no tiene, te avisa. |
 
 El atajo manual de entreno de la web sigue sirviendo. No hace falta tocarlo.
 

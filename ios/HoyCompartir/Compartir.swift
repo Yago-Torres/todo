@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 // Con fotos o capturas (hasta 5): van a /api/foto y el bot las lee como si se las mandaras por Telegram.
 // todo guarda la nota al momento y el bot la resume con Claude en su siguiente vuelta (POST /api/leer/pendiente),
 // así que aquí no se espera a ningún resumen. Las claves son las del app group (Almacen), las mismas de la app.
+// Con el CSV que exporta Trade Republic (04/12): va a /api/inversiones/csv y entra en tu cartera real de invest.
 
 @objc(CompartirControlador)
 final class CompartirControlador: UIViewController {
@@ -32,6 +33,17 @@ final class CompartirControlador: UIViewController {
 
     private func guarda() async {
         let items = extensionContext?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
+        if let csv = await CSVCompartido.de(items) {
+            estado.modo = .csv
+            do {
+                estado.fase = .listo(try await API.mandaCSVTR(csv))
+                cierraLuego(2.5)
+            } catch {
+                estado.fase = .fallo(error.localizedDescription)
+                cierraLuego(6)
+            }
+            return
+        }
         let fotos = await FotosCompartidas.de(items)
         if !fotos.isEmpty {
             estado.modo = .fotos(fotos.count)
@@ -145,6 +157,46 @@ struct EnlaceCompartido {
     }
 }
 
+// MARK: el CSV de Trade Republic
+
+enum CSVCompartido {
+    /// El texto del primer CSV compartido (de la app de TR o desde Archivos), o nil si no hay ninguno.
+    static func de(_ items: [NSExtensionItem]) async -> String? {
+        let csv = UTType.commaSeparatedText.identifier
+        for item in items {
+            for proveedor in item.attachments ?? [] {
+                if proveedor.hasItemConformingToTypeIdentifier(csv), let t = await texto(proveedor, tipo: csv) { return t }
+                if proveedor.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
+                   let dato = try? await proveedor.loadItem(forTypeIdentifier: UTType.fileURL.identifier),
+                   let url = (dato as? URL) ?? (dato as? Data).flatMap({ URL(dataRepresentation: $0, relativeTo: nil) }),
+                   url.pathExtension.lowercased() == "csv", let t = lee(url) {
+                    return t
+                }
+            }
+        }
+        return nil
+    }
+
+    private static func texto(_ proveedor: NSItemProvider, tipo: String) async -> String? {
+        guard let dato = try? await proveedor.loadItem(forTypeIdentifier: tipo) else { return nil }
+        if let u = dato as? URL { return lee(u) }
+        if let d = dato as? Data { return decodifica(d) }
+        if let s = dato as? String { return s }
+        return nil
+    }
+
+    private static func lee(_ url: URL) -> String? {
+        let acceso = url.startAccessingSecurityScopedResource()
+        defer { if acceso { url.stopAccessingSecurityScopedResource() } }
+        return (try? Data(contentsOf: url)).flatMap(decodifica)
+    }
+
+    private static func decodifica(_ d: Data) -> String? {
+        guard d.count <= 3_000_000 else { return nil }
+        return String(data: d, encoding: .utf8) ?? String(data: d, encoding: .isoLatin1)
+    }
+}
+
 // MARK: fotos y capturas
 
 enum FotosCompartidas {
@@ -204,6 +256,7 @@ final class EstadoCompartir: ObservableObject {
     enum Modo {
         case enlace
         case fotos(Int)
+        case csv
     }
 
     @Published var fase: Fase = .guardando
@@ -262,10 +315,12 @@ struct HojaCompartir: View {
         switch estado.fase {
         case .guardando:
             if case .fotos(let n) = estado.modo { return n == 1 ? "Enviando la captura…" : "Enviando " + String(n) + " capturas…" }
+            if case .csv = estado.modo { return "Importando en invest…" }
             return "Guardando en Leer luego…"
         case .listo(let texto): return texto
         case .fallo:
             if case .fotos = estado.modo { return "No se ha podido enviar" }
+            if case .csv = estado.modo { return "No se ha podido importar" }
             return "No se ha podido guardar"
         }
     }
