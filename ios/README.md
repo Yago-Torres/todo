@@ -305,7 +305,8 @@ Todo lo de Tom funciona sin conexión y se sincroniza solo al volver (`Compartid
 - **Ajustes del ciclo** (`AjustesGastos.swift`, en «Presupuestos»): cuánto cobras y el día de cobro (vuelve al ciclo de
   hoy). Sin red se guardan, pero las cuentas del ciclo (las calcula el servidor) no cambian hasta que llegan.
   Sin meta de inversión desde el 09/12: la fila «Inversión» y la banda del flujo son lo comprado de verdad en Trade
-  Republic (`inversion.cuenta`, de invest). En Hoy, `FilaHabito` pinta «N fallos» (`Habito.fallos`: las multas del mes).
+  Republic (`inversion.cuenta`, de invest); tocar su banda pone en el pie las compras del ciclo (`inversion.ops`), no
+  filtra movimientos. En Hoy, `FilaHabito` pinta «N fallos» (`Habito.fallos`: las multas del mes).
 - **Categorías propias** (19/11, en «Presupuestos»): el nombre se edita en la fila, la ✕ la quita (lo suyo pasa a Otros y
   sus reglas se van) y la fila de abajo crea una (antes de Otros). Operaciones `cat.pon` y `cat.borra` (Operaciones.swift).
 - **Ingresos** (`IngresosGastos.swift`): editar y borrar (con deshacer). Apuntar lleva día y, en un viaje en otra moneda,

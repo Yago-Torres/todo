@@ -169,8 +169,17 @@ struct ResumenGastos: Decodable {
     struct Inversion: Decodable, Hashable {
         var aportado: Double?
         var cuenta = 0.0
+        /// Las compras y ventas reales del ciclo (invest), para el flujo (09/12). Un servidor de antes no las manda.
+        var ops: [OpInversion]? = nil
 
-        enum CodingKeys: String, CodingKey { case aportado, cuenta }
+        enum CodingKeys: String, CodingKey { case aportado, cuenta, ops }
+    }
+
+    struct OpInversion: Decodable, Hashable {
+        var fecha: String
+        var tipo: String
+        var n: String
+        var importe: Double
     }
 
     struct Hucha: Decodable, Hashable {

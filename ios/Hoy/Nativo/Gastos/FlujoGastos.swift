@@ -95,6 +95,17 @@ struct FlujoGastos: View {
         if let a = activa(c.nodos), let n = c.nodos.first(where: { $0.id == a }), !n.agrupa.isEmpty {
             return "Otros junta: \(n.agrupa.joined(separator: ", "))."
         }
+        // Inversión no son movimientos de Gastos (09/12): sus compras en Trade Republic; la tarjeta de TR es gasto
+        if activa(c.nodos) == "_inversion" {
+            let ops = r.inversion?.ops ?? []
+            let aviso = "Los pagos con la tarjeta de TR son gastos, no inversión."
+            if ops.isEmpty { return "Lo comprado en Trade Republic este ciclo (de invest). " + aviso }
+            let l = ops.map { o in
+                "\(o.fecha.suffix(2))/\(o.fecha.dropFirst(5).prefix(2)) \(o.n) " + (o.importe < 0 ? "vendido \(Eur.texto(-o.importe))" : Eur.texto(o.importe))
+            }
+            return "Comprado en Trade Republic: " + l.joined(separator: " · ") + ". " + aviso
+        }
+        if activa(c.nodos) == "_hucha" { return "La hucha no son movimientos: es lo que apartas cada ciclo para viajes." }
         if c.entra > 0 && c.queda < 0 { return "Gastas \(Eur.texto(-c.queda)) más de lo que entra este ciclo." }
         if c.entra > 0 {
             return "\(Eur.entero(c.gastado)) gastados, el \(Int((c.gastado * 100 / c.entra).rounded())) % de lo que entra. Toca una banda para ver sus movimientos."
