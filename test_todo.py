@@ -1447,6 +1447,43 @@ def test_multas():
     assert limpio["exentos"] == {"w": "2027-01-01"} and limpio["perdonadas"] == ["2026-11-06|w"]
 
 
+def test_diario():
+    """El bloque del día va entre marcas: se reescribe sin tocar lo demás de la nota; el aviso de la mañana pone primero lo
+    que tiene racha en juego y no cuenta lo hecho; «lo mejor del día» se guarda fuera del vault."""
+    import tempfile
+    from pathlib import Path
+    import diario
+    import vault
+    viejo_vault, viejo_mejor, viejo_tiempo = vault.VAULT, diario.MEJOR, diario.tiempo
+    vault.VAULT = Path(tempfile.mkdtemp()) / "V"
+    (vault.VAULT / "Diario").mkdir(parents=True)
+    diario.MEJOR = Path(tempfile.mkdtemp()) / "diario.json"
+    diario.tiempo = lambda dia: "14° / 4°, nublado"
+    try:
+        H = [{"id": "a", "n": "Agua", "goal": 7}, {"id": "g", "n": "Gimnasio", "goal": 3}]
+        s = clean({"habits": H, "plan": {"2026-12-09": ["g"]}, "log": {"2026-12-09": ["a"]},
+                   "salud": {"2026-12-09": {"sueno": 430, "pasos": 9100}}})
+        assert diario.pon_mejor("2026-12-09", "  Cena   con Aitana ") == "Cena con Aitana"
+        x = diario.datos(s, "2026-12-09", estado_gastos={"gastos": [{"dia": "2026-12-09", "importe": 12.5, "comercio": "Mercadona"}]})
+        assert x["hechos"] == ["Agua"] and x["saltados"] == ["Gimnasio"] and x["mejor"] == "Cena con Aitana", x
+        b = diario.bloque(x)
+        assert "- ✓ Agua" in b and "- ✗ Gimnasio" in b and "[ ]" not in b and "7 h 10 min de sueño" in b and "9.100 pasos" in b
+        assert "12,50 € gastados: Mercadona 12,50 €" in b and "Lo mejor del día" in b, b
+        p = vault.VAULT / "Diario" / "2026-12-09.md"
+        p.write_text("---\ntype: diario\n---\n# 2026-12-09\n\n- 📝 lo de Cerebro\n")
+        diario.escribe("2026-12-09", "uno")
+        diario.escribe("2026-12-09", "dos")
+        t = p.read_text()
+        assert "lo de Cerebro" in t and "dos" in t and "uno" not in t and t.count(diario.INICIO) == 1, t
+        assert "## Miércoles 9 de diciembre" in t
+        m = diario.manana(s, "2026-12-09", [{"dia": "2026-12-09", "inicio": "10:00", "t": "Dentista"}], ["Llamar al banco"])
+        assert m["habitos"] == [{"id": "g", "n": "Gimnasio"}] and "Agua" not in m["cuerpo"], m
+        assert m["cuerpo"].startswith("14° / 4°, nublado") and "10:00 Dentista" in m["cuerpo"] and "Llamar al banco" in m["cuerpo"]
+        assert diario.semana_de("2026-12-13") == "2026-S50"
+    finally:
+        vault.VAULT, diario.MEJOR, diario.tiempo = viejo_vault, viejo_mejor, viejo_tiempo
+
+
 def test_descansos_api():
     import tempfile
     from pathlib import Path
@@ -1783,4 +1820,5 @@ if __name__ == "__main__":
     test_intentos()
     test_cache_vault()
     test_observa()
+    test_diario()
     print("ok")

@@ -67,6 +67,13 @@ Después, en la pantalla de **Configuración** (la primera vez sale sola; luego,
 
 - **Salud**, para que la app lea sueño, pasos, peso y entrenos.
 - **Avisos**, para los recordatorios locales. Una tarea con **Notificar** (la campana al apuntarla o en su ficha) avisa cada hora, de 9:00 a 22:00, el día que toca, hasta que la taches.
+  Cada día hay dos avisos con lista (09/12, `ListaAvisos.swift`): **la mañana** a las 7:30 (el tiempo, los hábitos del día,
+  lo primero de la agenda y las tareas que vencen) y **el cierre del día** a la hora de la última llamada de rachas (21:30
+  por defecto: lo que falta y «¿Qué ha sido lo mejor de hoy?»). Mantén pulsado el aviso: cada hábito es un botón «✓» que
+  lo marca sin abrir Tom, y el aviso vuelve sin sonido con los que quedan (iOS garantiza cuatro botones; el cierre usa
+  uno para escribir lo mejor del día, que va a tu diario del vault). Sustituyen a la rutina de las 6:45 y al repaso de
+  las 22:00, y en la Pi se apagaron los de Telegram. El domingo a las 20:00, «Tu semana, revisada» abre en Obsidian la
+  revisión que escribe Claude (`obsidian://open?file=Diario/Semanas/<año>-S<nn>`).
 - **Face ID**, si quieres que pida huella o cara al abrir.
 
 ## Qué sustituye
@@ -509,7 +516,7 @@ suma el «hecho» de hoy a `base` para que marcar se vea al momento (también si
   Hábitos (menú Editar) y el editor de hábitos. En la semana de Hábitos, los días libres llevan su icono (hoja, cama,
   sombrilla, copo) y la racha congelada sale con un copo.
 - `AvisosRacha`: a media tarde y última llamada (Configurar → Avisos de racha: activar, horas, hitos), dos como mucho al
-  día; la última llamada se come el repaso de las 22:00. Botones Hecho / Usar comodín / Descansar hoy. Lo programa
+  día; la última llamada va dentro del cierre del día (`ListaAvisos`, misma hora), con su lista. Botones Hecho / Usar comodín / Descansar hoy en la de la tarde. Lo programa
   `Avisos.programa()`.
 - `CelebracionHito`: `.celebraHitos()` en Hoy y Hábitos: llama que crece, número que sube y el confeti de `CelebracionDia`.
 

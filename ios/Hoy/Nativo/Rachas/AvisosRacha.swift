@@ -4,7 +4,7 @@ import WidgetKit
 
 /// Avisos locales de rachas, con lo que dice /api/rachas: a media tarde si una racha está en juego («Te quedan 5 h para
 /// mantener tu racha de 12 días: Gimnasio y Core») y la última llamada por la noche. Como mucho dos al día, y la
-/// última llamada se come el repaso de las 22:00 de ese día (lo que faltaba va dentro). Botones: Hecho, Usar comodín,
+/// última llamada va dentro del cierre del día (ListaAvisos), que lleva la lista con lo que falta. Botones: Hecho, Usar comodín,
 /// Descansar hoy. Al marcar desde el aviso y llegar a un hito, otro aviso lo celebra. Se programan desde Avisos.programa().
 enum AvisosRacha {
     static let claveActivos = "avisosRacha"
@@ -114,17 +114,18 @@ enum AvisosRacha {
                                      trigger: UNCalendarNotificationTrigger(dateMatching: comp, repeats: false))
     }
 
-    /// El día que hay última llamada de racha, el repaso de las 22:00 no sale aparte: lo que decía va dentro de ella.
+    /// El día que hay última llamada de racha, no sale aparte: va dentro del cierre del día (ListaAvisos, a la misma hora),
+    /// que se queda con su lista de hábitos (lo que tiene racha en juego, primero) y «lo mejor de hoy» (09/12).
     static func funde(_ nuevos: [UNNotificationRequest]) -> [UNNotificationRequest] {
         var salida = nuevos
-        for (i, r) in nuevos.enumerated() where r.identifier.hasSuffix(".racha.noche") {
-            let repasoId = r.identifier.replacingOccurrences(of: ".racha.noche", with: ".repaso")
-            guard let j = salida.firstIndex(where: { $0.identifier == repasoId }),
-                  let c = r.content.mutableCopy() as? UNMutableNotificationContent else { continue }
-            c.body += " " + salida[j].content.body
-            let nuevo = UNNotificationRequest(identifier: r.identifier, content: c, trigger: r.trigger)
-            if let k = salida.firstIndex(where: { $0.identifier == nuevos[i].identifier }) { salida[k] = nuevo }
-            salida.remove(at: j)
+        for r in nuevos where r.identifier.hasSuffix(".racha.noche") {
+            let cierreId = r.identifier.replacingOccurrences(of: ".racha.noche", with: ".cierre")
+            guard let j = salida.firstIndex(where: { $0.identifier == cierreId }),
+                  let c = salida[j].content.mutableCopy() as? UNMutableNotificationContent else { continue }
+            c.title = r.content.title
+            c.body = r.content.body + " " + c.body
+            salida[j] = UNNotificationRequest(identifier: cierreId, content: c, trigger: salida[j].trigger)
+            salida.removeAll { $0.identifier == r.identifier }
         }
         return salida
     }
@@ -208,7 +209,7 @@ struct SeccionAvisosRacha: View {
         } header: {
             Text("Avisos de racha")
         } footer: {
-            Text("Como mucho dos al día, y solo si hoy hay una racha que se puede romper. La última llamada lleva dentro el repaso de las 22:00.")
+            Text("Como mucho dos al día, y solo si hoy hay una racha que se puede romper. La última llamada va dentro del cierre del día, con la lista de lo que falta.")
         }
         .onChange(of: [activos ? 1 : 0, tarde, noche]) { _, _ in
             Task { await Avisos.programa() }

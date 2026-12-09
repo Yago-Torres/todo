@@ -29,6 +29,7 @@ import charla
 import anio
 import agenda
 import vault
+import diario
 
 HERE = Path(__file__).parent
 DB = Path(os.getenv("TODO_DB", HERE / "data.json"))
@@ -2497,6 +2498,39 @@ def hoy_gastos():
     quedan = r["dias"] - r["hechos"] + 1 if r["actual"] else 0
     return {"total": r["total"], "presu": r["presu"], "ayer": r["ayer"], "inicio": r["inicio"], "fin": r["fin"],
             "quedan": quedan, "al_dia": round((r["presu"] - r["total"]) / quedan, 2) if r["presu"] and quedan else None}
+
+
+# ---------- mañana, cierre del día y diario (diario.py, Yago 09/12: los hábitos en Tom, sin Telegram) ----------
+@app.get("/api/manana")
+def aviso_manana(dia: str = "", todo_sesion: str = Cookie(None), authorization: str = Header(None)):
+    """El aviso de la mañana de ese día (por defecto hoy) que Tom programa en local: {dia, titulo, cuerpo, habitos}."""
+    exige(todo_sesion, authorization)
+    dia = dia if re.fullmatch(r"\d{4}-\d{2}-\d{2}", dia or "") else date.today().isoformat()
+    s = clean(dct(json.loads(DB.read_text("utf-8")))) if DB.exists() else clean({})
+    try:
+        eventos = agenda.rango(dia, dia)
+    except Exception:
+        eventos = []
+    try:
+        vencen = [x["t"] for x in vault.tareas() if x["due"] == dia]
+    except Exception:
+        vencen = []
+    return diario.manana(s, dia, eventos, vencen)
+
+
+@app.post("/api/diario/mejor")
+def diario_mejor(d: dict = Body(...), todo_sesion: str = Cookie(None), authorization: str = Header(None)):
+    """{dia, texto}: «lo mejor del día» que contestas en el cierre de Tom. Se guarda y se reescribe la nota del día."""
+    exige(todo_sesion, authorization)
+    dia = str(d.get("dia") or "")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", dia):
+        dia = date.today().isoformat()
+    texto = diario.pon_mejor(dia, d.get("texto"))
+    try:
+        diario.diario(dia)
+    except Exception as e:   # lo guardado no se pierde: el diario de la noche lo recoge
+        print("diario:", e, flush=True)
+    return {"dia": dia, "mejor": texto}
 
 
 @app.get("/api/hoy")

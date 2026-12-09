@@ -1,12 +1,13 @@
 import Foundation
+import UIKit
 import UserNotifications
 import BackgroundTasks
 import WidgetKit
 
-/// Avisos LOCALES: lo mismo que avisos.py (mañana, antes de entrenar, repaso) pero programado en el propio móvil.
-/// Sin cuenta de pago de Apple no hay push (APNs), así que la web y el servidor no pueden llamar al iPhone.
-/// Telegram sigue avisando también, a propósito: este aviso es el de reserva si Telegram no llega, y el de Telegram
-/// lo es si iOS no deja correr la app en segundo plano y los avisos locales se quedan sin recalcular.
+/// Avisos LOCALES programados en el propio móvil: sin cuenta de pago de Apple no hay push (APNs), así que la web y el
+/// servidor no pueden llamar al iPhone. Desde el 09/12 (Yago: los hábitos sin Telegram) son los únicos de hábitos: la
+/// mañana y el cierre del día con su lista (ListaAvisos.swift), antes de entrenar, rachas, tareas y el domingo.
+/// Los de Telegram (avisos.py, resumen, tiempo) se apagaron en la Pi.
 enum Avisos {
     /// SideStore reescribe BGTaskSchedulerPermittedIdentifiers con el bundle id nuevo (dev.yagotg.hoy.<EQUIPO>.refresco):
     /// con el id fijo, register() y submit() no fallan pero la tarea no llega nunca.
@@ -29,7 +30,8 @@ enum Avisos {
     }
 
     /// Los botones de los avisos. Ninguno lleva .foreground: se resuelven sin abrir la app (AvisosDelegado).
-    private static func registraCategorias() {
+    /// Las fijas, y las de las listas que siguen en pantalla (ListaAvisos.registra pone las nuevas).
+    private static func registraCategorias() async {
         func accion(_ id: String, _ titulo: String) -> UNNotificationAction {
             UNNotificationAction(identifier: id, title: titulo, options: [])
         }
@@ -41,8 +43,10 @@ enum Avisos {
                                            intentIdentifiers: [], options: [])
         let entreno = UNNotificationCategory(identifier: categoriaEntreno, actions: [accion(accionMueve, "Mover a mañana")],
                                              intentIdentifiers: [], options: [])
-        UNUserNotificationCenter.current().setNotificationCategories(
-            Set([hecho, tarea, entreno, FrenoAvisos.categoriaNotificacion()] + AvisosRacha.categorias))
+        let centro = UNUserNotificationCenter.current()
+        let listas = await centro.notificationCategories().filter { $0.identifier.hasPrefix("lista.") }
+        centro.setNotificationCategories(
+            Set([hecho, tarea, entreno, FrenoAvisos.categoriaNotificacion()] + AvisosRacha.categorias).union(listas))
     }
 
     private static func borraPendientes() async {
@@ -58,7 +62,7 @@ enum Avisos {
             return
         }
         guard let estado = try? await API.estado() else { return }   // sin red se quedan los avisos de la última vez
-        registraCategorias()
+        await registraCategorias()
 
         let habitos = estado["habits"] as? [[String: Any]] ?? []
         let rutinas = estado["rutinas"] as? [[String: Any]] ?? []
@@ -106,12 +110,8 @@ enum Avisos {
                 nuevos.append(UNNotificationRequest(identifier: "\(prefijo)\(clave).\(tag)", content: c, trigger: disparo))
             }
 
-            // 06:45 rutina de la mañana, si la de movilidad no está hecha
-            if let hid = movilidad, !hechos.contains(hid) {
-                let texto = pendientes.map(comoSeLlama).joined(separator: ", ")
-                let cuerpo = pendientes.isEmpty ? "10 minutos y el día empieza ganando." : "10 minutos. Hoy toca: \(texto)."
-                aviso("manana", 6, 45, "Rutina de la mañana", cuerpo, "/entreno.html", [hid])
-            }
+            // la rutina de la mañana (06:45) y el repaso (22:00) ya van en la mañana y el cierre (ListaAvisos)
+            _ = movilidad
             // antes de entrenar: 17:15 L-J, 14:45 V, 11:00 fines de semana (weekday: 1 = domingo)
             if !pendientes.isEmpty {
                 let (h, m): (Int, Int)
@@ -123,17 +123,13 @@ enum Avisos {
                 let texto = pendientes.map(comoSeLlama).joined(separator: " y ")
                 aviso("antes", h, m, "En un rato entrenas", "Toca \(texto).", "/entreno.html", pendientes, categoria: categoriaEntreno)
             }
-            // 22:00 repaso. Con un solo pendiente, tocar el aviso lo marca directo
-            if !pendientes.isEmpty {
-                let texto = pendientes.map(comoSeLlama).joined(separator: ", ")
-                let ruta = pendientes.count == 1 ? "/habitos.html?hecho=\(pendientes[0])" : "/"
-                aviso("repaso", 22, 0, "¿Lo has hecho?", "Sin marcar: \(texto).", ruta, pendientes)
-            }
         }
 
         nuevos += await avisosDeTareas(cal: cal, hoy0: hoy0)
         nuevos += await avisoDeSemana(cal: cal, hoy0: hoy0)
-        nuevos = AvisosRacha.funde(nuevos + (await AvisosRacha.avisos(cal: cal, hoy0: hoy0)))   // rachas (Nativo/Rachas)
+        let lista = await ListaAvisos.avisos(cal: cal, hoy0: hoy0)   // la mañana y el cierre, con su lista
+        nuevos = AvisosRacha.funde(nuevos + lista.avisos + (await AvisosRacha.avisos(cal: cal, hoy0: hoy0)))   // rachas (Nativo/Rachas)
+        await ListaAvisos.registra(lista.categorias)
 
         await borraPendientes()
         // iOS guarda como mucho 64 pendientes: primero los más próximos
@@ -226,11 +222,14 @@ enum Avisos {
               let objeto = (try? JSONSerialization.jsonObject(with: crudo)) as? [String: Any],
               let frases = objeto["resumen"] as? [String], !frases.isEmpty else { return [] }
         let c = UNMutableNotificationContent()
-        c.title = "Tu semana en Tom"
-        c.body = frases.joined(separator: " ")
+        // la revisión que escribe Claude a las 19:00 (diario.py --semana) está en el vault: tocar el aviso la abre en Obsidian
+        let iso = Calendar(identifier: .iso8601).dateComponents([.yearForWeekOfYear, .weekOfYear], from: domingo)
+        let nota = String(format: "Diario/Semanas/%04d-S%02d", iso.yearForWeekOfYear ?? 0, iso.weekOfYear ?? 0)
+        c.title = "Tu semana, revisada"
+        c.body = frases.joined(separator: " ") + " La revisión está en tu diario."
         c.sound = .default
         c.threadIdentifier = "semana"
-        c.userInfo = ["ruta": "/"]
+        c.userInfo = ["ruta": "/", "url": "obsidian://open?file=" + (nota.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? nota)]
         let comp = cal.dateComponents([.year, .month, .day, .hour, .minute], from: cuando)
         return [UNNotificationRequest(identifier: "\(prefijo)\(Fecha.dia(domingo)).semana", content: c,
                                       trigger: UNCalendarNotificationTrigger(dateMatching: comp, repeats: false))]
@@ -241,7 +240,7 @@ enum Avisos {
     /// Se llama en didFinishLaunching: el delegado de notificaciones tiene que estar puesto antes de que llegue un toque.
     static func registraTareaFondo() {
         UNUserNotificationCenter.current().delegate = AvisosDelegado.shared
-        registraCategorias()
+        Task { await registraCategorias() }
         BGTaskScheduler.shared.register(forTaskWithIdentifier: tareaId, using: nil) { tarea in
             pideRefresco()   // el siguiente, ya
             let trabajo = Task {
@@ -287,6 +286,14 @@ final class AvisosDelegado: NSObject, UNUserNotificationCenterDelegate {
         let dia = info["dia"] as? String ?? Fecha.hoy()
         let accion = response.actionIdentifier
         if AvisosRacha.atiende(response, completionHandler) { return }   // Hecho / Usar comodín / Descansar hoy de las rachas
+        if ListaAvisos.atiende(response, completionHandler) { return }   // ✓ hábito / lo mejor de hoy (mañana y cierre)
+        if response.actionIdentifier == UNNotificationDefaultActionIdentifier, let s = info["url"] as? String, let url = URL(string: s) {
+            Task { @MainActor in   // la revisión del domingo, en Obsidian
+                UIApplication.shared.open(url)
+                completionHandler()
+            }
+            return
+        }
 
         let tarea = info["tarea"] as? String
         let texto = info["texto"] as? String ?? ""
@@ -296,7 +303,7 @@ final class AvisosDelegado: NSObject, UNUserNotificationCenterDelegate {
             Task {
                 do {
                     try await API.marcaOEncola(habito: habito, hecho: true, dia: dia)   // sin red, a la cola
-                    await Avisos.programa()   // el repaso de esta noche ya no hace falta
+                    await Avisos.programa()   // el cierre de esta noche ya no lo pide
                     WidgetCenter.shared.reloadAllTimelines()
                 } catch {
                     Avisos.avisaDeError(error.localizedDescription)
