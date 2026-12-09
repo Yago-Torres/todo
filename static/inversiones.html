@@ -262,7 +262,7 @@
   <!-- PLANES: presupuesto (de gastos), planes de ahorro, alertas y avisos -->
   <section class="vista" id="v-planes" hidden>
     <section class="carta c-carta presu-inv">
-      <h2>Presupuesto de inversión</h2>
+      <h2>Invertido este ciclo</h2>
       <div id="presu-inv"><p class="vacio">Cargando…</p></div>
     </section>
 
@@ -306,7 +306,7 @@
 
     <section class="carta c-carta">
       <h2>Multas por hábitos</h2>
-      <p class="nota-p" style="margin-top:0">Cada hábito que te saltas suma a lo que toca invertir este ciclo (en Gastos, encima del presupuesto de inversión); romper una racha, más. Un comodín que la salva no multa.</p>
+      <p class="nota-p" style="margin-top:0">Cada hábito que te saltas es un fallo: en Hoy ves los del mes al lado de cada hábito. Los euros ya no van a Gastos; romper una racha cuenta más. Un comodín que la salva no multa.</p>
       <form class="rejilla" id="f-multas" style="margin-top:10px">
         <label class="ancho interruptor"><input type="checkbox" name="activo"> Activadas</label>
         <label>Por hábito sin hacer (€)<input class="c-campo" name="fallo" inputmode="decimal" placeholder="1"></label>
@@ -1060,17 +1060,10 @@ async function pintaPresuInv() {
   const caja = $("#presu-inv");
   try {
     const r = await api("/api/gastos/resumen");
-    const iv = r.inversion, periodo = r.dia_cobro === 1 ? "mes" : "ciclo";
-    const hasta = corta(r.fin), enlace = Object.assign(el("a", "c-btn mini", iv && iv.presu ? "Cambiar en Gastos" : "Ponerlo en Gastos"), {href: "/gastos.html"});
-    if (!iv || !iv.presu) {
-      caja.replaceChildren(el("p", "vacio", `Sin presupuesto. En Gastos → Presupuestos → «Para invertir cada ${periodo}» le dedicas una cantidad: cuenta como un fijo y aquí ves cuánto llevas.`), enlace);
-      return;
-    }
-    const ap = iv.aportado || 0, b = el("div", "c-barra");
-    b.append(Object.assign(el("i"), {style: `width:${Math.min(100, ap * 100 / iv.presu)}%`}));
-    caja.replaceChildren(el("b", null, `${eur(ap)} de ${eur(iv.presu)}`),
-      el("p", "nota-p", ap >= iv.presu ? `Hecho este ${periodo} (hasta el ${hasta}).` : `Te quedan ${eur(iv.presu - ap)} por invertir hasta el ${hasta}.`), b, enlace);
-    enlace.style.marginTop = "10px";
+    // sin meta (Yago, 09/12): lo comprado de verdad en Trade Republic desde el día de cobro, que Gastos cuenta como un fijo
+    const ap = (r.inversion && r.inversion.aportado) || 0;
+    caja.replaceChildren(el("b", null, eur(ap)),
+      el("p", "nota-p", `Comprado en Trade Republic del ${corta(r.inicio)} al ${corta(r.fin)}. En Gastos cuenta como un fijo del ciclo.`));
   } catch (e) { caja.replaceChildren(el("p", "vacio", `No se pudo leer Gastos: ${e.message}`)); }
 }
 function pintaPlanes() {

@@ -1398,13 +1398,11 @@ def test_observa():
 def test_cobro_y_anio():
     import cobro, anio
     from datetime import date
-    g = {"ajustes": {"dia_cobro": 28, "ingreso": 1600, "inversion": 100},
+    g = {"ajustes": {"dia_cobro": 28, "ingreso": 1600},
          "ingresos": [{"dia": "2026-11-10", "importe": 1500, "tipo": "extra"}, {"dia": "2026-11-11", "importe": 900, "tipo": "devuelve"}]}
     assert cobro.toca(g, date(2026, 11, 28))[0] and not cobro.toca(g, date(2026, 11, 27))[0]
     assert cobro.toca(g, date(2026, 11, 10))[0] and not cobro.toca(g, date(2026, 11, 11))[0]   # un reembolso no es el sueldo
     assert cobro.dia_de_cobro({"dia_cobro": 31}, date(2027, 2, 10)) == date(2027, 2, 28)
-    m = [{"dia": "2026-10-27", "euros": 5}, {"dia": "2026-10-28", "euros": 1}, {"dia": "2026-11-27", "euros": 2}]
-    assert cobro.multas_del_ciclo(m, date(2026, 11, 28), g["ajustes"]) == 3
     assert anio._racha_max(["2026-01-01", "2026-01-02", "2026-01-04", "2026-01-05", "2026-01-06"], 1) == 3
     assert anio._racha_max(["2026-01-01", "2026-01-08", "2026-01-14"], 7) == 3
     s = clean({"habits": [{"id": "a", "n": "Agua", "c": "#000", "goal": 7}], "log": {"2026-03-01": ["a"], "2026-03-02": ["a"]},
@@ -1437,6 +1435,13 @@ def test_multas():
     # exento hasta un día (incluido) y una multa perdonada
     assert [x["dia"] for x in main.multas(s, {**conf, "exentos": {"w": "2026-11-06"}}, "2026-11-08")] == ["2026-11-07"]
     assert [x["dia"] for x in main.multas(s, {**conf, "perdonadas": ["2026-11-06|w"]}, "2026-11-08")] == ["2026-11-05", "2026-11-07"]
+    # Hoy: los fallos de este mes por hábito (la regla de las multas, desde el día 1 o desde que se activaron)
+    viejo_lee = main.inversiones.lee
+    main.inversiones.lee = lambda: {"perfil": {"multas": {**conf, "desde": "2026-10-01"}}}
+    assert main.fallos_mes(s, "2026-11-08") == {"w": 3}
+    main.inversiones.lee = lambda: {"perfil": {"multas": {**conf, "activo": False}}}
+    assert main.fallos_mes(s, "2026-11-08") == {}
+    main.inversiones.lee = viejo_lee
     import inversiones
     limpio = inversiones._multas({**conf, "exentos": {"w": "2027-01-01", "x": "mal"}, "perdonadas": ["2026-11-06|w", "basura"]})
     assert limpio["exentos"] == {"w": "2027-01-01"} and limpio["perdonadas"] == ["2026-11-06|w"]

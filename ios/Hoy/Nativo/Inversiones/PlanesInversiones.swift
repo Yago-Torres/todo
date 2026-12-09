@@ -36,12 +36,13 @@ struct LeccionInv: Codable, Hashable {
 
 /// Lo que hace falta del resumen de Gastos: el presupuesto de inversión del ciclo.
 struct PresupuestoInv: Decodable {
-    struct Inversion: Decodable { var presu: Double; var aportado: Double? }
+    struct Inversion: Decodable { var aportado: Double? }
     var inversion: Inversion?
+    var inicio: String
     var fin: String
     var diaCobro: Int
 
-    enum CodingKeys: String, CodingKey { case inversion, fin, diaCobro = "dia_cobro" }
+    enum CodingKeys: String, CodingKey { case inversion, inicio, fin, diaCobro = "dia_cobro" }
 }
 
 extension DatosInversiones {
@@ -167,18 +168,16 @@ struct PlanesInversiones: View {
 
     private var presupuesto: some View {
         VStack(alignment: .leading, spacing: Tema.Espacio.s) {
-            Text("Presupuesto de inversión").font(Tema.fuente(.seccion)).foregroundStyle(Tema.texto)
-            if let iv = presu?.inversion, iv.presu > 0, let p = presu {
-                let ap = iv.aportado ?? 0
-                Text("\(DineroES.eur(ap)) de \(DineroES.eur(iv.presu))")
+            // sin meta (09/12): lo comprado de verdad en Trade Republic desde el día de cobro
+            Text("Invertido este ciclo").font(Tema.fuente(.seccion)).foregroundStyle(Tema.texto)
+            if let p = presu {
+                Text(DineroES.eur(p.inversion?.aportado ?? 0))
                     .font(Tema.fuente(.destacado, peso: .semibold)).foregroundStyle(Tema.texto).monospacedDigit()
-                ProgressView(value: min(1, ap / iv.presu)).tint(Tema.acento)
-                Text(ap >= iv.presu ? "Hecho este \(p.diaCobro == 1 ? "mes" : "ciclo") (hasta el \(FechasES.corta(p.fin)))."
-                                    : "Te quedan \(DineroES.eur(iv.presu - ap)) por invertir hasta el \(FechasES.corta(p.fin)).")
+                Text("Comprado en Trade Republic del \(FechasES.corta(p.inicio)) al \(FechasES.corta(p.fin)). En Gastos cuenta como un fijo del ciclo.")
                     .font(Tema.fuente(.pequeno)).foregroundStyle(Tema.suave)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
-                Text(leidoPresu ? "Sin presupuesto. En Gastos → Presupuestos → «Para invertir cada ciclo» le dedicas una cantidad: cuenta como un fijo del ciclo."
-                                : "Leyendo Gastos…")
+                Text(leidoPresu ? "No se ha podido leer Gastos." : "Leyendo Gastos…")
                     .font(Tema.fuente(.texto)).foregroundStyle(Tema.suave)
                     .fixedSize(horizontal: false, vertical: true)
             }

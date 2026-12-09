@@ -46,7 +46,7 @@ struct PerfilInv: Codable, Equatable {
     var intereses: [String: Double]?        // intereses de la cuenta por año («2026»: 31,2)
     var noMires: Bool?                      // las cifras de la cartera solo el día de mirar
     var diaMirar: Int?                      // 0 lunes … 6 domingo
-    var multas: MultasConfInv?              // hábitos sin hacer que suman a lo que toca invertir
+    var multas: MultasConfInv?              // hábitos sin hacer: en Hoy, fallos del mes
     var riesgo: RiesgoInv?                  // el de invest, si está sincronizada
 
     enum CodingKeys: String, CodingKey {

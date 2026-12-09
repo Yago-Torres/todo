@@ -4,8 +4,8 @@ de lo que me faltaría y por dónde tirar o qué investigar».
 - Cuándo: el día de cobro de Gastos (Ajustes de Gastos, `dia_cobro`; si el mes es más corto, el último día), o antes si
   entra un ingreso de al menos el 60 % de tu sueldo. Una vez al mes (`cobro-avisados.json`). Lo lanza cobro.timer cada
   día a las 09:30 y no hace nada si no toca.
-- Cuánto: lo que tienes puesto para invertir cada mes en Gastos (`inversion`) más las multas por hábitos del ciclo que
-  acaba (inversiones multas). Las cuentas, aquí; Claude no se inventa la cifra.
+- Cuánto: desde el 09/12 no hay meta fija ni multas en euros (Yago las quitó de Gastos): Claude propone la cifra con lo
+  que cobras, lo que gastas de media y tu colchón.
 - Por dónde: Claude (con la web) mira tu cartera, tu perfil, lo que sigues en invest (watchlist; Explorar se quitó el 01/12)
   y propone dónde poner ESTE mes el dinero, qué te falta y qué investigar. Se guarda como una Pregunta de tipo «cobro»
   (Inversiones → Pregunta, en la web y en Tom) y por Telegram va el resumen.
@@ -36,7 +36,7 @@ MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto
 PROMPT = """Hoy {hoy} he cobrado. Eres mi asesor de inversiones de confianza (no regulado; dilo en una línea al final).
 Empiezo a invertir (broker {broker}, horizonte {horizonte}, tolerancia {tolerancia}). Vivo en España.
 
-Este mes toca invertir {total} €: {desglose}. Mi colchón (hucha de Gastos): {hucha} €. Cobro unos {sueldo} € al mes y
+No tengo una cifra fija para invertir. Mi colchón (hucha de Gastos): {hucha} €. Cobro unos {sueldo} € al mes y
 gasto de media {gasto_mes} € al mes (últimos 90 días, todo incluido).
 Mi cartera ahora:
 {cartera}
@@ -48,7 +48,8 @@ Lo que sigo en invest (mi watchlist):
 Busca en la web lo que necesites de HOY (precios, comisiones de mi broker, TER) y di de dónde sale cada dato.
 Escribe en Markdown sencillo, de tú, claro y para alguien que empieza, con estos apartados (`##`):
 ## Cuánto
-La cifra de este mes y si tiene sentido con mi colchón (si el colchón es flojo, dilo y propone repartir).
+Una cifra para este mes, con la cuenta (lo que cobro menos lo que gasto) y si tiene sentido con mi colchón (si es flojo,
+dilo y propone repartir).
 ## Dónde ponerlo este mes
 2 o 3 opciones concretas (nombre e ISIN, coste, por qué ESTE mes), la que tú elegirías y por qué, y cómo hacerlo en mi
 broker en dos pasos. Ten en cuenta comisiones mínimas: si una compra pequeña sale cara, dilo.
@@ -84,26 +85,18 @@ def toca(g, hoy):
     return False, ""
 
 
-def multas_del_ciclo(multas, hoy, ajustes):
-    """Las multas desde el cobro anterior (un mes antes del día de cobro)."""
-    dc = dia_de_cobro(ajustes, hoy) or hoy
-    antes = (dc.replace(day=1) - timedelta(days=1))
-    previo = date(antes.year, antes.month, min(int(ajustes.get("dia_cobro") or dc.day), calendar.monthrange(antes.year, antes.month)[1]))
-    return round(sum(m["euros"] for m in multas if previo.isoformat() <= m["dia"] < hoy.isoformat()), 2)
-
-
 def explorar_txt(perfil):
     return ", ".join(inversiones.seguimiento_invest(perfil)) or "(nada)"
 
 
-def prompt(hoy, total, desglose, hucha, sueldo, gasto_mes):
+def prompt(hoy, hucha, sueldo, gasto_mes):
     inf = inversiones.informe(hoy)
     p = inf["perfil"]
     cartera = "\n".join(f"- {x['nombre']} ({x['simbolo']}, {x['tipo']}): {x['peso']} %" for x in inf["posiciones"] if x["cantidad"] > 0) or "(vacía)"
     planes = ", ".join(f"{x['activo']} {x['importe']} €/mes" for x in inf["planes"] if x.get("activo") is not False) or "ninguno"
     mirar = "" if inf["mirar"] else "Modo «no mires»: no me digas cuánto vale ni cuánto se ha movido lo que ya tengo.\n"
     return PROMPT.format(hoy=hoy.isoformat(), broker=p["broker"] or "?", horizonte=p["horizonte"] or "?", tolerancia=p["tolerancia"] or "?",
-                         total=f"{total:.2f}".replace(".", ","), desglose=desglose, hucha=f"{hucha:.2f}".replace(".", ","),
+                         hucha=f"{hucha:.2f}".replace(".", ","),
                          sueldo=f"{sueldo:.0f}", gasto_mes=f"{gasto_mes:.0f}",
                          cartera=cartera, planes=planes, mirar=mirar, explorar=explorar_txt(p))
 
@@ -144,23 +137,15 @@ def main():
         print("Hoy no toca")
         return
     a = g.get("ajustes") or {}
-    base = float(a.get("inversion") or 0)
-    try:
-        multas = multas_del_ciclo(_json(f"{TODO}/api/multas", os.environ.get("TODO_PASS", ""))["multas"], hoy, a)
-    except Exception:
-        multas = 0.0
-    total = round(base + multas, 2)
-    eur = lambda x: f"{x:.2f}".replace(".", ",")
-    desglose = f"{eur(base)} € de lo que te pusiste al mes" + (f" + {eur(multas)} € de multas por hábitos" if multas else "")
     hace90 = (hoy - timedelta(days=90)).isoformat()
     gasto_mes = sum(x["importe"] for x in g.get("gastos") or [] if x["dia"] >= hace90) / 3
-    md = claude(prompt(hoy, total, desglose, float(a.get("hucha") or 0), float(a.get("ingreso") or 0), gasto_mes))
-    cabeza = f"💶 Día de cobro ({por_que or 'a mano'}): este mes tocaría invertir {eur(total)} € ({desglose})."
+    md = claude(prompt(hoy, float(a.get("hucha") or 0), float(a.get("ingreso") or 0), gasto_mes))
+    cabeza = f"💶 Día de cobro ({por_que or 'a mano'}): ¿cuánto inviertes este mes y dónde?"
     if ver:
         print(cabeza, "\n\n", md)
         return
     inversiones.apunta_pregunta(f"Día de cobro de {MESES[hoy.month - 1]}: ¿cuánto invierto y dónde?", md, tipo="cobro",
-                                titulo=f"Día de cobro · {MESES[hoy.month - 1]} · {eur(total)} €")
+                                titulo=f"Día de cobro · {MESES[hoy.month - 1]}")
     import aviso
     aviso.telegram(para_telegram(cabeza, md))
     try:

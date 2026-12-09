@@ -118,6 +118,8 @@
   .fila .plan { font-size: var(--t-etiqueta); font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--acento-suave); color: var(--acento); }
   .fila .rn { display: inline-flex; align-items: center; font-weight: 600; font-variant-numeric: tabular-nums; }
   .fila .rn.cero { color: var(--tenue); font-weight: 500; }
+  /* las veces que lo has fallado este mes (las multas, contadas) */
+  .fila .fallos { font-size: var(--t-pequeno); color: var(--suave); font-variant-numeric: tabular-nums; white-space: nowrap; }
   .llama { width: 13px; height: 13px; fill: var(--c); margin-right: 3px; transform-origin: 50% 90%; animation: llama 1.8s ease-in-out infinite; }
   @keyframes llama { 0%, 100% { transform: rotate(-4deg) scale(1); } 50% { transform: rotate(3deg) scale(1.06, 1.16); } }
   /* racha en juego (desde las 20:00, 2 días o más sin marcar hoy): el número y el círculo laten en ámbar */
@@ -556,6 +558,11 @@ function habitos() {
     else if (ad) b.append(el("span", "plan libre", "al día"));
     else if (h.plan) b.append(el("span", "plan", "plan"));
     if (h.libre && !h.hecho) b.append(el("span", "plan libre", LIBRE[h.libre] || "descanso"));
+    if (h.fallos) {
+      const tx = `${h.fallos} fallo${h.fallos === 1 ? "" : "s"}`;
+      b.append(Object.assign(el("span", "fallos", tx), {title: `${tx} este mes`}));
+      b.setAttribute("aria-label", b.getAttribute("aria-label") + `, ${tx} este mes`);
+    }
     b.append(rn);
     b.onclick = () => marca(h);
     return b;

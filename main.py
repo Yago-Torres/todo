@@ -2223,9 +2223,9 @@ def rachas(s, hoy):
     }
 
 
-# ---------- multas: los hábitos que fallas suman a lo que toca invertir (perfil.multas de inversiones) ----------
+# ---------- multas: los hábitos que fallas (perfil.multas de inversiones). En Hoy salen como fallos del mes ----------
 APORTAR = "aportar"   # el hábito «Aportar a la inversión»: lo marcan solas las compras de Inversiones (vigila_inversiones)
-MULTAS = DB.with_name("multas.json")   # lo lee Gastos (GASTOS_MULTAS) para sumarlo al presupuesto de inversión
+MULTAS = DB.with_name("multas.json")   # el resumen de la mañana y la semana del bot (Gastos ya no lo lee desde el 09/12)
 
 
 def multas(s, conf, hoy):
@@ -2242,6 +2242,20 @@ def multas(s, conf, hoy):
         rota = f["racha"] >= conf["racha_min"]
         out.append({**f, "n": nombres.get(f["id"], f["id"]), "euros": round(conf["fallo"] + (conf["racha"] if rota else 0), 2),
                     "motivo": f"rompe una racha de {f['racha']} días" if rota else "no hecho"})
+    return out
+
+
+def fallos_mes(s, hoy):
+    """{hábito: veces que lo has fallado este mes} (hasta ayer), con la regla de las multas: exentos, perdonadas y
+    comodines no cuentan; sin multas activadas, nada. Lo enseña Hoy al lado de cada hábito (Yago, 09/12)."""
+    try:
+        conf = inversiones.lee()["perfil"]["multas"]
+    except Exception:
+        return {}
+    conf = {**conf, "desde": max(hoy[:8] + "01", conf.get("desde") or "")}
+    out = {}
+    for m in multas(s, conf, hoy):
+        out[m["id"]] = out.get(m["id"], 0) + 1
     return out
 
 
@@ -2490,10 +2504,13 @@ def portada(todo_sesion: str = Cookie(None), authorization: str = Header(None)):
     exige(todo_sesion, authorization)
     s = clean(dct(json.loads(DB.read_text("utf-8")))) if DB.exists() else clean({})
     hoy = date.today().isoformat()
+    hh, fallos = hoy_habitos(s, hoy), fallos_mes(s, hoy)
+    for h in hh["habitos"]:
+        h["fallos"] = fallos.get(h["id"], 0)   # las veces que lo has fallado este mes (las multas, contadas)
     return {
         "hoy": hoy,
         "ajustes": lee_ajustes(),
-        **hoy_habitos(s, hoy),
+        **hh,
         **olvidos(s, hoy),
         "salud": hoy_salud(s, hoy),
         "pantalla": resumen_pantalla(lee_pantalla(), hoy),

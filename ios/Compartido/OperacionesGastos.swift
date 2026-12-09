@@ -203,12 +203,7 @@ enum OpsGastos {
         case "ajustes.pon":
             var a = (e["ajustes"] as? [String: Any]) ?? [:]
             let cambios = (op["cambios"] as? [String: Any]) ?? [:]
-            for (k, v) in cambios where ["ingreso", "dia_cobro", "hucha", "inversion"].contains(k) { a[k] = v }
-            if let x = (a["inversion"] as? NSNumber)?.doubleValue {
-                // como la hucha: cuenta desde el día que se pone
-                if x <= 0 { a["inversion_desde"] = "" }
-                else if texto(a, "inversion_desde").isEmpty { a["inversion_desde"] = Fecha.hoy() }
-            }
+            for (k, v) in cambios where ["ingreso", "dia_cobro", "hucha"].contains(k) { a[k] = v }
             if let h = (a["hucha"] as? NSNumber)?.doubleValue {
                 // la hucha empieza a contar el día que se pone; sin hucha, no hay «desde»
                 if h <= 0 { a["hucha_desde"] = "" }

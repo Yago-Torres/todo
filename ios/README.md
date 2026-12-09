@@ -304,8 +304,8 @@ Todo lo de Tom funciona sin conexión y se sincroniza solo al volver (`Compartid
   `reparto: pago|cobro`) y sus gastos. La hucha: lo que apartas cada ciclo, las sugerencias 3/4/6 y el plan ciclo a ciclo.
 - **Ajustes del ciclo** (`AjustesGastos.swift`, en «Presupuestos»): cuánto cobras y el día de cobro (vuelve al ciclo de
   hoy). Sin red se guardan, pero las cuentas del ciclo (las calcula el servidor) no cambian hasta que llegan.
-  También «Para invertir cada ciclo» (`ajustes.pon {inversion}`), que sale como fila «Inversión» (lo aportado, de
-  Inversiones) y como banda en el flujo.
+  Sin meta de inversión desde el 09/12: la fila «Inversión» y la banda del flujo son lo comprado de verdad en Trade
+  Republic (`inversion.cuenta`, de invest). En Hoy, `FilaHabito` pinta «N fallos» (`Habito.fallos`: las multas del mes).
 - **Categorías propias** (19/11, en «Presupuestos»): el nombre se edita en la fila, la ✕ la quita (lo suyo pasa a Otros y
   sus reglas se van) y la fila de abajo crea una (antes de Otros). Operaciones `cat.pon` y `cat.borra` (Operaciones.swift).
 - **Ingresos** (`IngresosGastos.swift`): editar y borrar (con deshacer). Apuntar lleva día y, en un viaje en otra moneda,
@@ -453,7 +453,7 @@ proyección): Tom solo pinta `GET /api/inversiones`, así que la web y el iPhone
   Trade Republic por Enable Banking + la cartera de invest), con «Conectar», «Renovar» (abre el banco) y «Actualizar saldos».
 - `PerfilInversiones`: el contexto que lee la review (y dónde tributas y las pérdidas de años anteriores). Sincronizada,
   el perfil de riesgo (tolerancia 1-5, horizonte, caída, máximo por empresa) se guarda en invest y la referencia es la suya.
-- `PlanesInversiones` (19/11): el presupuesto de inversión (de `/api/gastos/resumen`), los planes de ahorro (el servidor
+- `PlanesInversiones` (19/11): «Invertido este ciclo» (de `/api/gastos/resumen`, sin meta desde el 09/12), los planes de ahorro (el servidor
   apunta la compra sola cada mes; `HojaPlanInv`) y las alertas de precio (`HojaAlertaInv`). `AvisosInversiones` programa
   avisos locales (prefijo `inv.`) el día de cada plan a las 19:00 y el domingo a las 11:30 (la review); se rehacen en cada
   carga con red y respetan el interruptor de avisos. Las alertas no se saben de antemano: llegan por el push de la web o

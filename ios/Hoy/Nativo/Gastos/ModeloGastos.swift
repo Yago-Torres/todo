@@ -46,7 +46,7 @@ struct ResumenGastos: Decodable {
     var sugeridoTotal = 0.0
     var pareja = ""
     var hucha: Hucha?
-    /// El presupuesto de inversión del ciclo y lo aportado (de Inversiones de todo); nil si no hay.
+    /// Lo comprado de verdad en Trade Republic este ciclo (de invest); nil si no hay de dónde leerlo.
     var inversion: Inversion?
     /// Las cuentas de cada viaje (por id): total, lo pagado por cada uno, mi parte y lo que la pareja me debe.
     var cuentas: [String: CuentaViaje] = [:]
@@ -165,15 +165,12 @@ struct ResumenGastos: Decodable {
         }
     }
 
-    /// presu: lo previsto por ciclo; aportado: compras − ventas del ciclo (nil si no se sabe); cuenta: lo que suma al total.
+    /// aportado: compras − ventas del ciclo (nil si no se sabe); cuenta: lo que suma al total. Sin meta ni multas (09/12).
     struct Inversion: Decodable, Hashable {
-        var presu = 0.0
         var aportado: Double?
         var cuenta = 0.0
-        var multas: Double?          // lo que suman los hábitos sin hacer (multas.json de todo), ya dentro de presu
-        var nMultas: Int?
 
-        enum CodingKeys: String, CodingKey { case presu, aportado, cuenta, multas, nMultas = "n_multas" }
+        enum CodingKeys: String, CodingKey { case aportado, cuenta }
     }
 
     struct Hucha: Decodable, Hashable {
@@ -350,10 +347,9 @@ struct EstadoGastos: Decodable {
         var ingreso = 0.0
         var diaCobro = 1
         var hucha = 0.0
-        var inversion = 0.0
 
         enum CodingKeys: String, CodingKey {
-            case ingreso, hucha, inversion
+            case ingreso, hucha
             case diaCobro = "dia_cobro"
         }
 
@@ -361,7 +357,7 @@ struct EstadoGastos: Decodable {
 
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: CodingKeys.self)
-            ingreso = c.v(.ingreso, 0); diaCobro = c.v(.diaCobro, 1); hucha = c.v(.hucha, 0); inversion = c.v(.inversion, 0)
+            ingreso = c.v(.ingreso, 0); diaCobro = c.v(.diaCobro, 1); hucha = c.v(.hucha, 0)
         }
     }
 

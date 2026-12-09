@@ -36,6 +36,9 @@ struct Habito: Codable, Identifiable, Hashable {
     /// Hoy lo pide la regla de rachas. nil con un servidor de antes del 23/11.
     var exigido: Bool? = nil
 
+    /// Las veces que lo has fallado este mes (las multas, contadas). nil con un servidor de antes del 09/12.
+    var fallos: Int? = nil
+
     /// Al día: sin hacer, hoy no se exige y la racha sigue viva (Correr 3/sem, un día de entre medias). No es un
     /// pendiente: cuenta como listo y se pinta en contorno, como en el widget de la semana.
     var alDia: Bool { !hecho && libre == nil && cubierto == nil && exigido == false && racha > 0 }

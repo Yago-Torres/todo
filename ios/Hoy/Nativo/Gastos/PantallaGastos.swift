@@ -509,26 +509,18 @@ private struct CategoriasGastos: View {
                 }
             }
             if editando { FilaNuevaCategoria { aviso = $0 } }
-            if let iv = r.inversion, iv.presu > 0 || (iv.aportado ?? 0) > 0, !editando {
-                let ap = iv.aportado ?? 0
+            if let iv = r.inversion, iv.cuenta > 0, !editando {
+                // lo comprado de verdad en Trade Republic: un fijo del ciclo, sin meta ni multas (09/12)
                 Button { Navegador.shared.abre("/inversiones.html") } label: {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: Tema.Espacio.s) {
                             Circle().fill(Tema.acento).frame(width: 8, height: 8)
                             Text("Inversión").font(Tema.fuente(.texto)).foregroundStyle(Tema.texto)
                             Spacer()
-                            HStack(spacing: 0) {
-                                Text(Eur.texto(ap)).foregroundStyle(Tema.texto)
-                                if iv.presu > 0 { Text(" / \(Eur.entero(iv.presu))").foregroundStyle(Tema.suave) }
-                            }
-                            .font(Tema.fuente(.texto)).monospacedDigit()
+                            Text(Eur.texto(iv.cuenta)).foregroundStyle(Tema.texto)
+                                .font(Tema.fuente(.texto)).monospacedDigit()
                         }
-                        if iv.presu > 0 {
-                            BarraPresupuesto(valor: ap, maximo: iv.presu, ritmo: nil, color: Tema.acento).frame(height: 6)
-                        }
-                        Text(iv.aportado == nil ? "Previsto para invertir este ciclo."
-                             : (ap >= iv.presu ? "Invertido este ciclo (de Inversiones)." : "Te quedan \(Eur.texto(iv.presu - ap)) por invertir este ciclo.")
-                               + ((iv.multas ?? 0) > 0 ? " Incluye \(Eur.texto(iv.multas ?? 0)) de multas por hábitos sin hacer." : ""))
+                        Text("Comprado este ciclo en Trade Republic (de invest).")
                             .font(Tema.fuente(.pequeno)).foregroundStyle(Tema.suave)
                     }
                     .padding(.vertical, 4)

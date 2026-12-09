@@ -503,6 +503,12 @@ struct FilaHabito: View {
     let habito: Habito
     let toca: () -> Void
 
+    /// ", 3 fallos este mes" para VoiceOver; "" si no ha fallado.
+    private var textoFallos: String {
+        guard let f = habito.fallos, f > 0 else { return "" }
+        return ", \(f) fallo\(f == 1 ? "" : "s") este mes"
+    }
+
     /// "2026-11-28" → "28/11".
     static func corto(_ dia: String) -> String {
         let p = dia.split(separator: "-")
@@ -561,6 +567,14 @@ struct FilaHabito: View {
                         .padding(.horizontal, 8).padding(.vertical, 2)
                         .background(Tema.acentoSuave, in: Capsule())
                 }
+                if let f = habito.fallos, f > 0 {
+                    // las veces que lo has fallado este mes (las multas, contadas)
+                    Text("\(f) fallo\(f == 1 ? "" : "s")")
+                        .font(Tema.fuente(.pequeno))
+                        .monospacedDigit()
+                        .foregroundStyle(Tema.suave)
+                        .lineLimit(1)
+                }
                 if habito.racha > 1 {
                     Label("\(habito.racha)", systemImage: habito.libre != nil && !habito.hecho ? "snowflake" : "flame.fill")
                         .font(Tema.fuente(.pequeno, peso: .semibold))
@@ -574,7 +588,7 @@ struct FilaHabito: View {
         }
         .buttonStyle(EstiloHundir())
         .accessibilityLabel("\(habito.n), \(habito.hecho ? "hecho" : habito.cubierto != nil ? "hecho hace poco, aún no toca" : habito.alDia ? "al día, hoy no toca" : habito.libre != nil ? "descansa hoy" : "sin hacer")"
-                            + (habito.racha > 1 ? ", racha de \(habito.racha) días" + (habito.arriesga ? " en juego" : "") : ""))
+                            + (habito.racha > 1 ? ", racha de \(habito.racha) días" + (habito.arriesga ? " en juego" : "") : "") + textoFallos)
         .accessibilityHint(habito.hecho ? "Toca para desmarcar" : "Toca para marcar")
     }
 }

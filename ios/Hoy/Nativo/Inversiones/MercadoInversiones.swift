@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Lo del 19/11 (como la web): el informe de mercado del sábado (mercado.py), el modo «no mires» (las cifras de la cartera
-// solo el día de mirar) y las multas por hábitos (cada hábito sin hacer suma a lo que toca invertir).
+// solo el día de mirar) y las multas por hábitos (en Hoy salen como fallos del mes; ya no van a Gastos).
 
 struct MultasConfInv: Codable, Equatable {
     var activo = false
@@ -243,7 +243,7 @@ struct MultasInvCarta: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tema.Espacio.s) {
             Text("Multas por hábitos").font(Tema.fuente(.seccion)).foregroundStyle(Tema.texto)
-            Text("Cada hábito que te saltas suma a lo que toca invertir este ciclo (en Gastos); romper una racha, más. Un comodín que la salva no multa.")
+            Text("Cada hábito que te saltas es un fallo: en Hoy ves los del mes al lado de cada hábito. Los euros ya no van a Gastos; romper una racha cuenta más. Un comodín que la salva no multa.")
                 .font(Tema.fuente(.pequeno)).foregroundStyle(Tema.suave)
                 .fixedSize(horizontal: false, vertical: true)
             Toggle("Activadas", isOn: Binding(get: { conf.activo }, set: { v in guarda(activo: v) }))
