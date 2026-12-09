@@ -148,15 +148,18 @@ struct ResumenGastos: Decodable {
         var nota = ""
         var comercio = ""
         var src = "web"
+        /// Lo que te devuelven, contra qué gasto (su id; 09/12). "" = solo la categoría.
+        var contra = ""
 
         enum CodingKeys: String, CodingKey {
-            case id, dia, importe, tipo, cat, nota, comercio, src
+            case id, dia, importe, tipo, cat, nota, comercio, src, contra
         }
 
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: CodingKeys.self)
             id = c.v(.id, ""); dia = c.v(.dia, ""); importe = c.v(.importe, 0); tipo = c.v(.tipo, "extra")
             cat = c.v(.cat, ""); nota = c.v(.nota, ""); comercio = c.v(.comercio, ""); src = c.v(.src, "web")
+            contra = c.v(.contra, "")
         }
 
         /// El título de la fila: la nota, el comercio o, sin ellos, qué es.

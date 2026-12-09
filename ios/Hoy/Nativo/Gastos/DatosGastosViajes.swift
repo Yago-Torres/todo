@@ -117,12 +117,13 @@ extension DatosGastos {
     // MARK: ingresos
 
     func editaIngreso(_ i: ResumenGastos.IngresoCiclo, importe: Double, dia: String, tipo: String, cat: String,
-                      nota: String) async throws {
+                      nota: String, contra: String = "") async throws {
         let inst = instancia
         let x = (importe * 100).rounded() / 100
         let limpia = nota.trimmingCharacters(in: .whitespaces)
         let cambios: [String: Any] = ["importe": x, "dia": dia, "tipo": tipo, "cat": tipo == "devuelve" ? cat : "",
-                                      "nota": limpia, "comercio": limpia.isEmpty ? i.comercio : ""]
+                                      "nota": limpia, "comercio": limpia.isEmpty ? i.comercio : "",
+                                      "contra": tipo == "devuelve" ? contra : ""]
         try await opera(inst, ["op": "ingreso.edita", "id": i.id, "cambios": cambios,
                                "resumen": "Cambiar el ingreso de \(Eur.texto(x))"])
         await refresca(inst)
@@ -131,7 +132,7 @@ extension DatosGastos {
     func borraIngreso(_ i: ResumenGastos.IngresoCiclo) async throws {
         let inst = instancia
         let crudo: [String: Any] = ["id": i.id, "dia": i.dia, "importe": i.importe, "tipo": i.tipo, "cat": i.cat,
-                                    "nota": i.nota, "comercio": i.comercio, "src": i.src]
+                                    "nota": i.nota, "comercio": i.comercio, "src": i.src, "contra": i.contra]
         try await opera(inst, ["op": "ingreso.borra", "id": i.id, "resumen": "Borrar el ingreso de \(Eur.texto(i.importe))"])
         ofreceDeshacer(inst, "Borrado: +\(Eur.texto(i.importe))",
                        ["op": "ingreso.restaura", "ingreso": crudo, "resumen": "Recuperar un ingreso borrado"])

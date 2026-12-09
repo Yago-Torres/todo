@@ -41,7 +41,8 @@ struct IngresosGastos: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(i.titulo).font(Tema.fuente(.texto)).foregroundStyle(Tema.texto).lineLimit(1)
                     Text([FechaGasto.titulo(i.dia),
-                          i.tipo == "devuelve" ? "te devuelven de \(datos.nombreCat(i.cat))" : "ingreso extra",
+                          i.tipo == "devuelve" ? "te devuelven de \(datos.gastoDe(i.contra)?.titulo(datos.nombreCat(i.cat)) ?? datos.nombreCat(i.cat))"
+                            : "ingreso extra",
                           origen(i.src)].filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(Tema.fuente(.pequeno)).foregroundStyle(Tema.suave).lineLimit(1)
                 }
@@ -79,6 +80,7 @@ struct EditorIngreso: View {
     @State private var tipo: String
     @State private var cat: String
     @State private var nota: String
+    @State private var contra: String
     @State private var trabajando = false
     @State private var error: String?
     @State private var confirmaBorrar = false
@@ -90,6 +92,14 @@ struct EditorIngreso: View {
         _tipo = State(initialValue: i.tipo)
         _cat = State(initialValue: i.cat)
         _nota = State(initialValue: i.nota.isEmpty ? i.comercio : i.nota)
+        _contra = State(initialValue: i.contra)
+    }
+
+    /// Contra un gasto: cuánto te queda de él con este ingreso (y los demás que van contra él).
+    private var tuParte: String? {
+        guard tipo == "devuelve", let g = datos.gastoDe(contra) else { return nil }
+        let resto = g.importe - datos.devueltoDe(g.id, sin: ingreso.id) - (cifra ?? 0)
+        return "De \(Eur.texto(g.importe)) te queda \(Eur.texto(resto)): esa es tu parte. Va a la categoría del gasto."
     }
 
     private var cifra: Double? {
@@ -117,15 +127,22 @@ struct EditorIngreso: View {
                         Text("Me devuelven de un gasto").tag("devuelve")
                     }
                     if tipo == "devuelve" {
-                        Picker("De qué categoría", selection: $cat) {
-                            ForEach(datos.categorias) { Text($0.n).tag($0.id) }
+                        NavigationLink {
+                            SelectorContra(dia: FechaGasto.dia(dia), ingreso: ingreso.id, contra: $contra)
+                        } label: {
+                            LabeledContent("Contra qué gasto", value: datos.nombreContra(contra) ?? "Ninguno")
+                        }
+                        if datos.gastoDe(contra) == nil {
+                            Picker("De qué categoría", selection: $cat) {
+                                ForEach(datos.categorias) { Text($0.n).tag($0.id) }
+                            }
                         }
                     }
                     TextField("De quién o de qué", text: $nota)
                         .onChange(of: nota) { _, v in if v.count > 120 { nota = String(v.prefix(120)) } }
                 } footer: {
-                    Text(tipo == "devuelve" ? "Lo que te devuelven resta del gasto de su categoría: las cuentas salen netas."
-                         : "Un ingreso extra suma a lo que entra este ciclo y al ahorro.")
+                    Text(tuParte ?? (tipo == "devuelve" ? "Lo que te devuelven resta del gasto de su categoría: las cuentas salen netas."
+                         : "Un ingreso extra suma a lo que entra este ciclo y al ahorro."))
                 }
                 Section {
                     Button("Borrar ingreso", role: .destructive) { confirmaBorrar = true }
@@ -167,7 +184,9 @@ struct EditorIngreso: View {
         Task {
             defer { trabajando = false }
             do {
-                try await datos.editaIngreso(ingreso, importe: x, dia: FechaGasto.dia(dia), tipo: tipo, cat: cat, nota: nota)
+                let g = tipo == "devuelve" ? datos.gastoDe(contra) : nil
+                try await datos.editaIngreso(ingreso, importe: x, dia: FechaGasto.dia(dia), tipo: tipo, cat: g?.cat ?? cat,
+                                             nota: nota, contra: g?.id ?? "")
                 Haptica.shared.toca(.marcar)
                 cierra()
             } catch {

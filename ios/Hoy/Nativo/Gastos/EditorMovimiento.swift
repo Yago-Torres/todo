@@ -76,6 +76,8 @@ struct EditorMovimiento: View {
                 }
                 .carta()
 
+                DevueltoDeGasto(gasto: movimiento.id, importe: cifra ?? movimiento.importe)
+
                 VStack(spacing: 0) {
                     fila("Día") {
                         DatePicker("Día", selection: $dia, displayedComponents: .date)

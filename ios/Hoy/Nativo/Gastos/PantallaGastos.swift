@@ -343,6 +343,9 @@ private struct ApuntarRapido: View {
     @State private var respuesta: String?
     @State private var fallo = false
     @State private var toques = 0
+    /// «Me devuelven»: contra qué gasto (09/12). Con uno elegido, la categoría es la suya y no salen las fichas.
+    @State private var contra = ""
+    @State private var eligeContra = false
     @FocusState private var enfoque: Bool
 
     private var cifra: Double? { Eur.lee(importe) }
@@ -385,7 +388,25 @@ private struct ApuntarRapido: View {
                     .submitLabel(.done)
                     .onSubmit { enfoque = false }
             }
-            if tipo != .extra {
+            if tipo == .devuelve {
+                Button {
+                    enfoque = false
+                    eligeContra = true
+                } label: {
+                    HStack(spacing: Tema.Espacio.s) {
+                        Text("Contra qué gasto").foregroundStyle(Tema.suave)
+                        Spacer()
+                        Text(datos.nombreContra(contra) ?? "Ninguno")
+                            .foregroundStyle(contra.isEmpty ? Tema.suave : Tema.texto).lineLimit(1)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(Tema.tenue)
+                    }
+                    .font(Tema.fuente(.texto))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Contra qué gasto: \(datos.nombreContra(contra) ?? "ninguno")")
+            }
+            if tipo == .gasto || (tipo == .devuelve && datos.gastoDe(contra) == nil) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: Tema.Espacio.s) {
                         chip("Auto", id: nil, color: Tema.suave)
@@ -425,7 +446,17 @@ private struct ApuntarRapido: View {
         .carta()
         .animation(Tema.Muelle.pantalla, value: tipo)
         .animation(Tema.Muelle.pantalla, value: respuesta)
+        .animation(Tema.Muelle.pantalla, value: contra)
         .sensoryFeedback(.success, trigger: toques)
+        .onChange(of: tipo) { _, t in if t != .devuelve { contra = "" } }
+        .sheet(isPresented: $eligeContra) {
+            NavigationStack {
+                SelectorContra(dia: FechaGasto.dia(dia), contra: $contra)
+                    .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancelar") { eligeContra = false } } }
+            }
+            .presentationBackground(Tema.fondo)
+            .presentationDragIndicator(.visible)
+        }
     }
 
     private func chip(_ nombre: String, id: String?, color: Color) -> some View {
@@ -455,7 +486,9 @@ private struct ApuntarRapido: View {
             do {
                 var extra: [String: Any] = [:]
                 if tipo == .gasto, datos.viajeEnOtraMoneda != nil, !moneda.isEmpty { extra["moneda"] = moneda }
-                let texto = try await datos.apunta(tipo: tipo, importe: x, nota: nota, cat: tipo == .extra ? nil : cat,
+                let g = tipo == .devuelve ? datos.gastoDe(contra) : nil
+                if let g { extra["contra"] = g.id }
+                let texto = try await datos.apunta(tipo: tipo, importe: x, nota: nota, cat: tipo == .extra ? nil : (g?.cat ?? cat),
                                                    dia: FechaGasto.dia(dia), extra: extra)
                 toques += 1
                 fallo = false
@@ -463,6 +496,7 @@ private struct ApuntarRapido: View {
                 importe = ""
                 nota = ""
                 cat = nil
+                contra = ""
                 dia = Date()
             } catch {
                 Haptica.shared.toca(.error)
@@ -919,6 +953,8 @@ private struct MovimientosGastos: View {
         if !m.viaje.isEmpty { partes.append("Viaje: \(datos.nombreViaje(m.viaje))") }
         partes.append(datos.nombreCat(m.cat))
         if !m.comercio.isEmpty && !m.nota.isEmpty { partes.append(m.nota) }
+        let vuelto = datos.devueltoDe(m.id)
+        if vuelto > 0 { partes.append("tu parte \(Eur.texto(m.importe - vuelto))") }
         if !m.origen.isEmpty { partes.append(m.origen) }
         return partes.joined(separator: " · ")
     }

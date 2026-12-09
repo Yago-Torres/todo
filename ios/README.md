@@ -316,7 +316,10 @@ Todo lo de Tom funciona sin conexión y se sincroniza solo al volver (`Compartid
   filtra movimientos. En Hoy, `FilaHabito` pinta «N fallos» (`Habito.fallos`: las multas del mes).
 - **Categorías propias** (19/11, en «Presupuestos»): el nombre se edita en la fila, la ✕ la quita (lo suyo pasa a Otros y
   sus reglas se van) y la fila de abajo crea una (antes de Otros). Operaciones `cat.pon` y `cat.borra` (Operaciones.swift).
-- **Ingresos** (`IngresosGastos.swift`): editar y borrar (con deshacer). Apuntar lleva día y, en un viaje en otra moneda,
+- **Ingresos** (`IngresosGastos.swift`): editar y borrar (con deshacer). «Me devuelven» puede ir **contra un gasto** (09/12,
+  `ContraGasto.swift`): al apuntar y en el editor, «Contra qué gasto» abre la lista de los gastos de alrededor (60 días antes,
+  7 después; buscar mira todo el historial) y el ingreso lleva `contra` y la categoría del gasto. El editor del gasto enseña
+  lo que te han devuelto y tu parte; la lista de movimientos, «tu parte X». Apuntar lleva día y, en un viaje en otra moneda,
   la moneda; tras apuntar sale «Deshacer» (una operación `gasto.borra`/`ingreso.borra`). El editor de un gasto de un viaje
   compartido elige el reparto.
 - Todo por instancia: Yago y Aitana nunca se mezclan.
