@@ -33,7 +33,6 @@ struct PantallaHoy: View {
                     .modifier(PortadaSolar())
                 if let copia = datos.copia { avisoCopia(copia) }
                 // Oficina: tus hábitos de hoy como un equipo, cada uno en su mesa (Hoy/Oficina.swift)
-                if Tema.oficina && !datos.habitosDeHoy.isEmpty { FranjaOficina(habitos: datos.habitosDeHoy) }
             }
         } bloque: { id in
             bloque(id)

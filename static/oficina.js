@@ -1,9 +1,7 @@
 /* Oficina (el aparato de invest): el pixel art. Fuente: ~/estilo/oficina.js; aplica.sh lo copia a cada app y calma.js
    lo carga solo cuando el aparato es «oficina» (con los demás no se baja). Viene del comité de invest
    (~/invest/static/oficina.js): los mismos muñecos, mesas y paletas, con el día y la noche del sol de verdad.
-   - La franja (solo en Hoy, si hay #habitos): cada hábito es un trabajador en su mesa. Mientras está pendiente teclea;
-     hecho (o «al día»), deja el papel y una banderita y se va a casa. El de la derecha eres tú: se relaja cuando
-     todos se han ido. Lee el estado del DOM de Hoy (filas .fila con aria-pressed), así que sigue a lo que marques.
+   - La franja de Hoy con cada hábito en su mesa se quitó el 10/12 (a Yago no le gustaba).
    - Los becarios (todas las páginas, en la esquina; en el móvil no): pasean, toman café, se duermen y sueltan
      tonterías o precios inventados (de cosas o de tickers falsos: nunca precios de valores reales), y en Hoy, tus datos.
    Si cambias de aparato en Ajustes, todo se quita (escucha «calma-tema»). Dibujado a mano en <canvas>, sin imágenes. */
@@ -95,80 +93,6 @@
     c.width = w * k; c.height = h * k; c.style.width = w * k + "px"; c.style.height = h * k + "px";
     const g = c.getContext("2d"); g.imageSmoothingEnabled = false;
     return [c, g];
-  }
-
-  // ---------- la franja de Hoy: tu equipo de hábitos ----------
-  let franja = null;
-  function montaFranja() {
-    const app = document.querySelector(".app"), lista = document.getElementById("habitos");
-    if (!app || !lista || franja) return;
-    const H = 46, ancho = app.clientWidth || 900;
-    const caja = document.createElement("div"); caja.className = "of-franja"; caja.setAttribute("role", "img");
-    const k = Math.max(2, Math.min(3, Math.floor(ancho / 230)));
-    const W = Math.max(230, Math.floor((ancho - 2) / k));   // a todo el ancho: más ventanas, no franjas lisas
-    const [c, g] = lienzo(W, H, k);
-    const pie = document.createElement("span"); pie.className = "of-pie"; pie.textContent = "Tus hábitos son tu equipo: cuando acabas uno, su mesa se va a casa";
-    caja.title = pie.textContent;   // en el móvil el pie no cabe (oficina.css lo oculta): queda aquí
-    caja.append(c, pie);
-    const cab = app.querySelector("header.top");
-    cab ? cab.after(caja) : app.prepend(caja);
-    let t = 0, botones = [];
-    // los de hoy (fuera los «sin planificar» del desplegable); el texto de la fila va pegado («Limpiarhecho · hasta…»)
-    const cabe = Math.max(4, Math.floor((W - 50) / 21));
-    const leer = () => [...lista.querySelectorAll(".fila")].filter(f => !f.closest("details")).slice(0, cabe).map(f => ({
-      nom: (f.querySelector(".nom")?.textContent || "").trim(), hecho: f.getAttribute("aria-pressed") === "true" || /hecho|al día/.test(f.textContent)}));
-    const pinta = () => {
-      const P = luz(), hs = leer(), todos = hs.length > 0 && hs.every(h => h.hecho);
-      caja.classList.toggle("noche", P.lamparas > .5); caja.style.setProperty("--of-suelo", P.suelo2);
-      g.setTransform(k, 0, 0, k, 0, 0);
-      g.fillStyle = P.suelo; g.fillRect(0, 0, W, H);
-      for (let y = 14; y < H; y += 6) for (let x = (y / 6) % 2 ? 0 : 6; x < W; x += 12) { g.fillStyle = P.suelo2; g.fillRect(x, y, 6, 6); }
-      g.fillStyle = P.pared; g.fillRect(0, 0, W, 12); g.fillStyle = P.zocalo; g.fillRect(0, 12, W, 2);
-      for (let x = 14; x < W - 44; x += 48) {   // ventanas: nubes de día, sol bajo al amanecer y al atardecer, estrellas de noche
-        g.fillStyle = P.marco; g.fillRect(x - 1, 2, 16, 9); g.fillStyle = P.cielo; g.fillRect(x, 3, 14, 7);
-        if (P.horizonte) { g.fillStyle = P.cielo2; g.fillRect(x, 7, 14, 3); if (P.solBajo) { g.fillStyle = "#ffd166"; g.fillRect(x + 9, 7, 2, 2); } }
-        g.fillStyle = P.nube;
-        if (P.noche) { g.fillRect(x + 3, 5, 1, 1); g.fillRect(x + 10, 7, 1, 1); if ((t + x) % 16 < 9) g.fillRect(x + 12, 4, 1, 1); }
-        else g.fillRect(x + (Math.floor(t / 6) + x) % 11, 5, 3, 1);
-        g.fillStyle = P.marco; g.fillRect(x + 7, 3, 1, 7);
-      }
-      if (P.lamparas > 0) for (let i = 0; i < hs.length; i++) if (!hs[i].hecho) {   // flexos en las mesas con gente: se encienden al oscurecer
-        const x = 8 + i * 21; g.fillStyle = "#ffd27a";
-        for (const [r, al] of [[9, .05], [7, .07], [5, .09]]) { g.globalAlpha = al * P.lamparas; g.fillRect(x + 4 - r, 24 - r, r * 2, r * 2); }
-        g.globalAlpha = 1;
-      }
-      hs.forEach((h, i) => {
-        const x = 8 + i * 21, s = hash(h.nom || String(i));
-        if (!h.hecho) muneco(g, x, 18, s, "teclea", t);
-        mesa(g, P, x, 18, h.hecho ? "hecho" : "teclea", t, s);
-      });
-      // tu despacho, a la derecha
-      g.fillStyle = P.muro; g.fillRect(W - 36, 0, 2, 14); g.fillRect(W - 36, 31, 2, H - 31);
-      muneco(g, W - 24, 18, 99, todos ? "duerme" : "quieto", t, {corbata: true, camisa: "#64748b"});
-      mesa(g, P, W - 24, 18, todos ? "hecho" : "quieto", t, 99, true, true);
-      if (todos) { g.fillStyle = "#8a8f98"; const z = (t >> 1) % 8; g.fillRect(W - 14 + (z >> 2), 16 - z, 2, 1); }
-      g.setTransform(1, 0, 0, 1, 0, 0);
-      // quién es quién (para leerlo con el ratón o el lector de pantalla)
-      const firma = hs.map(h => h.nom + h.hecho).join("|");
-      if (firma !== caja.dataset.firma) {
-        caja.dataset.firma = firma;
-        botones.forEach(b => b.remove()); botones = [];
-        hs.forEach((h, i) => {
-          const b = document.createElement("span"); b.className = "of-quien";
-          Object.assign(b.style, {left: `calc(50% - ${W * k / 2}px + ${(5 + i * 21) * k}px)`, top: 15 * k + "px", width: 16 * k + "px", height: 18 * k + "px"});
-          b.title = `${h.nom}: ${h.hecho ? "hecho, se ha ido a casa" : "pendiente, trabajando"}`;
-          caja.append(b); botones.push(b);
-        });
-        caja.setAttribute("aria-label", `Tu equipo de hábitos: ${hs.filter(h => !h.hecho).length} trabajando y ${hs.filter(h => h.hecho).length} ya en casa`);
-      }
-    };
-    pinta();
-    const reloj = setInterval(() => {
-      if (!document.body.contains(caja)) return clearInterval(reloj);
-      if (document.hidden) return;
-      t++; pinta();
-    }, quieto() ? 1000 : 150);
-    franja = caja;
   }
 
   // ---------- los becarios de la esquina ----------
@@ -645,11 +569,7 @@
         if (mascota && mascota.firma !== firmaDe(ap)) { mascota.quita(); mascota = null; }
         montaMascota(ap);
       });
-      // Hoy pinta los hábitos después de pedirlos: se reintenta hasta que estén
-      const intenta = (n = 0) => { montaFranja(); if (!franja && n < 40) setTimeout(() => intenta(n + 1), 250); };
-      intenta();
     } else {
-      franja?.remove(); franja = null;
       becarios?.remove(); becarios = null;
       mascota?.quita(); mascota = null;
     }

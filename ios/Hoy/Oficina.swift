@@ -3,8 +3,7 @@ import SwiftUI
 // El aparato Oficina (id "oficina"): la carcasa de invest y su pixel art, como en la web (~/estilo/oficina.css y
 // oficina.js). Yago lo eligió en el probador de tres sobre su Hoy (se quedó con dos juntas, 25/11):
 // - la base limpia de invest: blanco y negro, cartas planas con borde fino, Inter (PaletaAparato, EstiloCarta, Aspecto);
-// - en Hoy, la franja de la oficina: cada hábito de hoy es un trabajador en su mesa; pendiente, teclea; hecho, deja el
-//   papel y la banderita y se va a casa. El despacho de la derecha es el tuyo: te duermes cuando todos han acabado;
+// - (la franja de Hoy, cada hábito un trabajador en su mesa, se quitó el 10/12: a Yago no le gustaba);
 // - al final de Hoy, los becarios (en la web van en la esquina; en el iPhone no caben ahí): pasean, toman café, se duermen
 //   y sueltan tonterías, precios inventados (de cosas o de tickers falsos: nunca de valores reales) y tus cifras.
 // La luz sigue la altura real del sol en España: se mezcla entre noche, hora azul, atardecer, hora dorada y día.
@@ -157,87 +156,6 @@ enum DibujoOficina {
         p.r(x + (z >= 4 ? 1 : 0), y - z, 2, 1, Color(hex: "#8a8f98"))
     }
 
-    /// Paso de la franja: cada mesa ocupa 18 píxeles.
-    static let paso = 18.0
-
-    /// La franja de Hoy, de W×46 píxeles lógicos.
-    static func franja(_ p: Pixeles, W: Double, habitos: [(String, Bool)], t: Int, luz: LuzOficina) {
-        let H = 46.0
-        p.r(0, 0, W, H, luz["suelo"])
-        var y = 14.0
-        while y < H {
-            var x = Int(y / 6) % 2 == 1 ? 0.0 : 6.0
-            while x < W { p.r(x, y, 6, 6, luz["suelo2"]); x += 12 }
-            y += 6
-        }
-        p.r(0, 0, W, 12, luz["pared"]); p.r(0, 12, W, 2, luz["zocalo"])
-        var vx = 14.0
-        while vx < W - 44 {   // ventanas: nubes de día, horizonte y sol bajo al amanecer y al atardecer, estrellas de noche
-            p.r(vx - 1, 2, 16, 9, luz["marco"]); p.r(vx, 3, 14, 7, luz["cielo"])
-            if luz.horizonte {
-                p.r(vx, 7, 14, 3, luz["cielo2"])
-                if luz.solBajo { p.r(vx + 9, 7, 2, 2, Color(hex: "#ffd166")) }
-            }
-            if luz.noche {
-                p.r(vx + 3, 5, 1, 1, luz["nube"]); p.r(vx + 10, 7, 1, 1, luz["nube"])
-                if (t + Int(vx)) % 16 < 9 { p.r(vx + 12, 4, 1, 1, luz["nube"]) }
-            } else {
-                p.r(vx + Double((t / 6 + Int(vx)) % 11), 5, 3, 1, luz["nube"])
-            }
-            p.r(vx + 7, 3, 1, 7, luz["marco"])
-            vx += 48
-        }
-        let todos = !habitos.isEmpty && habitos.allSatisfy { $0.1 }
-        if luz.lamparas > 0 {   // flexos en las mesas con gente: se encienden al oscurecer
-            for (i, h) in habitos.enumerated() where !h.1 {
-                let x = 8 + Double(i) * paso
-                for (radio, alfa) in [(9.0, 0.05), (7.0, 0.07), (5.0, 0.09)] {
-                    p.r(x + 4 - radio, 24 - radio, radio * 2, radio * 2, Color(hex: "#ffd27a").opacity(alfa * luz.lamparas))
-                }
-            }
-        }
-        for (i, h) in habitos.enumerated() {
-            let x = 8 + Double(i) * paso, s = semilla(h.0.isEmpty ? String(i) : h.0)
-            if !h.1 { muneco(p, x, 18, semilla: s, pose: .teclea, t: t) }
-            mesa(p, luz, x, 18, h.1 ? .hecha : .teclea, t: t, semilla: s)
-        }
-        // tu despacho, a la derecha
-        p.r(W - 36, 0, 2, 14, luz["muro"]); p.r(W - 36, 31, 2, H - 31, luz["muro"])
-        muneco(p, W - 24, 18, semilla: 99, pose: todos ? .duerme : .quieto, t: t, camisa: Color(hex: "#64748b"), corbata: true)
-        mesa(p, luz, W - 24, 18, todos ? .hecha : .quieta, t: t, semilla: 99, planta: true)
-        if todos { zetas(p, W - 14, 16, t: t) }
-    }
-}
-
-// MARK: la franja de Hoy
-
-/// Tus hábitos de hoy como un equipo: cada uno en su mesa. Los que caben (en un iPhone, unos 7).
-struct FranjaOficina: View {
-    let habitos: [Habito]
-    @Environment(\.accessibilityReduceMotion) private var quieto
-    @Environment(\.scenePhase) private var fase
-
-    private let k: CGFloat = 2
-
-    var body: some View {
-        GeometryReader { geo in
-            let W = max(150, Double(Int(geo.size.width / k)))
-            let cabe = max(3, Int((W - 46) / DibujoOficina.paso))
-            let hs = habitos.prefix(cabe).map { ($0.n, $0.listo) }
-            TimelineView(.animation(minimumInterval: quieto ? 1 : 0.15, paused: fase != .active)) { ctx in
-                let t = Int(ctx.date.timeIntervalSinceReferenceDate / 0.15)
-                let luz = LuzOficina.ahora(ctx.date)
-                Canvas { g, _ in
-                    DibujoOficina.franja(Pixeles(g: g, k: k), W: W, habitos: hs, t: t, luz: luz)
-                }
-            }
-        }
-        .frame(height: 46 * k)
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Tema.linea, lineWidth: 1))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Tu equipo de hábitos: \(habitos.filter({ !$0.listo }).count) trabajando y \(habitos.filter(\.listo).count) ya en casa")
-    }
 }
 
 // MARK: los becarios

@@ -907,15 +907,6 @@ html[data-aparato="oficina"] .c-toast { border-radius: 12px; background: var(--t
 /* el menú de abajo no se toca: es el de siempre, con su gota (lo pidió Yago el 25/11; cambiarlo además lo hacía ir a saltos) */
 
 /* ---------- el pixel art (oficina.js) ---------- */
-/* la franja de Hoy: cada hábito, un trabajador en su mesa */
-.of-franja { display: none; }
-html[data-aparato="oficina"] .of-franja { display: block; grid-column: 1 / -1; position: relative; border: 1px solid var(--linea); border-radius: var(--r);
-  overflow: hidden; line-height: 0; background: var(--of-suelo, #D4C09A); }
-html[data-aparato="oficina"] .of-franja canvas { display: block; margin: 0 auto; image-rendering: pixelated; image-rendering: crisp-edges; }
-html[data-aparato="oficina"] .of-franja .of-pie { position: absolute; left: 12px; bottom: 7px; font: 600 11.5px/1.2 var(--fuente); color: rgba(45, 35, 22, .62); }
-html[data-aparato="oficina"] .of-franja.noche .of-pie { color: rgba(235, 228, 210, .55); }   /* sigue a la hora de la oficina, no al modo */
-html[data-aparato="oficina"] .of-franja .of-quien { position: absolute; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 6px; }
-html[data-aparato="oficina"] .of-franja .of-quien:hover, html[data-aparato="oficina"] .of-franja .of-quien:focus-visible { outline: 2px solid var(--texto); outline-offset: 1px; }
 /* los becarios de la esquina: sin suelo, con sombritas; se esconden en el móvil (ahí ya está la app) */
 .of-becarios { display: none; }
 html[data-aparato="oficina"] .of-becarios { display: block; position: fixed; right: 14px; bottom: 12px; z-index: 140; line-height: 0; pointer-events: none; }
@@ -925,7 +916,6 @@ html[data-aparato="oficina"] .of-globo { position: absolute; z-index: 1; backgro
 @keyframes of-globo { 0% { opacity: 0; transform: translateY(3px); } 8%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-3px); } }
 @media (max-width: 900px), (max-height: 600px) { html[data-aparato="oficina"] .of-becarios { display: none; } }
 @media (prefers-reduced-motion: reduce) { html[data-aparato="oficina"] .of-globo { animation: none; } }
-@media (max-width: 600px) { html[data-aparato="oficina"] .of-franja .of-pie { display: none; } }
 
 /* ---------- más ancho y más aire (25/11): como la página de Hábitos, que le gustó a Yago, en todas las secciones ----------
    En pantallas anchas, cada página ocupa todo el ancho (fuera el tope de 1120 px) con más margen en los bordes y más hueco
