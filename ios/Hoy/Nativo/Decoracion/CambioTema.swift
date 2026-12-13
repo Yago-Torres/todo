@@ -70,7 +70,9 @@ enum IconoTema {
         let app = UIApplication.shared
         guard app.supportsAlternateIcons else { return }
         let nombre: String?
-        if activo {
+        if Almacen.defaults.bool(forKey: "hubNuevo") {
+            nombre = "Icono-zorro"   // el rediseño (Configurar → «Hoy nuevo»): la cara del zorro, sea cual sea el tema
+        } else if activo {
             guard let tema, conIcono.contains(tema) else { return }
             nombre = "Icono-\(tema)"
         } else {

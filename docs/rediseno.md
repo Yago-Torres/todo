@@ -65,8 +65,10 @@ vuelve a montar todas las páginas.
      `IslaSeccion.swift`: franja de 240 pt (200 en Pendientes) con cámara más cerca; tocarla la abre a pantalla completa
      con sus zonas. Solo con «Hoy nuevo» encendido.
 5. Remate:
-   - Icono: seis opciones hechas con el motor (la cara del zorro, el zorro sentado, la isla de Hoy, el faro, el faro de
-     noche, el zorro y el faro), a elegir. Irá como `AppIcon` y entre los alternativos.
+   - Icono: Yago eligió «la cara del zorro» (13/12) entre seis opciones hechas con el motor. En Tom es el icono
+     alternativo `Icono-zorro` (claro y oscuro, 1024 px), que se pone con «Hoy nuevo» encendido por encima del icono del
+     tema (`IconoTema.aplica`). Cuando el hub sea la portada, pasa a `AppIcon` y a la web (`icon.svg`,
+     `apple-touch-icon.png`, `favicon.ico`; ojo: la web es la misma para la copia de Aitana).
    - Widget «Tu mundo» (`HoyWidget/MundoWidget.swift`): la foto del escenario que hace Tom al estar listo y al salir del
      hub (`Mundo.foto()`, `Almacen.guardaFotoMundo`).
    - Copia de Aitana (`todo-aitana`, mismo código, su `.env`): `/api/series` y `/api/mundo` salen con sus datos (su

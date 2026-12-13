@@ -81,6 +81,7 @@ struct Configurar: View {
                         if activo { Task { await activaSalud() } }
                     }
                 Toggle("Hoy nuevo (rediseño, en pruebas)", isOn: $hubNuevo)
+                    .onChange(of: hubNuevo) { _, _ in IconoTema.aplica(Aspecto.shared.temaDelCatalogo?.id, retraso: 0.3) }   // el icono del zorro
                 Toggle("Día en la isla", isOn: $islaDia)
                     .onChange(of: islaDia) { _, activo in
                         if activo { DatosNativos.shared.actualizaIsla() } else { Isla.apagaDia() }
