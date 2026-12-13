@@ -82,7 +82,8 @@ enum Salud {
 
     private static func lineasSueno() async throws -> [String] {
         guard let tipo = HKObjectType.categoryType(forIdentifier: .sleepAnalysis) else { return [] }
-        let desde = Date().addingTimeInterval(-48 * 3600)
+        // una semana: si un día no se mandó (iPhone apagado, sin red), la siguiente vez se recupera (el servidor junta por noche)
+        let desde = Date().addingTimeInterval(-7 * 24 * 3600)
         let pred = HKQuery.predicateForSamples(withStart: desde, end: nil, options: [])
         let consulta = HKSampleQueryDescriptor(predicates: [.categorySample(type: tipo, predicate: pred)],
                                                sortDescriptors: [SortDescriptor(\HKCategorySample.startDate)])
@@ -113,7 +114,8 @@ enum Salud {
         guard let tipo = HKQuantityType.quantityType(forIdentifier: .stepCount) else { return [] }
         let cal = Calendar.current
         let hoy0 = cal.startOfDay(for: Date())
-        guard let desde = cal.date(byAdding: .day, value: -6, to: hoy0) else { return [] }
+        // un mes de pasos por día, para rellenar los huecos de cuando no se mandó (cada día pisa el suyo en el servidor)
+        guard let desde = cal.date(byAdding: .day, value: -30, to: hoy0) else { return [] }
         let pred = HKQuery.predicateForSamples(withStart: desde, end: nil, options: .strictStartDate)
         let coleccion: HKStatisticsCollection = try await withCheckedThrowingContinuation { cont in
             let q = HKStatisticsCollectionQuery(quantityType: tipo, quantitySamplePredicate: pred,
