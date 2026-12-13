@@ -73,5 +73,8 @@ vuelve a montar todas las páginas.
      hub (`Mundo.foto()`, `Almacen.guardaFotoMundo`).
    - Copia de Aitana (`todo-aitana`, mismo código, su `.env`): `/api/series` y `/api/mundo` salen con sus datos (su
      calendario, vault y gastos; inversiones vacías). Las islas sin ningún dato quedan neutras, no marchitas.
-   - Pendiente: que el hub sea la portada por defecto (y el zorro sustituya a la mascota de `mascota.js` /
-     `Mascota/`) cuando Yago lo haya probado en el iPhone.
+   - **13/12, Yago: «lleva todo a main como la nueva página principal»**. El hub es la portada: en la web, `/` sirve
+     `hub.html` (la Hoy de antes en `/hoy.html`, con la contraseña); en Tom, `hubPortada` (registrada a `true` en
+     `Almacen.defaults`; Configurar → «Hoy nuevo» la apaga). El icono principal es la cara del zorro (`AppIcon` y la web:
+     `apple-touch-icon.png`, `favicon.ico`, `icon.svg`; copias de los de antes en `~/backups/*.antes-zorro`). La mascota
+     de antes (fantasma y flor) solo sale ya en la Hoy de antes.

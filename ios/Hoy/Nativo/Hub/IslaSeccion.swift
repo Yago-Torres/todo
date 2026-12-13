@@ -85,12 +85,12 @@ private struct IslaWebVista: UIViewRepresentable {
     func updateUIView(_ v: WKWebView, context: Context) {}
 }
 
-/// La isla de una sección, en una franja arriba de su pantalla (con el hub nuevo encendido: Configurar → «Hoy nuevo»).
+/// La isla de una sección, en una franja arriba de su pantalla (con el hub de portada: Configurar → «Hoy nuevo», encendido por defecto).
 /// Tocarla la abre a pantalla completa, con sus zonas. ids: pueblo, ruina, arbol, embalse, inversion, pendientes.
 struct IslaSeccion: View {
     let id: String
     var alto: CGFloat = 240
-    @AppStorage("hubNuevo", store: Almacen.defaults) private var hubNuevo = false
+    @AppStorage("hubPortada", store: Almacen.defaults) private var hubNuevo = true
 
     var body: some View {
         if hubNuevo { FranjaIsla(id: id, alto: alto) }

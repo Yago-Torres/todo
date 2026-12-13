@@ -46,7 +46,12 @@ struct Claves: Codable, Equatable {
 }
 
 enum Almacen {
-    static let defaults: UserDefaults = UserDefaults(suiteName: Config.grupo) ?? .standard
+    static let defaults: UserDefaults = {
+        let d = UserDefaults(suiteName: Config.grupo) ?? .standard
+        // el rediseño (13/12): el hub es la portada por defecto; Configurar → «Hoy de antes» lo apaga
+        d.register(defaults: ["hubPortada": true])
+        return d
+    }()
 
     /// El contenedor compartido con el widget; sin app group (firma rara) cae en la carpeta propia.
     private static var carpeta: URL {

@@ -356,8 +356,10 @@ fondo, aparato}`. Elegir un tema copia sus valores; tocar cualquiera después lo
   `~/todo/mundo/monta-islas.py`), en franja; tocarla la abre a pantalla completa (`IslaCompleta`). Solo con «Hoy nuevo».
   Fase 5: widget «Tu mundo» (`HoyWidget/MundoWidget.swift`, kind `TomMundo`): la foto del escenario que hace
   `Mundo.foto()` al estar listo y al salir del hub, guardada en el app group (`Almacen.guardaFotoMundo`, `mundo.png`).
-  Icono del rediseño: `Assets.xcassets/Icono-zorro.appiconset` (la cara del zorro, claro y oscuro). Con «Hoy nuevo»
-  encendido `IconoTema.aplica` lo pone por encima del icono del tema; al apagarlo vuelve el del tema.
+  **Desde el 13/12 el hub es la portada**: `hubPortada` (registrada a `true` en `Almacen.defaults`; Configurar →
+  «Hoy nuevo» la apaga y vuelve `PantallaHoy`). El icono principal (`AppIcon`) es la cara del zorro, claro y oscuro;
+  también como alternativo `Icono-zorro`, que `IconoTema.aplica` pone por encima del icono del tema (al abrir y al
+  cambiar de tema) mientras el hub sea la portada.
 - **Solarpunk, Plano y Conserje** (`solar`, `plano`, `conserje`; `Hoy/Aparatos.swift`): `Tema.solar/plano/conserje`.
   `.carta()` pasa a carta blanca redonda, pieza de plano con marcas de registro o marco doble granate y oro; los anillos
   de Hoy, a arcos de sol (`ArcoSol`), cotas (`CotaPlano`) o medallones (`MedallaConserje`). Plano y Conserje imponen

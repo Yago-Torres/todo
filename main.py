@@ -3695,11 +3695,11 @@ def inv_review(fecha: str, todo_sesion: str = Cookie(None), authorization: str =
     return {"fecha": fecha, "texto": texto}
 
 
-# La portada es Hoy: es lo primero que se abre (el icono del iPhone arranca en /). Hábitos, que
-# era el index.html de siempre, vive en /habitos.html (y /index.html sigue sirviéndolo).
+# La portada es el hub del rediseño de Tom (13/12, docs/rediseno.md): el archipiélago y tus widgets. La Hoy de antes
+# sigue en /hoy.html (y es la que pide la contraseña). Hábitos, que era el index.html de siempre, vive en /habitos.html.
 @app.get("/", include_in_schema=False)
 def portada_html():
-    return FileResponse(HERE / "static" / "hoy.html")
+    return FileResponse(HERE / "static" / "hub.html")
 
 
 @app.get("/escalada.html", include_in_schema=False)

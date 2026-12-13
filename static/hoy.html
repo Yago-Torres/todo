@@ -16,14 +16,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Hoy">
 <link rel="preload" href="/fuentes/instrument-sans-normal-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/calma.css?v=0ccbc379">
-<script src="/calma.js?v=0ccbc379"></script>
+<link rel="stylesheet" href="/calma.css?v=67969cf1">
+<script src="/calma.js?v=67969cf1"></script>
 <script src="/anime-4.5.0.min.js"></script>
-<script src="/anima.js?v=0ccbc379"></script>
+<script src="/anima.js?v=67969cf1"></script>
 <script src="/tom.js?v=1"></script>
 <script src="/mascota.js?v=6"></script>
 <script src="/sinred.js?v=1"></script>
-<script src="/hoja.js?v=0ccbc379"></script>
+<script src="/hoja.js?v=67969cf1"></script>
 <script src="/movimiento.js?v=2"></script>
 <script defer src="/gsap-3.13.0.min.js"></script>
 <script defer src="/MorphSVGPlugin-3.13.0.min.js"></script>
@@ -935,7 +935,7 @@ $("#f-clave").onsubmit = async e => {
   const inp = e.target.pass;
   const r = await fetch("/api/login", {method: "POST", headers: {"Content-Type": "application/json"},
                                        body: JSON.stringify({pass: inp.value})}).catch(() => null);
-  if (r && r.ok) { inp.value = ""; await cargar(); }
+  if (r && r.ok) { inp.value = ""; if (new URLSearchParams(location.search).has("entrar")) { location.href = "/"; return; } await cargar(); }   // venía del hub: vuelve a él
   else puerta(true, r && r.status === 401 ? "Contraseña incorrecta" : "No se pudo conectar");
 };
 addEventListener("visibilitychange", () => document.visibilityState === "visible" && H && cargar());

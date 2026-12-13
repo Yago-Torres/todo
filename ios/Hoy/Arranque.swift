@@ -46,6 +46,7 @@ enum Arranque {
             AtajosHoy.updateAppShortcutParameters()
             DatosFondo.alActivar()   // el entreno de hoy para el fondo de bloqueo (Hoy/Nativo/Bloqueo/)
             Task { await Aspecto.shared.sincroniza() }
+            IconoTema.aplica(Aspecto.shared.temaDelCatalogo?.id, retraso: 2)   // con el hub de portada, la cara del zorro
             // lo apuntado sin red sale ya, y se baja lo principal para tenerlo sin conexión
             Task { await Sincro.alActivar() }
             _ = await Salud.sincroniza()

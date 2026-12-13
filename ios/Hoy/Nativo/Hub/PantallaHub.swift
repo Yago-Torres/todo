@@ -4,7 +4,7 @@ import SwiftUI
 /// el mundo 3D con el zorro llega en la fase 2) y una rejilla fina de 8 columnas con los widgets que crea Yago: un dato
 /// de cualquier sección, una gráfica y un periodo (HubDatos, /api/series). Mantener pulsado entra en edición: se mantiene
 /// y arrastra un widget para moverlo, la esquina lo ensancha o alarga (los demás se apartan) y tocarlo lo cambia.
-/// Mismas reglas que static/hub.html. Se enciende en Configurar → «Hoy nuevo»; si no, la portada es PantallaHoy.
+/// Mismas reglas que static/hub.html. Es la portada (Configurar → «Hoy nuevo», encendido por defecto); apagado, la portada es PantallaHoy.
 struct PantallaHub: View {
     @State private var hub = HubDatos.shared
     @State private var editando = false
@@ -270,7 +270,7 @@ private struct BotonHub: ButtonStyle {
 
 /// La portada: el hub nuevo si está encendido en Configurar («Hoy nuevo»); si no, la Hoy de siempre.
 struct PortadaHoy: View {
-    @AppStorage("hubNuevo", store: Almacen.defaults) private var nuevo = false
+    @AppStorage("hubPortada", store: Almacen.defaults) private var nuevo = true
     var body: some View {
         if nuevo { PantallaHub() } else { PantallaHoy() }
     }

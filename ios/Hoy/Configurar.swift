@@ -11,7 +11,7 @@ struct Configurar: View {
     @AppStorage("faceID", store: Almacen.defaults) private var faceID = false
     @AppStorage("salud", store: Almacen.defaults) private var salud = false
     @AppStorage("islaDia", store: Almacen.defaults) private var islaDia = false
-    @AppStorage("hubNuevo", store: Almacen.defaults) private var hubNuevo = false
+    @AppStorage("hubPortada", store: Almacen.defaults) private var hubPortada = true
     @AppStorage("avisos", store: Almacen.defaults) private var avisos = false
     @AppStorage("avisoSemana", store: Almacen.defaults) private var avisoSemana = true
 
@@ -80,8 +80,8 @@ struct Configurar: View {
                     .onChange(of: salud) { _, activo in
                         if activo { Task { await activaSalud() } }
                     }
-                Toggle("Hoy nuevo (rediseño, en pruebas)", isOn: $hubNuevo)
-                    .onChange(of: hubNuevo) { _, _ in IconoTema.aplica(Aspecto.shared.temaDelCatalogo?.id, retraso: 0.3) }   // el icono del zorro
+                Toggle("Hoy nuevo: el hub con tu mundo", isOn: $hubPortada)   // apagado, vuelve la Hoy de antes
+                    .onChange(of: hubPortada) { _, _ in IconoTema.aplica(Aspecto.shared.temaDelCatalogo?.id, retraso: 0.3) }   // el icono del zorro
                 Toggle("Día en la isla", isOn: $islaDia)
                     .onChange(of: islaDia) { _, activo in
                         if activo { DatosNativos.shared.actualizaIsla() } else { Isla.apagaDia() }
