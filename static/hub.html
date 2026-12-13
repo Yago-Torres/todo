@@ -100,7 +100,13 @@
   .chips button { font: 500 14px var(--f-texto); color: var(--texto); background: var(--widget); border: 0; border-radius: 999px; min-height: 40px; padding: 0 14px; cursor: pointer; }
   .chips button[aria-pressed="true"] { background: var(--texto); color: var(--pantalla); }
   .pie-dialogo { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; }
-  @media (prefers-reduced-motion: reduce) { .editando .w { animation: none; } .w { transition: none; } }
+  /* el archipiélago, encima de todo al tocar el escenario */
+  .archi { position: fixed; inset: 0; z-index: 20; background: var(--pantalla); opacity: 0; pointer-events: none; transition: opacity .4s var(--curva); }
+  .archi.si { opacity: 1; pointer-events: auto; }
+  .archi iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .archi .cerrar { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 16px; z-index: 2; width: 44px; height: 44px; border-radius: 50%;
+    border: 0; background: color-mix(in srgb, var(--pantalla) 85%, transparent); color: var(--texto); font: 600 20px var(--f-texto); cursor: pointer; backdrop-filter: blur(12px); }
+  @media (prefers-reduced-motion: reduce) { .editando .w { animation: none; } .w { transition: none; } .archi { transition: none; } }
 </style>
 <main class="hub" id="hub">
   <header class="cab">
@@ -110,6 +116,7 @@
   <div class="escena" id="escena"><iframe id="mundo" src="/mundo.html" title="El escenario de Hoy: la peña con el faro, un árbol y el zorro" loading="eager"></iframe></div>
   <section class="rejilla" id="rejilla" aria-label="Tus widgets"></section>
 </main>
+<div class="archi" id="archi" role="dialog" aria-label="El archipiélago" aria-hidden="true"><button class="cerrar" id="archi-cerrar" type="button" aria-label="Cerrar el archipiélago">×</button></div>
 <dialog id="creador" aria-labelledby="t-creador">
   <h2 id="t-creador">Nuevo widget</h2>
   <div class="paso"><span>Sección</span><div class="chips" id="c-sec"></div></div>
@@ -352,9 +359,25 @@
     const dia = series["habitos.dia"]?.ahora, h = new Date().getHours();
     document.getElementById("mundo").contentWindow.postMessage({mundoEstado: {alegre: (dia || 0) >= 100, fallo: h >= 21 && dia != null && dia < 50 ? .6 : 0}}, location.origin);
   }
+  // tocar el escenario abre el archipiélago (archipielago.html, el mismo que Tom); tocar una isla abre su sección
+  const archi = document.getElementById("archi");
+  function abreArchi() {
+    if (!archi.querySelector("iframe")) archi.insertAdjacentHTML("beforeend", `<iframe id="archi-marco" src="/archipielago.html" title="El archipiélago: toca una isla para acercarte; tócala otra vez para abrir su sección"></iframe>`);
+    archi.classList.add("si"); archi.setAttribute("aria-hidden", "false");
+    document.getElementById("mundo").contentWindow?.postMessage({mundoEstado: {pausa: true}}, location.origin);
+  }
+  function cierraArchi() {
+    archi.classList.remove("si"); archi.setAttribute("aria-hidden", "true");
+    document.getElementById("mundo").contentWindow?.postMessage({mundoEstado: {pausa: false}}, location.origin);
+  }
+  document.getElementById("archi-cerrar").onclick = cierraArchi;
+  addEventListener("keydown", e => { if (e.key === "Escape" && archi.classList.contains("si")) cierraArchi(); });
   addEventListener("message", e => {
     if (e.origin !== location.origin || !e.data || !e.data.mundo) return;
-    if (e.data.mundo.listo) { mundoListo = true; animo(); }
+    const m = e.data.mundo, desdeMundo = e.source === document.getElementById("mundo").contentWindow;
+    if (m.listo && desdeMundo) { mundoListo = true; animo(); }
+    if (m.toque === "escenario" && desdeMundo && !editando) abreArchi();
+    if (m.abrir && /^\/[a-z]+\.html$/.test(m.abrir)) location.href = m.abrir;
   });
   document.addEventListener("visibilitychange", () => document.getElementById("mundo").contentWindow?.postMessage({mundoEstado: {pausa: document.hidden}}, location.origin));
   cabecera(); setInterval(cabecera, 60000); asienta(null); pinta(); carga().catch(() => {});

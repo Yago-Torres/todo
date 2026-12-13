@@ -11,6 +11,7 @@ struct PantallaHub: View {
     @State private var editado: WidgetHub?
     @State private var creando = false
     @State private var gesto: Gesto?
+    @State private var archipielago = false
     @Environment(\.accessibilityReduceMotion) private var quieto
 
     /// El widget que se está moviendo o ensanchando: cómo estaba al empezar y cuánto se ha desplazado el dedo.
@@ -42,6 +43,9 @@ struct PantallaHub: View {
         .refreshable { await hub.carga() }
         .task { await hub.carga() }
         .onChange(of: hub.series["habitos.dia"]?.ahora, initial: true) { _, dia in animo(dia) }
+        // tocar el escenario abre el archipiélago (no en edición)
+        .onAppear { Mundo.shared.alToque = { if !editando { archipielago = true } } }
+        .fullScreenCover(isPresented: $archipielago) { ArchipielagoVista() }
         .sheet(item: $editado) { w in
             CreadorWidget(hub: hub, original: w) { nuevo in guardaWidget(nuevo) } quitar: { quita(w) }
         }

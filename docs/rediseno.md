@@ -34,6 +34,10 @@ vuelve a montar todas las páginas.
    según la hora real). La web la mete en un iframe (`hub.html`) y Tom en un `WKWebView` (`MundoVista.swift`, copia en
    `ios/Hoy/Mundo/`). Entra `window.mundo.estado({alegre, fallo, pausa, hora})` o `postMessage({mundoEstado})`; sale
    `{listo}` y `{toque}` (canal `mundo` en Tom, `postMessage({mundo})` al padre en la web). El ánimo sale de `habitos.dia`.
-3. El archipiélago.
+3. El archipiélago: `static/archipielago.html`, GENERADA por `mundo/monta-archi.py` desde `mundo/archipielago-base.html`
+   (la maqueta aprobada, ya con Tierra rica y aligerada): sin lo de maqueta, a pantalla completa y con la hora real.
+   Tocar el escenario del hub la abre encima (web: capa con iframe en `hub.html`; Tom: `ArchipielagoVista.swift`, copia
+   en `ios/Hoy/Mundo/`). Tocar una isla la acerca y enseña su tarjeta; tocar la tarjeta o la isla otra vez manda
+   `{abrir: ruta}` y se abre su sección. Las islas aún llevan valores de ejemplo (sus datos de verdad, en la fase 4).
 4. Las islas, una a una, con datos reales.
 5. Remate: el zorro sustituye a la mascota, foto para el widget, copia de Aitana.
