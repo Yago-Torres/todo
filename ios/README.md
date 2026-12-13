@@ -340,6 +340,10 @@ fondo, aparato}`. Elegir un tema copia sus valores; tocar cualquiera después lo
   (`BigShouldersDisplay.ttf` y `WorkSans.ttf`, variables, OFL) en `Letras.swift`, y `Hoy/Mundo/three.min.js` (three.js r128)
   para el mundo compartido con la web, que irá en un `WKWebView`. Comprobar en el iPhone que iOS registra la familia
   «Big Shoulders Display» (su instancia por defecto se llama «Thin»).
+  Fase 1 (`Hoy/Nativo/Hub/`): `PantallaHub`, la portada nueva con la cabecera, el escenario (de momento el cielo según
+  la hora) y la rejilla de widgets de 4 columnas (S media fila, M fila entera). Mantener pulsado un widget entra en
+  edición: se arrastran, cambian de tamaño y se quitan; la disposición se guarda en `hubDisposicion` (app group).
+  Se enciende en Configurar → «Hoy nuevo»; `PortadaHoy` (Registro) elige entre ella y `PantallaHoy`.
 - **Solarpunk, Plano y Conserje** (`solar`, `plano`, `conserje`; `Hoy/Aparatos.swift`): `Tema.solar/plano/conserje`.
   `.carta()` pasa a carta blanca redonda, pieza de plano con marcas de registro o marco doble granate y oro; los anillos
   de Hoy, a arcos de sol (`ArcoSol`), cotas (`CotaPlano`) o medallones (`MedallaConserje`). Plano y Conserje imponen

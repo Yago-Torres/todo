@@ -5,7 +5,7 @@ import SwiftUI
 /// Hoy/Nativo/<Seccion>/ y una línea en `pantallas`. Navegador.nativas y Pestanas leen de aquí.
 enum RegistroNativo {
     static let pantallas: [(ruta: String, vista: () -> AnyView)] = [
-        ("/", { AnyView(PantallaHoy()) }),
+        ("/", { AnyView(PortadaHoy()) }),   // PantallaHoy, o el hub del rediseño si está encendido (PantallaHub)
         ("/habitos.html", { AnyView(PantallaHabitos()) }),
         ("/gastos.html", { AnyView(PantallaGastos()) }),
         ("/pendientes.html", { AnyView(PantallaPendientes()) }),
@@ -25,6 +25,6 @@ enum RegistroNativo {
     static var rutas: Set<String> { Set(pantallas.map(\.ruta)) }
 
     static func vista(_ ruta: String) -> AnyView {
-        pantallas.first { $0.ruta == ruta }?.vista() ?? AnyView(PantallaHoy())
+        pantallas.first { $0.ruta == ruta }?.vista() ?? AnyView(PortadaHoy())
     }
 }
