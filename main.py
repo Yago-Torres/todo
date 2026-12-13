@@ -2605,6 +2605,26 @@ def series_datos(datos: str = "", todo_sesion: str = Cookie(None), authorization
     return series.calcula(s, ids, hoy, otras, racha=rs.get)
 
 
+_mundo_cache = {"t": 0.0, "datos": None}
+
+
+@app.get("/api/mundo")
+def mundo_islas(todo_sesion: str = Cookie(None), authorization: str = Header(None)):
+    """El estado de cada isla del archipiélago con los datos de verdad (series.islas): lo piden el hub y Tom al abrirlo.
+    Se guarda 5 minutos: junta la cartera, dos años de ciclos de gastos y todo el vault."""
+    exige(todo_sesion, authorization)
+    if _mundo_cache["datos"] is not None and time.time() - _mundo_cache["t"] < 300:
+        return _mundo_cache["datos"]
+    s = clean(dct(json.loads(DB.read_text("utf-8")))) if DB.exists() else clean({})
+    hoy = date.today().isoformat()
+    rs = {x["id"]: {"racha": x["racha"], "hecho": x["hecho"]} for x in rachas(s, hoy)["habitos"]}
+    otras = {"resumen_de": lambda dia: de_otra("gastos", f"resumen?dia={dia}" if dia else "resumen"),
+             "inversiones": inversiones.informe, "todas": vault.todas, "ciclo": vault.ciclo}
+    datos = {"hoy": hoy, "islas": series.islas(s, hoy, otras, rachas=rs)}
+    _mundo_cache.update(t=time.time(), datos=datos)
+    return datos
+
+
 # ---------- Claude con todo tu contexto (charla.py, la sección «Claude» de Tom) ----------
 def contexto_yo():
     """Todo lo tuyo en un dict compacto para el prompt de charla.py. Cada trozo, por su cuenta: si uno falla, sale el resto."""

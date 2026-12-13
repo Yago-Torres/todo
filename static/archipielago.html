@@ -123,6 +123,13 @@
   };
   const RUTAS = {pueblo: "/habitos.html", ruina: "/entreno.html", arbol: "/salud.html", embalse: "/gastos.html", inversion: "/inversiones.html", pendientes: "/pendientes.html"};
   addEventListener("load", () => avisa({listo: true}));
+  // los datos de verdad de cada isla: {islas: {pueblo: {...}, ...}} (lo manda el hub o Tom tras «listo»)
+  window.mundo = {estado(e) {
+    if (!e || !e.islas) return;
+    for (const [id, d] of Object.entries(e.islas)) { try { MODS[id] && MODS[id].pon && MODS[id].pon(d); } catch (err) {} }
+    ensucia(true);
+  }};
+  addEventListener("message", e => { if ((e.origin === location.origin || location.origin === "null") && e.data && e.data.mundoEstado) window.mundo.estado(e.data.mundoEstado); });
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const suave = t => t <= 0 ? 0 : t >= 1 ? 1 : t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
   const hash = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
@@ -1104,7 +1111,7 @@
   [["adoquin2", 0xc4b69d]].forEach(([k, h]) => { COL[k] = new THREE.Color(h).convertSRGBToLinear(); });
 
   
-    return () => { const P = Constructor(); pueblo(P); return P; };
+    return Object.assign(() => { const P = Constructor(); pueblo(P); return P; }, {pon: d => { if (d.habitos) habitos.splice(0, habitos.length, ...d.habitos.map(h => ({n: h.n, racha: h.racha, hoy: h.hoy, f: h.f, obj: h.f}))); }});
   })(DOC);
   MODS.ruina = (function (document) {
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1357,7 +1364,7 @@
   }
 
   
-    return () => { const P = Constructor(); isla(P); return P; };
+    return Object.assign(() => { const P = Constructor(); isla(P); return P; }, {pon: d => { for (const x of DISC) if (d[x.k] != null) x.v = Math.min(x.max, d[x.k]); if (d.hoy != null) estado.hoy = d.hoy; if (d.f != null) estado.f = estado.obj = d.f; }});
   })(DOC);
   MODS.arbol = (function (document) {
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1572,7 +1579,7 @@
   }
 
   
-    return () => { const P = Constructor(); casitas(P, arbol(P)); return P; };
+    return Object.assign(() => { const P = Constructor(); casitas(P, arbol(P)); return P; }, {pon: d => { for (const c of CASITAS) if (d[c.k] != null) c.sem = d[c.k]; if (d.semanas != null) estado.semanas = d.semanas; if (d.f != null) estado.f = estado.obj = d.f; }});
   })(DOC);
   MODS.embalse = (function (document) {
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -1885,7 +1892,7 @@
   }
 
   
-    return () => { const P = Constructor(); isla(P); return P; };
+    return Object.assign(() => { const P = Constructor(); isla(P); return P; }, {pon: d => { for (const k of ["meses", "queda", "f"]) if (d[k] != null) estado[k] = d[k]; estado.obj = estado.f; }});
   })(DOC);
   MODS.inversion = (function (document) {
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2111,7 +2118,7 @@
   }
 
   
-    return () => { const P = Constructor(); isla(P); return P; };
+    return Object.assign(() => { const P = Constructor(); isla(P); return P; }, {pon: d => { for (const k of ["meses", "R", "div", "hoy", "f"]) if (d[k] != null) estado[k] = d[k]; estado.obj = estado.f; if (d.pos && d.pos.length) POS.splice(0, POS.length, ...d.pos); }});
   })(DOC);
   MODS.pendientes = (function (document) {
   const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2354,7 +2361,7 @@
   }
 
   
-    return () => { const P = Constructor(); isla(P); voxBarco(estado.ciclo).forEach(([x, y, z, c]) => P.put(x, y, z + 5, c, true)); return P; };
+    return Object.assign(() => { const P = Constructor(); isla(P); voxBarco(estado.ciclo).forEach(([x, y, z, c]) => P.put(x, y, z + 5, c, true)); return P; }, {pon: d => { for (const k of ["hechas", "por", "curso", "atr", "bloq", "ciclo", "f"]) if (d[k] != null) estado[k] = d[k]; estado.obj = estado.f; }});
   })(DOC);
   // ---------- los vecinos: figuritas sin cara, de dos cubos y medio de alto ----------
   // e = {accion, pts: [[x, y, z]…] (los pies), mira: [x, z], pausa, lento, rapido, flota, semilla}

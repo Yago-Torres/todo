@@ -28,8 +28,19 @@ final class Archipielago: NSObject, WKScriptMessageHandler {
     }
 
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
-        guard let d = m.body as? [String: Any], let ruta = d["abrir"] as? String, ruta.hasPrefix("/") else { return }
-        alAbrir?(ruta)
+        guard let d = m.body as? [String: Any] else { return }
+        if d["listo"] != nil { Task { await ponDatos() } }
+        if let ruta = d["abrir"] as? String, ruta.hasPrefix("/") { alAbrir?(ruta) }
+    }
+
+    /// Los datos de verdad de cada isla (GET /api/mundo, o su copia sin red), en cuanto la página está lista.
+    private func ponDatos() async {
+        guard let r = try? await API.leeOCopia("/api/mundo"),
+              let todo = try? JSONSerialization.jsonObject(with: r.datos) as? [String: Any],
+              let islas = todo["islas"],
+              let json = try? JSONSerialization.data(withJSONObject: ["islas": islas]),
+              let s = String(data: json, encoding: .utf8) else { return }
+        _ = try? await vista.evaluateJavaScript("window.mundo && window.mundo.estado(\(s))")
     }
 
     func suelta() {

@@ -39,5 +39,20 @@ vuelve a montar todas las páginas.
    Tocar el escenario del hub la abre encima (web: capa con iframe en `hub.html`; Tom: `ArchipielagoVista.swift`, copia
    en `ios/Hoy/Mundo/`). Tocar una isla la acerca y enseña su tarjeta; tocar la tarjeta o la isla otra vez manda
    `{abrir: ruta}` y se abre su sección. Las islas aún llevan valores de ejemplo (sus datos de verdad, en la fase 4).
-4. Las islas, una a una, con datos reales.
+4. Las islas con datos reales: `GET /api/mundo` (`series.islas`, 5 min en caché) da el estado de cada isla y el
+   archipiélago lo aplica con el `pon` de cada isla (`monta-archi.py`). Las cuentas, sencillas a propósito:
+   - Pueblo (Hábitos): los 12 primeros hábitos con su racha y si está hecho hoy; sin racha, la casa se apaga a lo
+     largo de una semana desde el último día que lo hiciste.
+   - Ruina (Entreno): fuerza = veces que hiciste un hábito de rutina de pesas; carrera = km de toda la actividad;
+     escalada = veces de un hábito con «escal» en el nombre; mañana = días seguidos con algún hábito; constancia =
+     semanas seguidas con algún entreno. Se marchita a partir de una semana sin entrenar.
+   - Árbol (Salud): semanas desde el primer dato; sueño = semanas seguidas con media ≥ 7 h; pasos = ≥ 8.000 de media;
+     peso = semanas con alguna pesada; móvil, 0 (aún sin dato). Se marchita sin datos de Salud desde hace 3 días.
+   - Embalse (Dinero): meses = ciclos cerrados dentro del presupuesto (desde que hay gastos); el lago, lo que queda del
+     ciclo de ahora; pierde piezas con los ciclos pasados seguidos.
+   - Distrito (Inversión): meses seguidos con alguna compra; las 6 posiciones más grandes con su peso y rentabilidad;
+     el avión se acerca con los meses sin aportar.
+   - Puerto (Pendientes): hechas en total, por hacer, en curso, atrasadas, bloqueadas y hechas este ciclo; se apaga
+     con los días sin tachar nada.
+   Falta: la vista de cada isla dentro de su sección, con el zorro en su sitio.
 5. Remate: el zorro sustituye a la mascota, foto para el widget, copia de Aitana.

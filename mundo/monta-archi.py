@@ -54,5 +54,31 @@ t = rep(t, '  el.addEventListener("pointerdown", e => { g.arrastra = true;', """
   focoEl.addEventListener("pointerup", e => e.stopPropagation());
   focoEl.addEventListener("click", e => { e.stopPropagation(); if (foco != null && RUTAS[ISLAS[foco].id]) avisa({abrir: RUTAS[ISLAS[foco].id]}); });
   el.addEventListener("pointerdown", e => { g.arrastra = true;""")
+# fase 4: cada isla recibe sus datos de verdad (GET /api/mundo, series.islas) con su `pon`; luego se vuelve a montar
+PON = {
+    "    return () => { const P = Constructor(); pueblo(P); return P; };":
+        "    return Object.assign(() => { const P = Constructor(); pueblo(P); return P; }, {pon: d => { if (d.habitos) habitos.splice(0, habitos.length, ...d.habitos.map(h => ({n: h.n, racha: h.racha, hoy: h.hoy, f: h.f, obj: h.f}))); }});",
+    "    return () => { const P = Constructor(); isla(P); return P; };\n  })(DOC);\n  MODS.arbol":
+        "    return Object.assign(() => { const P = Constructor(); isla(P); return P; }, {pon: d => { for (const x of DISC) if (d[x.k] != null) x.v = Math.min(x.max, d[x.k]); if (d.hoy != null) estado.hoy = d.hoy; if (d.f != null) estado.f = estado.obj = d.f; }});\n  })(DOC);\n  MODS.arbol",
+    "    return () => { const P = Constructor(); casitas(P, arbol(P)); return P; };":
+        "    return Object.assign(() => { const P = Constructor(); casitas(P, arbol(P)); return P; }, {pon: d => { for (const c of CASITAS) if (d[c.k] != null) c.sem = d[c.k]; if (d.semanas != null) estado.semanas = d.semanas; if (d.f != null) estado.f = estado.obj = d.f; }});",
+    "    return () => { const P = Constructor(); isla(P); return P; };\n  })(DOC);\n  MODS.inversion":
+        "    return Object.assign(() => { const P = Constructor(); isla(P); return P; }, {pon: d => { for (const k of [\"meses\", \"queda\", \"f\"]) if (d[k] != null) estado[k] = d[k]; estado.obj = estado.f; }});\n  })(DOC);\n  MODS.inversion",
+    "    return () => { const P = Constructor(); isla(P); return P; };\n  })(DOC);\n  MODS.pendientes":
+        "    return Object.assign(() => { const P = Constructor(); isla(P); return P; }, {pon: d => { for (const k of [\"meses\", \"R\", \"div\", \"hoy\", \"f\"]) if (d[k] != null) estado[k] = d[k]; estado.obj = estado.f; if (d.pos && d.pos.length) POS.splice(0, POS.length, ...d.pos); }});\n  })(DOC);\n  MODS.pendientes",
+    "    return () => { const P = Constructor(); isla(P); voxBarco(estado.ciclo).forEach(([x, y, z, c]) => P.put(x, y, z + 5, c, true)); return P; };":
+        "    return Object.assign(() => { const P = Constructor(); isla(P); voxBarco(estado.ciclo).forEach(([x, y, z, c]) => P.put(x, y, z + 5, c, true)); return P; }, {pon: d => { for (const k of [\"hechas\", \"por\", \"curso\", \"atr\", \"bloq\", \"ciclo\", \"f\"]) if (d[k] != null) estado[k] = d[k]; estado.obj = estado.f; }});",
+}
+for viejo, nuevo in PON.items():
+    t = rep(t, viejo, nuevo)
+t = rep(t, '  addEventListener("load", () => avisa({listo: true}));\n', '''  addEventListener("load", () => avisa({listo: true}));
+  // los datos de verdad de cada isla: {islas: {pueblo: {...}, ...}} (lo manda el hub o Tom tras «listo»)
+  window.mundo = {estado(e) {
+    if (!e || !e.islas) return;
+    for (const [id, d] of Object.entries(e.islas)) { try { MODS[id] && MODS[id].pon && MODS[id].pon(d); } catch (err) {} }
+    ensucia(true);
+  }};
+  addEventListener("message", e => { if ((e.origin === location.origin || location.origin === "null") && e.data && e.data.mundoEstado) window.mundo.estado(e.data.mundoEstado); });
+''')
 (AQUI.parent / "static" / "archipielago.html").write_text(t, "utf-8")
 print("static/archipielago.html", len(t) // 1024, "KB")

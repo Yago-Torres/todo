@@ -122,3 +122,4 @@ Si la app de detrás dice 401, aquí sale 502 (para que la página no pida la co
 
 - `GET /api/series/catalogo`: los datos que se pueden elegir al crear un widget del hub: `[{id, n, sec, u, agg, tipo, ruta, graficas}]` (uno por hábito además de los fijos).
 - `GET /api/series?datos=a,b` (hasta 24): `{desde, hasta, datos: {id: {v, ahora, meta?, partes?, atrasadas?, error?}}}`, `v` con un valor por día del último año (null sin dato).
+- `GET /api/mundo`: el estado de cada isla del archipiélago con los datos de verdad: `{hoy, islas: {pueblo, ruina, arbol, embalse, inversion, pendientes}}` (`series.islas`; 5 min en caché). Las cuentas, en `docs/rediseno.md`.

@@ -1799,6 +1799,23 @@ def test_series():
     assert d["gastos.dia"].get("error") and "habito.nada" not in d and "inventado" not in d
     cat = series.catalogo(s)
     assert any(c["id"] == "habito.lee" and c["n"] == "Leer" for c in cat) and all(c["graficas"] for c in cat)
+    # las islas del archipiélago (series.islas): lo que falla no sale; lo demás, con sus cuentas
+    from datetime import date as _d
+    todas = [{"t": "a", "hecha": True, "hecha_el": "2026-12-12", "estado": "hecha", "due": ""},
+             {"t": "b", "hecha": False, "hecha_el": "", "estado": "nueva", "due": "2026-12-01"},
+             {"t": "c", "hecha": False, "hecha_el": "", "estado": "activa", "due": ""}]
+    ciclos = {"": {"inicio": "2026-12-01", "fin": "2026-12-31", "total": 900, "presu": 1000},
+              "2026-11-30": {"inicio": "2026-11-01", "fin": "2026-11-30", "total": 1200, "presu": 1000},
+              "2026-10-31": {"inicio": "2026-10-01", "fin": "2026-10-31", "total": 800, "presu": 1000},
+              "2026-09-30": {"inicio": "2026-09-01", "fin": "2026-09-30", "total": 0, "presu": 1000}}
+    isl = series.islas(s, hoy, {"todas": lambda: todas, "ciclo": lambda: (_d(2026, 11, 30), _d(2026, 12, 20)),
+                                "resumen_de": lambda dia: ciclos[dia], "inversiones": lambda: 1 / 0},
+                       rachas={"lee": {"racha": 2, "hecho": True}})
+    assert isl["pueblo"]["habitos"] == [{"n": "Leer", "racha": 2, "hoy": True, "f": 0}]
+    assert isl["pendientes"]["hechas"] == 1 and isl["pendientes"]["atr"] == 1 and isl["pendientes"]["curso"] == 1
+    assert isl["pendientes"]["ciclo"] == 1 and isl["pendientes"]["f"] == 0
+    assert isl["embalse"]["meses"] == 1 and isl["embalse"]["pasados"] == 1 and isl["embalse"]["queda"] == 10
+    assert "inversion" not in isl and isl["ruina"]["carrera"] == 5 and isl["arbol"]["peso"] >= 0
 
 
 if __name__ == "__main__":

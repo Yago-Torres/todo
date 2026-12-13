@@ -147,3 +147,158 @@ def uno(s, i, ds, hoy, otras, racha):
         evs = otras["proximos"]()[:8]
         return {"v": [], "ahora": len(evs), "partes": [{"n": e["t"], "d": e["dia"], "h": e.get("inicio") or ""} for e in evs]}
     return None
+
+
+# ---------- el mundo con tus datos: lo que necesita cada isla del archipiélago (GET /api/mundo) ----------
+# Las islas se diseñaron con medidas que no existían tal cual; aquí salen de los datos de verdad. Las cuentas son
+# sencillas a propósito (docs/rediseno.md, «Fase 4»): si alguna no convence, se cambia aquí sin tocar las islas.
+
+def _dias_seguidos(hechos, hoy):
+    """Días seguidos hasta hoy (o hasta ayer, si hoy aún no) en los que `hechos(dia)` es cierto."""
+    d = date.fromisoformat(hoy)
+    if not hechos(d.isoformat()):
+        d -= timedelta(days=1)
+    n = 0
+    while hechos(d.isoformat()) and n < 3650:
+        n += 1
+        d -= timedelta(days=1)
+    return n
+
+
+def _semanas_seguidas(cumple, hoy, maximo=520):
+    """Semanas (de lunes a domingo) seguidas, hacia atrás desde la pasada, en las que `cumple(dias)` es cierto; la de
+    esta semana suma si ya cumple."""
+    h = date.fromisoformat(hoy)
+    lunes = h - timedelta(days=h.weekday())
+    semana = lambda l: [(l + timedelta(days=i)).isoformat() for i in range(7)]
+    n = 1 if cumple([d for d in semana(lunes) if d <= hoy]) else 0
+    l = lunes - timedelta(days=7)
+    while n < maximo and cumple(semana(l)):
+        n += 1
+        l -= timedelta(days=7)
+    return n
+
+
+def _dias_desde(dias, hoy):
+    """Días desde el último de `dias` (iso) hasta hoy; 999 si no hay ninguno."""
+    pasados = [d for d in dias if d <= hoy]
+    return (date.fromisoformat(hoy) - date.fromisoformat(max(pasados))).days if pasados else 999
+
+
+def islas(s, hoy, otras=None, rachas=None):
+    """{pueblo, ruina, arbol, embalse, inversion, pendientes}: el estado de cada isla. Cada una en su try: si falla,
+    no sale y el archipiélago la deja con lo que traiga. `rachas` = {id: {racha, hecho}} de rachas() de main.py."""
+    otras, rachas = otras or {}, rachas or {}
+    out = {}
+
+    def pon(nombre, f):
+        try:
+            out[nombre] = f()
+        except Exception:
+            pass
+
+    def pueblo():
+        hs = []
+        for h in s["habits"][:12]:
+            r = rachas.get(h["id"], {})
+            sin = _dias_desde([d for d, ids in s["log"].items() if h["id"] in ids], hoy)
+            racha = r.get("racha", 0)
+            # la casa se apaga si no lo haces: nada mientras haya racha; luego, poco a poco en una semana
+            fallo = 0 if racha > 0 or r.get("hecho") else round(min(1, max(0, (sin - 1) / 6)), 2)
+            hs.append({"n": h["n"], "racha": racha, "hoy": bool(r.get("hecho")), "f": fallo})
+        return {"habitos": hs}
+
+    def ruina():
+        ent = entreno_ids(s)
+        nombre = {h["id"]: h["n"].lower() for h in s["habits"]}
+        tipo = {r["hab"]: r["tipo"] for r in s["rutinas"] if r.get("hab")}
+        cuenta = lambda pred: sum(1 for ids in s["log"].values() for i in ids if pred(i))
+        km = sum(a.get("km") or 0 for xs in s["actividad"].values() for a in xs)
+        con_entreno = lambda d: bool(ent & set(s["log"].get(d, [])))
+        dias_ent = [d for d, ids in s["log"].items() if ent & set(ids)]
+        sin = _dias_desde(dias_ent, hoy)
+        return {
+            "fuerza": cuenta(lambda i: tipo.get(i) == "pesas"),
+            "carrera": round(km),
+            "escalada": cuenta(lambda i: "escal" in nombre.get(i, "")),
+            "manana": _dias_seguidos(lambda d: bool(s["log"].get(d)), hoy),
+            "constancia": _semanas_seguidas(lambda ds: any(con_entreno(d) for d in ds), hoy),
+            "hoy": con_entreno(hoy),
+            "f": round(min(1, max(0, (sin - 7) / 14)), 2),
+        }
+
+    def arbol():
+        sal, peso = s["salud"], s["peso"]
+        media = lambda k, ds: (lambda xs: sum(xs) / len(xs) if xs else 0)([sal[d][k] for d in ds if sal.get(d, {}).get(k)])
+        con_datos = [d for d, x in sal.items() if x.get("pasos") or x.get("sueno")]
+        primero = min(con_datos) if con_datos else hoy
+        sin = _dias_desde(con_datos + list(peso), hoy)
+        return {
+            "semanas": (date.fromisoformat(hoy) - date.fromisoformat(primero)).days // 7,
+            "sueno": _semanas_seguidas(lambda ds: media("sueno", ds) >= 420, hoy),
+            "pasos": _semanas_seguidas(lambda ds: media("pasos", ds) >= 8000, hoy),
+            "peso": _semanas_seguidas(lambda ds: any(d in peso for d in ds), hoy),
+            "movil": 0,
+            "f": round(min(1, max(0, (sin - 3) / 11)), 2),
+        }
+
+    def embalse():
+        resumen = otras["resumen_de"]
+        ahora = resumen("")
+        queda = max(0, round(100 * (ahora["presu"] - ahora["total"]) / ahora["presu"])) if ahora.get("presu") else 50
+        # los ciclos ya cerrados, del más reciente hacia atrás (hasta 2 años): dentro del presupuesto o pasado
+        ciclos, dia = [], ahora["inicio"]
+        for _ in range(24):
+            r = resumen((date.fromisoformat(dia) - timedelta(days=1)).isoformat())
+            if not r.get("presu") or not r.get("total") or r.get("inicio") == dia:   # sin gastos apuntados: aún no se usaba
+                break
+            ciclos.append(r["total"] <= r["presu"])
+            dia = r["inicio"]
+        # la presa crece con todos los meses sin pasarte; lo que la vacía son los pasados seguidos de ahora
+        meses = sum(ciclos)
+        pasados = next((i for i, ok in enumerate(ciclos) if ok), len(ciclos))
+        return {"meses": meses, "queda": queda, "f": round(min(1, pasados / 4), 2), "pasados": pasados}   # la isla pierde piezas con round(f * 4)
+
+    def inversion():
+        inf = otras["inversiones"]()
+        total = inf["total"]["valor"] or 1
+        pos = sorted(inf["posiciones"], key=lambda p: -(p.get("valor") or 0))[:6]
+        compras = sorted({o["fecha"][:7] for o in inf["operaciones"] if o.get("tipo") == "compra" and o.get("fecha")})
+        mes = hoy[:7]
+        meses, m = 0, mes if mes in compras else _mes_antes(mes)
+        while m in compras and meses < 240:
+            meses += 1
+            m = _mes_antes(m)
+        sin = 0 if mes in compras else (0 if compras and compras[-1] == _mes_antes(mes) else (_meses_entre(compras[-1], mes) - 1 if compras else 0))
+        return {"meses": meses, "R": round(inf["total"].get("rent") or 0, 1), "div": round(inf["total"].get("dividendos") or 0),
+                "hoy": round(inf["total"].get("dia") or 0, 2), "f": round(min(1, sin / 6), 2), "sinMeses": sin,
+                "pos": [{"n": p.get("nombre") or p.get("simbolo") or "?", "p": round((p.get("valor") or 0) / total, 3), "r": round(p.get("rent") or 0)} for p in pos]}
+
+    def pendientes():
+        todas = otras["todas"]()
+        desde, hasta = otras["ciclo"]()
+        abiertas = [t for t in todas if not t["hecha"] and t["t"]]
+        hechas = [t for t in todas if t["hecha"] and t["t"]]
+        sin = _dias_desde([t["hecha_el"] for t in hechas if t.get("hecha_el")], hoy)
+        return {
+            "hechas": len(hechas),
+            "por": sum(1 for t in abiertas if t.get("estado") == "nueva"),
+            "curso": sum(1 for t in abiertas if t.get("estado") == "activa"),
+            "atr": sum(1 for t in abiertas if t.get("due") and t["due"] < hoy),
+            "bloq": sum(1 for t in abiertas if t.get("estado") == "bloqueada"),
+            "ciclo": sum(1 for t in hechas if desde.isoformat() <= (t.get("hecha_el") or "") <= hasta.isoformat()),
+            "f": round(min(1, max(0, (sin - 1) / 4)), 2),
+        }
+
+    for nombre, f in (("pueblo", pueblo), ("ruina", ruina), ("arbol", arbol), ("embalse", embalse), ("inversion", inversion), ("pendientes", pendientes)):
+        pon(nombre, f)
+    return out
+
+
+def _mes_antes(m):
+    a, b = int(m[:4]), int(m[5:7])
+    return f"{a - 1}-12" if b == 1 else f"{a}-{b - 1:02d}"
+
+
+def _meses_entre(a, b):
+    return (int(b[:4]) - int(a[:4])) * 12 + int(b[5:7]) - int(a[5:7])

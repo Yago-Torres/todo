@@ -376,6 +376,11 @@
     if (e.origin !== location.origin || !e.data || !e.data.mundo) return;
     const m = e.data.mundo, desdeMundo = e.source === document.getElementById("mundo").contentWindow;
     if (m.listo && desdeMundo) { mundoListo = true; animo(); }
+    // el archipiélago listo: se le pasan los datos de verdad de cada isla (/api/mundo)
+    const marco = document.getElementById("archi-marco");
+    if (m.listo && marco && e.source === marco.contentWindow)
+      fetch("/api/mundo", {credentials: "same-origin"}).then(r => r.ok ? r.json() : null)
+        .then(d => d && marco.contentWindow.postMessage({mundoEstado: {islas: d.islas}}, location.origin)).catch(() => {});
     if (m.toque === "escenario" && desdeMundo && !editando) abreArchi();
     if (m.abrir && /^\/[a-z]+\.html$/.test(m.abrir)) location.href = m.abrir;
   });
