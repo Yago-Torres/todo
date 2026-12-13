@@ -15,6 +15,12 @@ def rep(t, viejo, nuevo):
 
 t = (AQUI / "archipielago-base.html").read_text("utf-8")
 t = rep(t, '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>', '<script src="three-0.128.0.min.js"></script>')
+# página de verdad: con su codificación y sin letras de fuera (en Tom va sin red); avisa «listo» al acabar de montarse
+import re as _re
+t = _re.sub(r'<link rel="preconnect" href="https://fonts\.googleapis\.com">\n<link rel="preconnect" href="https://fonts\.gstatic\.com" crossorigin>\n<link rel="stylesheet" href="https://fonts\.googleapis\.com/[^"]*">\n', "", t, count=1)
+assert "fonts.googleapis" not in t
+t = '<!doctype html>\n<html lang="es">\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">\n' + t
+t = rep(t, "  requestAnimationFrame(bucle);\n})();", "  requestAnimationFrame(bucle);\n  avisa({listo: true});\n})();")
 t = rep(t, "</style>\n", """  /* la página de verdad: solo el archipiélago, a pantalla completa (lo de arriba es la maqueta) */
   html, body { height: 100%; }
   body { margin: 0; padding: 0 !important; overflow: hidden; background: transparent; -webkit-tap-highlight-color: transparent; }
@@ -36,17 +42,17 @@ t = rep(t, "<script>\n(() => {\n", """<script>
     if (window.parent !== window) window.parent.postMessage({mundo: msg}, location.origin === "null" ? "*" : location.origin);
   };
   const RUTAS = {pueblo: "/habitos.html", ruina: "/entreno.html", arbol: "/salud.html", embalse: "/gastos.html", inversion: "/inversiones.html", pendientes: "/pendientes.html"};
-  addEventListener("load", () => avisa({listo: true}));
-""", ) if False else t.replace("<script>\n(() => {\n", """<script>
-(() => {
-  const avisa = msg => {
-    try { window.webkit?.messageHandlers?.mundo?.postMessage(msg); } catch (e) {}
-    if (window.parent !== window) window.parent.postMessage({mundo: msg}, location.origin === "null" ? "*" : location.origin);
-  };
-  const RUTAS = {pueblo: "/habitos.html", ruina: "/entreno.html", arbol: "/salud.html", embalse: "/gastos.html", inversion: "/inversiones.html", pendientes: "/pendientes.html"};
-  addEventListener("load", () => avisa({listo: true}));
-""", 1)
+  // los datos de verdad de cada isla: {islas: {pueblo: {...}, ...}} (lo manda el hub o Tom tras «listo»)
+  window.mundo = {estado(e) {
+    if (!e || !e.islas) return;
+    for (const [id, d] of Object.entries(e.islas)) { try { MODS[id] && MODS[id].pon && MODS[id].pon(d); } catch (err) {} }
+    ensucia(true);
+  }};
+  addEventListener("message", e => { if ((e.origin === location.origin || location.origin === "null") && e.data && e.data.mundoEstado) window.mundo.estado(e.data.mundoEstado); });
+""")
 t = rep(t, "${ISLAS[i].sec} · en Tom, tocar aquí abriría la sección", "${ISLAS[i].sec} · toca para abrir")
+# cada isla enfocada se avisa (la web enseña debajo los datos de su sección): {foco: id} o {foco: null}
+t = rep(t, '    botonesIsla.forEach((b, j) => b.setAttribute("aria-pressed", j === i));\n', '    botonesIsla.forEach((b, j) => b.setAttribute("aria-pressed", j === i));\n    avisa({foco: i != null && i > 0 ? ISLAS[i].id : null});\n')
 t = rep(t, "    enfoca(mejor === foco ? null : mejor);\n", """    if (mejor != null && mejor === foco && RUTAS[ISLAS[mejor].id]) { avisa({abrir: RUTAS[ISLAS[mejor].id]}); return; }
     enfoca(mejor === foco ? null : mejor);
 """)
@@ -71,14 +77,5 @@ PON = {
 }
 for viejo, nuevo in PON.items():
     t = rep(t, viejo, nuevo)
-t = rep(t, '  addEventListener("load", () => avisa({listo: true}));\n', '''  addEventListener("load", () => avisa({listo: true}));
-  // los datos de verdad de cada isla: {islas: {pueblo: {...}, ...}} (lo manda el hub o Tom tras «listo»)
-  window.mundo = {estado(e) {
-    if (!e || !e.islas) return;
-    for (const [id, d] of Object.entries(e.islas)) { try { MODS[id] && MODS[id].pon && MODS[id].pon(d); } catch (err) {} }
-    ensucia(true);
-  }};
-  addEventListener("message", e => { if ((e.origin === location.origin || location.origin === "null") && e.data && e.data.mundoEstado) window.mundo.estado(e.data.mundoEstado); });
-''')
 (AQUI.parent / "static" / "archipielago.html").write_text(t, "utf-8")
 print("static/archipielago.html", len(t) // 1024, "KB")

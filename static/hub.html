@@ -47,7 +47,14 @@
   .cab .botones { display: flex; gap: 8px; }
   .btn { font: 600 15px var(--f-texto); color: var(--texto); background: var(--widget); border: 0; border-radius: 999px; min-height: 44px; padding: 0 16px; cursor: pointer; }
   .btn.pri { background: var(--texto); color: var(--pantalla); }
-  .escena { position: relative; height: 270px; border-radius: var(--r-escena); overflow: hidden; }
+  .escena { position: relative; height: clamp(320px, 56vh, 620px); border-radius: var(--r-escena); overflow: hidden; }
+  /* la sección de la isla tocada: sus datos, debajo del archipiélago */
+  .seccion { display: grid; gap: calc(var(--hueco) + 6px); }
+  .sec-cab { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+  .sec-cab small { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); }
+  .sec-cab h2 { margin: 0; font-family: var(--f-cifra); font-weight: 800; font-size: 30px; line-height: .95; }
+  .sec-cab .botones { display: flex; gap: 8px; }
+  a.btn { display: inline-flex; align-items: center; text-decoration: none; }
   .escena iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
   .rejilla { position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-auto-rows: var(--fila); gap: var(--hueco); }
   .w { position: relative; background: var(--widget); border-radius: var(--r-widget); padding: var(--relleno); overflow: hidden;
@@ -100,23 +107,21 @@
   .chips button { font: 500 14px var(--f-texto); color: var(--texto); background: var(--widget); border: 0; border-radius: 999px; min-height: 40px; padding: 0 14px; cursor: pointer; }
   .chips button[aria-pressed="true"] { background: var(--texto); color: var(--pantalla); }
   .pie-dialogo { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; }
-  /* el archipiélago, encima de todo al tocar el escenario */
-  .archi { position: fixed; inset: 0; z-index: 20; background: var(--pantalla); opacity: 0; pointer-events: none; transition: opacity .4s var(--curva); }
-  .archi.si { opacity: 1; pointer-events: auto; }
-  .archi iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
-  .archi .cerrar { position: absolute; top: max(14px, env(safe-area-inset-top)); right: 16px; z-index: 2; width: 44px; height: 44px; border-radius: 50%;
-    border: 0; background: color-mix(in srgb, var(--pantalla) 85%, transparent); color: var(--texto); font: 600 20px var(--f-texto); cursor: pointer; backdrop-filter: blur(12px); }
-  @media (prefers-reduced-motion: reduce) { .editando .w { animation: none; } .w { transition: none; } .archi { transition: none; } }
+  @media (prefers-reduced-motion: reduce) { .editando .w { animation: none; } .w { transition: none; } }
 </style>
 <main class="hub" id="hub">
   <header class="cab">
     <div><h1 id="saludo">Hola</h1><p id="fecha"></p></div>
     <div class="botones"><button class="btn" id="nuevo" type="button" hidden>Añadir</button><button class="btn" id="editar" type="button">Editar</button></div>
   </header>
-  <div class="escena" id="escena"><iframe id="mundo" src="/mundo.html" title="El escenario de Hoy: la peña con el faro, un árbol y el zorro" loading="eager"></iframe></div>
+  <div class="escena" id="escena"><iframe id="mundo" src="/archipielago.html" title="El archipiélago: toca una isla para ver sus datos debajo; tócala otra vez para abrir su sección" loading="eager"></iframe></div>
+  <section class="seccion" id="seccion" hidden aria-live="polite">
+    <div class="sec-cab"><div><small id="sec-isla">Isla</small><h2 id="sec-t">Sección</h2></div>
+      <div class="botones"><button class="btn" id="sec-volver" type="button">Hoy</button><a class="btn pri" id="sec-abrir" href="/">Abrir</a></div></div>
+    <div class="rejilla" id="sec-rejilla" aria-label="Datos de la sección"></div>
+  </section>
   <section class="rejilla" id="rejilla" aria-label="Tus widgets"></section>
 </main>
-<div class="archi" id="archi" role="dialog" aria-label="El archipiélago" aria-hidden="true"><button class="cerrar" id="archi-cerrar" type="button" aria-label="Cerrar el archipiélago">×</button></div>
 <dialog id="creador" aria-labelledby="t-creador">
   <h2 id="t-creador">Nuevo widget</h2>
   <div class="paso"><span>Sección</span><div class="chips" id="c-sec"></div></div>
@@ -249,12 +254,50 @@
 
   // ---------- pintar ----------
   const rej = document.getElementById("rejilla");
+  const htmlWidget = (w, asa) => { const c = info(w.dato);
+    return `<a class="w" href="${esc(c.ruta)}" data-id="${w.id}" style="grid-column:${w.x + 1} / span ${w.w};grid-row:${w.y + 1} / span ${w.h}" aria-label="${esc(c.n)}, ${esc(GRAFICAS[w.grafica])}">${grafica(w)}${asa ? `<span class="asa" aria-hidden="true"></span>` : ""}</a>`; };
   function pinta() {
-    rej.innerHTML = widgets.length ? widgets.map(w => {
-      const c = info(w.dato);
-      return `<a class="w" href="${esc(c.ruta)}" data-id="${w.id}" style="grid-column:${w.x + 1} / span ${w.w};grid-row:${w.y + 1} / span ${w.h}" aria-label="${esc(c.n)}, ${esc(GRAFICAS[w.grafica])}">${grafica(w)}<span class="asa" aria-hidden="true"></span></a>`;
-    }).join("") + `<div class="sombra" id="sombra"></div>` : `<p class="vacia">Sin widgets. Toca «Editar» y luego «Añadir».</p>`;
+    rej.innerHTML = widgets.length ? widgets.map(w => htmlWidget(w, true)).join("") + `<div class="sombra" id="sombra"></div>` : `<p class="vacia">Sin widgets. Toca «Editar» y luego «Añadir».</p>`;
+    pintaSeccion();
   }
+
+  // ---------- la isla tocada en el archipiélago: los datos de su sección, debajo (se montan solos del catálogo) ----------
+  const ISLA_SECCION = {pueblo: ["Hábitos", "Pueblo colgado", "/habitos.html"], ruina: ["Entreno", "Ruina reconquistada", "/entreno.html"],
+    arbol: ["Salud", "Árbol-mundo", "/salud.html"], embalse: ["Gastos", "Embalse", "/gastos.html"],
+    inversion: ["Inversiones", "Distrito financiero", "/inversiones.html"], pendientes: ["Pendientes", "Puerto de carga", "/pendientes.html"]};
+  let islaVista = null, delaSeccion = [];
+  function widgetsDe(sec) {
+    const out = []; let x = 0, y = 0;
+    for (const c of catalogo.filter(c => c.sec === sec)) {
+      const g = c.graficas.includes("lista") && c.tipo === "reparto" ? "lista" : c.graficas.includes("linea") && c.agg !== "suma" ? "linea" : c.graficas.includes("calor") && c.id.startsWith("habito.") ? "calor" : c.graficas.includes("barras") ? "barras" : c.graficas[0];
+      const w = 4, h = g === "lista" ? 4 : 3;
+      if (x + w > COLS) { x = 0; y += 3; }
+      out.push({id: "s-" + c.id, dato: c.id, grafica: g, periodo: g === "calor" ? "mes" : c.agg === "ultimo" ? "mes" : "semana", x, y, w, h});
+      x += w;
+    }
+    return out;
+  }
+  function pintaSeccion() {
+    const caja = document.getElementById("seccion");
+    if (!islaVista) { caja.hidden = true; rej.hidden = false; document.getElementById("editar").hidden = false; return; }
+    const [sec, nombre, ruta] = ISLA_SECCION[islaVista];
+    caja.hidden = false; rej.hidden = true; document.getElementById("editar").hidden = true;
+    document.getElementById("sec-isla").textContent = nombre; document.getElementById("sec-t").textContent = sec;
+    const abrir = document.getElementById("sec-abrir"); abrir.href = ruta; abrir.textContent = `Abrir ${sec}`;
+    document.getElementById("sec-rejilla").innerHTML = delaSeccion.length ? delaSeccion.map(w => htmlWidget(w, false)).join("") : `<p class="vacia">Sin datos de esta sección todavía.</p>`;
+  }
+  async function verIsla(id) {
+    islaVista = ISLA_SECCION[id] ? id : null;
+    if (islaVista && editando) document.getElementById("editar").click();
+    delaSeccion = islaVista ? widgetsDe(ISLA_SECCION[islaVista][0]) : [];
+    pintaSeccion();
+    const pide = delaSeccion.map(w => w.dato).filter(d => !series[d]);
+    if (pide.length) {
+      const r = await fetch(`/api/series?datos=${encodeURIComponent(pide.slice(0, 24).join(","))}`, {credentials: "same-origin"});
+      if (r.ok) { Object.assign(series, (await r.json()).datos); pintaSeccion(); }
+    }
+  }
+  document.getElementById("sec-volver").onclick = () => verIsla(null);
 
   // ---------- mover y ensanchar ----------
   let gesto = null;
@@ -337,10 +380,10 @@
     document.getElementById("fecha").textContent = d.toLocaleDateString("es-ES", {weekday: "long", day: "numeric", month: "long"});
     const dia = h >= 8 && h < 18, tarde = (h >= 18 && h < 21) || (h >= 6 && h < 8);
     const [a, b] = dia ? ["#E3CFA9", "#F5ECDB"] : tarde ? ["#3D3660", "#EE9478"] : ["#0B1020", "#1B2236"];
-    document.getElementById("escena").style.background = `linear-gradient(180deg, ${a}, ${b})`;   // debajo del mundo, mientras carga
+    document.getElementById("escena").style.background = `linear-gradient(180deg, ${a}, ${b})`;   // debajo del archipiélago, mientras carga
   }
   async function trae() {
-    const pide = [...new Set([...widgets.map(w => w.dato), "habitos.dia"])].filter(d => !series[d]);   // habitos.dia: el ánimo del zorro
+    const pide = [...new Set(widgets.map(w => w.dato))].filter(d => !series[d]);
     if (!pide.length) return;
     const r = await fetch(`/api/series?datos=${encodeURIComponent(pide.join(","))}`, {credentials: "same-origin"});
     if (r.status === 401) { location.href = "/"; return; }   // la puerta (contraseña) está en Hoy
@@ -350,38 +393,17 @@
     const r = await fetch("/api/series/catalogo", {credentials: "same-origin"});
     if (r.status === 401) { location.href = "/"; return; }
     if (r.ok) catalogo = await r.json();
-    await trae(); pinta(); animo();
+    await trae(); pinta();
   }
-  // el mundo (mundo.html, el mismo que lleva Tom): al estar listo se le cuenta el ánimo del zorro
-  let mundoListo = false;
-  function animo() {
-    if (!mundoListo) return;
-    const dia = series["habitos.dia"]?.ahora, h = new Date().getHours();
-    document.getElementById("mundo").contentWindow.postMessage({mundoEstado: {alegre: (dia || 0) >= 100, fallo: h >= 21 && dia != null && dia < 50 ? .6 : 0}}, location.origin);
-  }
-  // tocar el escenario abre el archipiélago (archipielago.html, el mismo que Tom); tocar una isla abre su sección
-  const archi = document.getElementById("archi");
-  function abreArchi() {
-    if (!archi.querySelector("iframe")) archi.insertAdjacentHTML("beforeend", `<iframe id="archi-marco" src="/archipielago.html" title="El archipiélago: toca una isla para acercarte; tócala otra vez para abrir su sección"></iframe>`);
-    archi.classList.add("si"); archi.setAttribute("aria-hidden", "false");
-    document.getElementById("mundo").contentWindow?.postMessage({mundoEstado: {pausa: true}}, location.origin);
-  }
-  function cierraArchi() {
-    archi.classList.remove("si"); archi.setAttribute("aria-hidden", "true");
-    document.getElementById("mundo").contentWindow?.postMessage({mundoEstado: {pausa: false}}, location.origin);
-  }
-  document.getElementById("archi-cerrar").onclick = cierraArchi;
-  addEventListener("keydown", e => { if (e.key === "Escape" && archi.classList.contains("si")) cierraArchi(); });
   addEventListener("message", e => {
     if (e.origin !== location.origin || !e.data || !e.data.mundo) return;
-    const m = e.data.mundo, desdeMundo = e.source === document.getElementById("mundo").contentWindow;
-    if (m.listo && desdeMundo) { mundoListo = true; animo(); }
+    const marco = document.getElementById("mundo");
+    if (e.source !== marco.contentWindow) return;
+    const m = e.data.mundo;
     // el archipiélago listo: se le pasan los datos de verdad de cada isla (/api/mundo)
-    const marco = document.getElementById("archi-marco");
-    if (m.listo && marco && e.source === marco.contentWindow)
-      fetch("/api/mundo", {credentials: "same-origin"}).then(r => r.ok ? r.json() : null)
-        .then(d => d && marco.contentWindow.postMessage({mundoEstado: {islas: d.islas}}, location.origin)).catch(() => {});
-    if (m.toque === "escenario" && desdeMundo && !editando) abreArchi();
+    if (m.listo) fetch("/api/mundo", {credentials: "same-origin"}).then(r => r.ok ? r.json() : null)
+      .then(d => d && marco.contentWindow.postMessage({mundoEstado: {islas: d.islas}}, location.origin)).catch(() => {});
+    if ("foco" in m) verIsla(m.foco);   // una isla tocada: sus datos debajo; ninguna: Hoy
     if (m.abrir && /^\/[a-z]+\.html$/.test(m.abrir)) location.href = m.abrir;
   });
   document.addEventListener("visibilitychange", () => document.getElementById("mundo").contentWindow?.postMessage({mundoEstado: {pausa: document.hidden}}, location.origin));

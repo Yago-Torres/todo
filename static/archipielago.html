@@ -1,8 +1,9 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>El archipiélago</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap">
 <style>
   /* Paso 14 del rediseño de Tom: el archipiélago entero. Hoy en el centro (faro y puerto de dirigibles) y alrededor las seis
      islas de verdad, con su propio código. La gente cruza por los puentes y viaja en dirigible. */
@@ -122,7 +123,6 @@
     if (window.parent !== window) window.parent.postMessage({mundo: msg}, location.origin === "null" ? "*" : location.origin);
   };
   const RUTAS = {pueblo: "/habitos.html", ruina: "/entreno.html", arbol: "/salud.html", embalse: "/gastos.html", inversion: "/inversiones.html", pendientes: "/pendientes.html"};
-  addEventListener("load", () => avisa({listo: true}));
   // los datos de verdad de cada isla: {islas: {pueblo: {...}, ...}} (lo manda el hub o Tom tras «listo»)
   window.mundo = {estado(e) {
     if (!e || !e.islas) return;
@@ -2784,6 +2784,7 @@
   enfoca = i => {
     foco = i;
     botonesIsla.forEach((b, j) => b.setAttribute("aria-pressed", j === i));
+    avisa({foco: i != null && i > 0 ? ISLAS[i].id : null});
     focoEl.classList.toggle("si", i != null);
     if (i != null) { focoEl.querySelector("b").textContent = ISLAS[i].t; focoEl.querySelector("span").textContent = i ? `${ISLAS[i].sec} · toca para abrir` : "El centro: el tiempo, la hora y el faro"; }
   };
@@ -2884,5 +2885,6 @@
     r.render(escena, cam);
   }
   requestAnimationFrame(bucle);
+  avisa({listo: true});
 })();
 </script>

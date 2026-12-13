@@ -54,5 +54,9 @@ vuelve a montar todas las páginas.
      el avión se acerca con los meses sin aportar.
    - Puerto (Pendientes): hechas en total, por hacer, en curso, atrasadas, bloqueadas y hechas este ciclo; se apaga
      con los días sin tachar nada.
-   Falta: la vista de cada isla dentro de su sección, con el zorro en su sitio.
+   - Web (Yago, 13/12: «ves la isla y si le das a una, se pone grande y abajo los datos»): en `hub.html` la portada es
+     el archipiélago entero (en vez de la peña). Tocar una isla la acerca y manda `{foco: id}`; debajo salen los datos
+     de su sección, montados solos con los widgets del catálogo de esa sección (`widgetsDe`), con «Hoy» para volver a
+     tus widgets y «Abrir …» para ir a la sección. Tocarla otra vez abre la sección.
+   - Tom: la isla irá arriba de cada sección, con el zorro (pendiente).
 5. Remate: el zorro sustituye a la mascota, foto para el widget, copia de Aitana.
