@@ -56,6 +56,11 @@ enum Almacen {
 
     private static var ficheroClaves: URL { carpeta.appendingPathComponent("claves.json") }
     private static var ficheroHoy: URL { carpeta.appendingPathComponent("hoy.json") }
+    private static var ficheroMundo: URL { carpeta.appendingPathComponent("mundo.png") }
+
+    /// La foto del escenario del hub (el mundo con el zorro) para el widget «Tu mundo» (MundoVista.swift la hace).
+    static func guardaFotoMundo(_ datos: Data) { escribe(datos, en: ficheroMundo) }
+    static func leeFotoMundo() -> Data? { try? Data(contentsOf: ficheroMundo) }
 
     private static func escribe(_ datos: Data, en url: URL) {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

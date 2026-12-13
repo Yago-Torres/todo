@@ -224,7 +224,7 @@ def islas(s, hoy, otras=None, rachas=None):
             "manana": _dias_seguidos(lambda d: bool(s["log"].get(d)), hoy),
             "constancia": _semanas_seguidas(lambda ds: any(con_entreno(d) for d in ds), hoy),
             "hoy": con_entreno(hoy),
-            "f": round(min(1, max(0, (sin - 7) / 14)), 2),
+            "f": 0 if sin >= 999 else round(min(1, max(0, (sin - 7) / 14)), 2),   # sin ningún entreno apuntado, neutra
         }
 
     def arbol():
@@ -239,7 +239,7 @@ def islas(s, hoy, otras=None, rachas=None):
             "pasos": _semanas_seguidas(lambda ds: media("pasos", ds) >= 8000, hoy),
             "peso": _semanas_seguidas(lambda ds: any(d in peso for d in ds), hoy),
             "movil": 0,
-            "f": round(min(1, max(0, (sin - 3) / 11)), 2),
+            "f": 0 if sin >= 999 else round(min(1, max(0, (sin - 3) / 11)), 2),   # sin ningún dato de Salud, neutra
         }
 
     def embalse():
@@ -287,7 +287,7 @@ def islas(s, hoy, otras=None, rachas=None):
             "atr": sum(1 for t in abiertas if t.get("due") and t["due"] < hoy),
             "bloq": sum(1 for t in abiertas if t.get("estado") == "bloqueada"),
             "ciclo": sum(1 for t in hechas if desde.isoformat() <= (t.get("hecha_el") or "") <= hasta.isoformat()),
-            "f": round(min(1, max(0, (sin - 1) / 4)), 2),
+            "f": 0 if sin >= 999 else round(min(1, max(0, (sin - 1) / 4)), 2),   # sin ninguna tarea hecha, neutra
         }
 
     for nombre, f in (("pueblo", pueblo), ("ruina", ruina), ("arbol", arbol), ("embalse", embalse), ("inversion", inversion), ("pendientes", pendientes)):

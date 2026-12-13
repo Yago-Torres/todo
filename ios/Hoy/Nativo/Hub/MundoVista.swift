@@ -1,5 +1,6 @@
 import SwiftUI
 import WebKit
+import WidgetKit
 
 /// El mundo de vóxeles (mundo.html, el mismo que sirve la web: ~/todo/mundo/monta.py) en el escenario del hub. Va en el
 /// paquete de la app (Hoy/Mundo/: mundo.html y three-0.128.0.min.js), así que pinta sin red. Tom le pasa el ánimo del
@@ -33,7 +34,11 @@ final class Mundo: NSObject, WKScriptMessageHandler {
 
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
         guard let d = m.body as? [String: Any] else { return }
-        if d["listo"] != nil { listo = true; envia() }
+        if d["listo"] != nil {
+            listo = true
+            envia()
+            Task { try? await Task.sleep(for: .seconds(3)); foto() }   // ya pintado: la foto para el widget
+        }
         if d["toque"] != nil { alToque?() }
     }
 
@@ -41,6 +46,18 @@ final class Mundo: NSObject, WKScriptMessageHandler {
     func estado(_ e: [String: Any]) {
         estadoActual.merge(e) { _, nuevo in nuevo }
         envia()
+    }
+
+    /// Una foto pequeña del escenario para el widget «Tu mundo» (al estar listo y al salir del hub).
+    func foto() {
+        guard listo, vista.window != nil, vista.bounds.width > 0 else { return }
+        let c = WKSnapshotConfiguration()
+        c.snapshotWidth = 400
+        vista.takeSnapshot(with: c) { imagen, _ in
+            guard let png = imagen?.pngData() else { return }
+            Almacen.guardaFotoMundo(png)
+            WidgetCenter.shared.reloadTimelines(ofKind: "TomMundo")
+        }
     }
 
     private func envia() {
@@ -67,7 +84,10 @@ struct HubEscenario: View {
             .clipShape(RoundedRectangle(cornerRadius: Hub.radioEscena, style: .continuous))
         }
         .onAppear { Mundo.shared.estado(["pausa": false]) }
-        .onDisappear { Mundo.shared.estado(["pausa": true]) }
+        .onDisappear {
+            Mundo.shared.foto()
+            Mundo.shared.estado(["pausa": true])
+        }
         .accessibilityElement()
         .accessibilityLabel("El escenario de Hoy: la peña con el faro, un árbol y el zorro")
     }

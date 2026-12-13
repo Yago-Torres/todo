@@ -1070,6 +1070,9 @@ def test_bancos():
     assert len({m["id"] for m in ms.values()}) == 6 and bancos.normaliza(guardado)[0]["id"] == bancos.normaliza(guardado)[0]["id"]   # estables
     # 04/12: lo que sale de TR con importe de compra (redondo + 1 € de comisión, o un plan sin ella) y que invest aún no
     # tiene: posible compra los primeros días (aviso: exporta el CSV); pasado ese tiempo, la tarjeta
+    a, b = {"booking_date": "2026-12-03", "x": 1}, {"booking_date": "2026-12-01", "x": 2}
+    assert bancos.junta([b, a], [a], "2026-12-08") == [b, a]   # TR devuelve el del 03 aunque se pida desde el 08: no se repite
+    assert bancos.junta([b, a], [], "2026-12-08") == [b, a]
     assert [bancos.parece_compra(x) for x in (101, 100.99, 51, 50, 51.5, 69.9, 6, 17.63)] == [True, True, True, True, False, False, False, False]
     tr = lambda hoy: {m["imp"]: m["tipo"] for m in bancos.clasifica(bancos.normaliza(guardado), [], hoy) if m["banco"] == "tr"}
     assert tr(date(2026, 12, 3)) == {101: "posible_compra", 17.63: "gasto"} and tr(date(2026, 12, 20))[101] == "gasto"
@@ -1816,6 +1819,9 @@ def test_series():
     assert isl["pendientes"]["ciclo"] == 1 and isl["pendientes"]["f"] == 0
     assert isl["embalse"]["meses"] == 1 and isl["embalse"]["pasados"] == 1 and isl["embalse"]["queda"] == 10
     assert "inversion" not in isl and isl["ruina"]["carrera"] == 5 and isl["arbol"]["peso"] >= 0
+    # una sección sin ningún dato (la copia de Aitana) queda neutra, no marchita
+    vacio = series.islas(clean({}), hoy, {"todas": lambda: [], "ciclo": lambda: (_d(2026, 11, 30), _d(2026, 12, 20))})
+    assert vacio["ruina"]["f"] == 0 and vacio["arbol"]["f"] == 0 and vacio["pendientes"]["f"] == 0
 
 
 if __name__ == "__main__":

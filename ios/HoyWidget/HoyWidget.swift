@@ -113,6 +113,7 @@ struct WidgetsDePantalla: WidgetBundle {
 struct WidgetsDeApuntar: WidgetBundle {
     var body: some Widget {
         ApuntarWidget()
+        MundoWidget()
     }
 }
 

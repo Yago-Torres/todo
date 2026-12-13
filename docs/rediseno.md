@@ -64,4 +64,12 @@ vuelve a montar todas las páginas.
      (`window.mundo.estado({isla, pausa})`; avisan `{listo}` y, en `?modo=franja`, `{toque: "isla"}`). En Tom,
      `IslaSeccion.swift`: franja de 240 pt (200 en Pendientes) con cámara más cerca; tocarla la abre a pantalla completa
      con sus zonas. Solo con «Hoy nuevo» encendido.
-5. Remate: el zorro sustituye a la mascota, foto para el widget, copia de Aitana.
+5. Remate:
+   - Icono: seis opciones hechas con el motor (la cara del zorro, el zorro sentado, la isla de Hoy, el faro, el faro de
+     noche, el zorro y el faro), a elegir. Irá como `AppIcon` y entre los alternativos.
+   - Widget «Tu mundo» (`HoyWidget/MundoWidget.swift`): la foto del escenario que hace Tom al estar listo y al salir del
+     hub (`Mundo.foto()`, `Almacen.guardaFotoMundo`).
+   - Copia de Aitana (`todo-aitana`, mismo código, su `.env`): `/api/series` y `/api/mundo` salen con sus datos (su
+     calendario, vault y gastos; inversiones vacías). Las islas sin ningún dato quedan neutras, no marchitas.
+   - Pendiente: que el hub sea la portada por defecto (y el zorro sustituya a la mascota de `mascota.js` /
+     `Mascota/`) cuando Yago lo haya probado en el iPhone.
