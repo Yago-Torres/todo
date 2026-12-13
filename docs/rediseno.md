@@ -19,7 +19,9 @@ vuelve a montar todas las páginas.
 ## Fases
 
 0. Preparación: three.js y las letras (hecho el 13/12).
-1. El hub (SwiftUI y `static/hoy.html`).
+1. El hub: en la web, `static/hub.html` (página aparte mientras se prueba: cabecera, cielo según la hora y la
+   rejilla de widgets con «Editar», disposición en `localStorage`); en Tom, `PantallaHub` tras Configurar → «Hoy nuevo».
+   Cuando se apruebe, sustituye a `hoy.html` y a `PantallaHoy`.
 2. El mundo compartido (`mundo.html`, vista «hoy», puente de datos).
 3. El archipiélago.
 4. Las islas, una a una, con datos reales.
