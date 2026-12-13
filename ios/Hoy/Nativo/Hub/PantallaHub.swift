@@ -26,7 +26,7 @@ struct PantallaHub: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Hub.hueco + 6) {
                 cabecera
-                HubEscenario()
+                HubEscenario { if !editando { archipielago = true } }
                 if hub.widgets.isEmpty {
                     Text("Sin widgets. Mantén pulsado aquí o toca «Añadir».")
                         .font(Hub.letra(14)).foregroundStyle(Hub.suave)
@@ -44,7 +44,6 @@ struct PantallaHub: View {
         .task { await hub.carga() }
         .onChange(of: hub.series["habitos.dia"]?.ahora, initial: true) { _, dia in animo(dia) }
         // tocar el escenario abre el archipiélago (no en edición)
-        .onAppear { Mundo.shared.alToque = { if !editando { archipielago = true } } }
         .fullScreenCover(isPresented: $archipielago) { ArchipielagoVista() }
         .sheet(item: $editado) { w in
             CreadorWidget(hub: hub, original: w) { nuevo in guardaWidget(nuevo) } quitar: { quita(w) }

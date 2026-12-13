@@ -78,3 +78,13 @@ vuelve a montar todas las páginas.
      `Almacen.defaults`; Configurar → «Hoy nuevo» la apaga). El icono principal es la cara del zorro (`AppIcon` y la web:
      `apple-touch-icon.png`, `favicon.ico`, `icon.svg`; copias de los de antes en `~/backups/*.antes-zorro`). La mascota
      de antes (fantasma y flor) solo sale ya en la Hoy de antes.
+   - 13/12, lo primero que vio Yago en el iPhone:
+     - «Quiero que el zorro salga en el archipiélago»: el zorro vive ahora en Hoy, la isla del centro del archipiélago
+       (`zorroHoy`, `ZORRO.acompanante`, ánimo por `window.mundo.estado({alegre, fallo})`). En Tom, el escenario del hub
+       es el archipiélago (`archipielago.html?modo=escenario`: gira solo, con la cámara más cerca de Hoy, sin tarjetas);
+       la peña de `mundo.html` ya no se usa. En la web, la portada también lleva al zorro.
+     - Deslizar de lado para pasar de sección no iba en Pendientes. Allí (y en Documentos) las filas se deslizan
+       (completar, borrar), así que antes la sección solo pasaba desde un borde de 28 pt. Ahora, fuera de la lista
+       (`.conFilasDeslizables()`) se pasa en cualquier sitio, y sobre ella desde un borde de 44 pt. Gastos sale de la
+       lista (sus filas no se deslizan). El escenario del hub y las franjas de las islas no reciben toques (eran
+       WebViews que se quedaban el gesto); tocarlos abre el archipiélago o la isla a pantalla completa.

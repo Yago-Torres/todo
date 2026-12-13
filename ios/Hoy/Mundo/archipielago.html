@@ -84,6 +84,7 @@
   .foco { pointer-events: auto; cursor: pointer; left: 16px; right: 16px; top: auto; bottom: max(24px, env(safe-area-inset-bottom)); padding: 14px 16px;
     border-radius: 18px; background: color-mix(in srgb, var(--pantalla, #fff) 88%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
   .escena.oscura .foco { background: rgba(14, 14, 14, .82); }
+  .escenario .foco { display: none !important; }
 </style>
 
 <div class="cab">
@@ -124,8 +125,16 @@
   };
   const RUTAS = {pueblo: "/habitos.html", ruina: "/entreno.html", arbol: "/salud.html", embalse: "/gastos.html", inversion: "/inversiones.html", pendientes: "/pendientes.html"};
   // los datos de verdad de cada isla: {islas: {pueblo: {...}, ...}} (lo manda el hub o Tom tras «listo»)
+  // modo escenario (?modo=escenario, el hub de Tom): gira solo y despacio, sin tarjetas; los toques los lleva la app
+  const ESCENARIO = new URLSearchParams(location.search).get("modo") === "escenario";
+  if (ESCENARIO) document.documentElement.classList.add("escenario");
+  const animoZorro = {alegre: false, fallo: 0};
   window.mundo = {estado(e) {
-    if (!e || !e.islas) return;
+    if (!e) return;
+    if (e.pausa != null) window.__pausa = !!e.pausa;
+    if (e.alegre != null) animoZorro.alegre = !!e.alegre;
+    if (e.fallo != null) animoZorro.fallo = +e.fallo || 0;
+    if (!e.islas) return;
     for (const [id, d] of Object.entries(e.islas)) { try { MODS[id] && MODS[id].pon && MODS[id].pon(d); } catch (err) {} }
     ensucia(true);
   }};
@@ -2656,8 +2665,12 @@
     const extras = new THREE.Group(); g.add(extras);
     return {g, mallas, extras, vox: new Map(), animando: false, caps: CAPS};
   });
+  // el zorro vive en Hoy, la isla del centro: pasea, se sienta, husmea; de noche duerme (ZORRO de bloque-vox.js)
+  const zorroHoy = ZORRO.acompanante({padre: grupos[0].g, escala: .42, cerca: [4, 6, 4], modo: "ronda",
+    fallo: () => animoZorro.fallo, alegre: () => animoZorro.alegre, noche: () => noche});
   function regenera(grande) {
     const mapas = componer(), ahora = performance.now();
+    zorroHoy.suelo(mapas[0]);
     mapas.forEach((Q, i) => {
       const gr = grupos[i], tapa = q => { const o = Q.m.get(q); return o && !TRANS.has(o.c); }, nuevas = new Set();
       let ymin = 99, ymax = -99; for (const v of Q.m.values()) { ymin = Math.min(ymin, v.y); ymax = Math.max(ymax, v.y); }
@@ -2824,11 +2837,13 @@
   function bucle(ahora) {
     requestAnimationFrame(bucle);
     const dt = Math.max(0, Math.min(.05, (ahora - antes) / 1000)); antes = ahora;
-    if (document.hidden || !visible) return;
+    if (document.hidden || !visible || window.__pausa) return;
     // si los fotogramas tardan, baja la resolución poco a poco (nunca de 1)
     lento = dt > .034 ? lento + dt : Math.max(0, lento - dt * .5);
     if (lento > 1.5 && resolucion > 1) { resolucion = Math.max(1, resolucion - .25); r.setPixelRatio(resolucion); ajusta(); lento = 0; }
     const tt = ahora / 1000;
+    zorroHoy.mueve(tt, dt);
+    if (ESCENARIO && !g.arrastra && !g.encaje) g.ang += dt * .05;   // en el hub gira solo, despacio
     if (estado.hora === "ahora" && new Date().getMinutes() !== minuto) { minuto = new Date().getMinutes(); luz(); }
     if (sucio) { sucio = false; regenera(grandeP); grandeP = false; puerto = estado.variante === "puerto" ? [0, 11, 0] : estado.variante === "faro" ? [5, 15, 0] : [5, 10, 4]; }
     grupos.forEach(gr => { if (gr.animando) gr.animando = escribe(gr, ahora, dt); });
@@ -2854,7 +2869,7 @@
     cono.material.uniforms.opacity.value = encendido * .32 * fuerza;
     bombilla.material.color.setHex(encendido > .05 ? 0xffd27a : 0xd9cfb8);
     // la cámara
-    const objZoom = foco == null ? 1 : 2.3, objMira = foco == null ? new THREE.Vector3(0, centroY, 0) : girada(foco);
+    const objZoom = foco == null ? (ESCENARIO ? 1.6 : 1) : 2.3, objMira = foco == null ? new THREE.Vector3(0, centroY, 0) : girada(foco);
     const f = quieto ? 1 : Math.min(1, dt * 3.2);
     vista.zoom += (objZoom - vista.zoom) * f; vista.mira.lerp(objMira, f);
     cam.zoom = vista.zoom; cam.updateProjectionMatrix();

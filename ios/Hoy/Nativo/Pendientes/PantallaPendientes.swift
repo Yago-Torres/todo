@@ -201,6 +201,7 @@ struct PantallaPendientes: View {
             case .vault: seccionVault
             }
         }
+        .conFilasDeslizables()   // sobre las tareas (que se deslizan para completar), la sección pasa desde los bordes
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .listSectionSpacing(Tema.Espacio.m)

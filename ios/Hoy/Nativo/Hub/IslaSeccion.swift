@@ -39,6 +39,8 @@ final class IslaWeb: NSObject, WKScriptMessageHandler {
         vista.scrollView.backgroundColor = .clear
         vista.scrollView.isScrollEnabled = false
         vista.scrollView.contentInsetAdjustmentBehavior = .never
+        // en franja la isla no recibe toques: deslizar de lado pasa de sección y tocarla la abre (FranjaIsla)
+        vista.isUserInteractionEnabled = !franja
         if let url = Bundle.main.url(forResource: "isla-\(id)", withExtension: "html"),
            let conModo = URL(string: url.absoluteString + (franja ? "?modo=franja" : "")) {
             vista.loadFileURL(conModo, allowingReadAccessTo: url.deletingLastPathComponent())
@@ -118,6 +120,8 @@ private struct FranjaIsla: View {
             }
             .frame(height: alto)
             .clipShape(RoundedRectangle(cornerRadius: Hub.radioEscena, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Hub.radioEscena, style: .continuous))
+            .onTapGesture { completa = true }
         }
         .onAppear {
             isla.pausa(false)

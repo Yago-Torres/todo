@@ -345,7 +345,8 @@ fondo, aparato}`. Elegir un tema copia sus valores; tocar cualquiera después lo
   periodo (`HubDatos`, `HubWidgets`). Mantener pulsado entra en edición: mantener y arrastrar mueve, la esquina ensancha y
   alarga (`HubDatos.asienta`: lo que choca baja y todo sube), tocar abre el creador. Se guardan en `hubWidgets` (app group).
   Se enciende en Configurar → «Hoy nuevo»; `PortadaHoy` (Registro) elige entre ella y `PantallaHoy`.
-  Fase 2: el escenario es el mundo de vóxeles compartido con la web (`MundoVista.swift`: `Mundo.shared`, un `WKWebView`
+  Escenario del hub (desde el 13/12): el archipiélago con el zorro en Hoy (`archipielago.html?modo=escenario`, gira
+  solo; sin toques: tocarlo abre `ArchipielagoVista`). Antes, fase 2: el escenario era el mundo de vóxeles compartido con la web (`MundoVista.swift`: `Mundo.shared`, un `WKWebView`
   que carga `Hoy/Mundo/mundo.html` del paquete, sin red). `mundo.html` se genera en `~/todo/mundo/monta.py`: copiarla aquí
   al cambiarla. Tom le pasa el ánimo del zorro (`habitos.dia`) y la pausa; la página avisa con «listo» y «toque».
   Fase 3: tocar el escenario abre el archipiélago a pantalla completa (`ArchipielagoVista.swift`: un `WKWebView` con

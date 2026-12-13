@@ -67,16 +67,18 @@ struct Pestanas: View {
         .onChange(of: navegador.pestana, initial: true) { _, p in Uso.apunta(p) }
     }
 
-    /// Solo arrastres claramente horizontales; en las listas con filas que se deslizan (completar, borrar…),
-    /// solo desde los bordes.
+    /// Solo arrastres claramente horizontales. En las secciones con filas que se deslizan (completar, borrar…), si el
+    /// dedo empieza sobre esa lista (`.conFilasDeslizables()`), solo desde los bordes; fuera de ella (cabecera, isla,
+    /// buscador, píldoras), en cualquier sitio. Una sección de esas sin su lista apuntada sigue solo desde los bordes.
     private func puedeArrastrar(_ g: DragGesture.Value) -> Bool {
         let dx = g.translation.width, dy = g.translation.height
         guard abs(dx) > abs(dy) * 2 else { return false }
         // empezó en algo que se desplaza de lado (las píldoras de Inversiones, sugerencias…): eso se mueve, la sección no
         if ZonasSinDeslizar.shared.contiene(g.startLocation) { return false }
-        if Self.conFilasDeslizables.contains(navegador.pestana) {
+        if Self.conFilasDeslizables.contains(navegador.pestana),
+           !ZonasConFilas.shared.hayZonas || ZonasConFilas.shared.contiene(g.startLocation) {
             let x = g.startLocation.x, ancho = UIScreen.main.bounds.width
-            return x < 28 || x > ancho - 28
+            return x < 44 || x > ancho - 44
         }
         return true
     }
@@ -86,7 +88,8 @@ struct Pestanas: View {
         Dock.visibles().indices.contains(Self.indice(navegador.pestana) + (dx < 0 ? 1 : -1))
     }
 
-    private static let conFilasDeslizables: Set<String> = ["/pendientes.html", "/documentos.html", "/gastos.html"]
+    // Gastos ya no: sus filas no se deslizan (las reglas, que sí, van en su hoja aparte)
+    private static let conFilasDeslizables: Set<String> = ["/pendientes.html", "/documentos.html"]
 
     private static func indice(_ pestana: String) -> Int {
         Dock.visibles().firstIndex { $0.href == Navegador.seccion(pestana) } ?? 0
@@ -139,6 +142,37 @@ private struct SinDeslizarSeccion: ViewModifier {
 extension View {
     /// Para un ScrollView horizontal dentro de una sección: arrastrar ahí no pasa a la sección de al lado.
     func sinDeslizarSeccion() -> some View { modifier(SinDeslizarSeccion()) }
+    /// Para una lista con filas que se deslizan (completar, borrar…): sobre ella, la sección solo pasa desde los bordes.
+    func conFilasDeslizables() -> some View { modifier(ConFilasSeccion()) }
+}
+
+/// Dónde están las listas con filas deslizables de la sección que se ve (coordenadas de pantalla).
+@MainActor
+final class ZonasConFilas {
+    static let shared = ZonasConFilas()
+    private var zonas: [UUID: CGRect] = [:]
+
+    var hayZonas: Bool { !zonas.isEmpty }
+    func pon(_ id: UUID, _ marco: CGRect) { zonas[id] = marco }
+    func quita(_ id: UUID) { zonas[id] = nil }
+    func contiene(_ punto: CGPoint) -> Bool { zonas.values.contains { $0.contains(punto) } }
+}
+
+private struct ConFilasSeccion: ViewModifier {
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .background {
+                GeometryReader { g in
+                    let marco = g.frame(in: .global)
+                    Color.clear
+                        .onAppear { ZonasConFilas.shared.pon(id, marco) }
+                        .onChange(of: marco) { _, nuevo in ZonasConFilas.shared.pon(id, nuevo) }
+                }
+            }
+            .onDisappear { ZonasConFilas.shared.quita(id) }
+    }
 }
 
 /// El registro de uso del servidor (uso.py, POST /api/uso): la sección o la vista que abres. Sin esperar ni reintentar:

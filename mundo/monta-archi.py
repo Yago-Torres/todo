@@ -43,14 +43,32 @@ t = rep(t, "<script>\n(() => {\n", """<script>
   };
   const RUTAS = {pueblo: "/habitos.html", ruina: "/entreno.html", arbol: "/salud.html", embalse: "/gastos.html", inversion: "/inversiones.html", pendientes: "/pendientes.html"};
   // los datos de verdad de cada isla: {islas: {pueblo: {...}, ...}} (lo manda el hub o Tom tras «listo»)
+  // modo escenario (?modo=escenario, el hub de Tom): gira solo y despacio, sin tarjetas; los toques los lleva la app
+  const ESCENARIO = new URLSearchParams(location.search).get("modo") === "escenario";
+  if (ESCENARIO) document.documentElement.classList.add("escenario");
+  const animoZorro = {alegre: false, fallo: 0};
   window.mundo = {estado(e) {
-    if (!e || !e.islas) return;
+    if (!e) return;
+    if (e.pausa != null) window.__pausa = !!e.pausa;
+    if (e.alegre != null) animoZorro.alegre = !!e.alegre;
+    if (e.fallo != null) animoZorro.fallo = +e.fallo || 0;
+    if (!e.islas) return;
     for (const [id, d] of Object.entries(e.islas)) { try { MODS[id] && MODS[id].pon && MODS[id].pon(d); } catch (err) {} }
     ensucia(true);
   }};
   addEventListener("message", e => { if ((e.origin === location.origin || location.origin === "null") && e.data && e.data.mundoEstado) window.mundo.estado(e.data.mundoEstado); });
 """)
 t = rep(t, "${ISLAS[i].sec} · en Tom, tocar aquí abriría la sección", "${ISLAS[i].sec} · toca para abrir")
+t = rep(t, "    return {g, mallas, extras, vox: new Map(), animando: false, caps: CAPS};\n  });\n",
+          "    return {g, mallas, extras, vox: new Map(), animando: false, caps: CAPS};\n  });\n"
+          "  // el zorro vive en Hoy, la isla del centro: pasea, se sienta, husmea; de noche duerme (ZORRO de bloque-vox.js)\n"
+          "  const zorroHoy = ZORRO.acompanante({padre: grupos[0].g, escala: .42, cerca: [4, 6, 4], modo: \"ronda\",\n"
+          "    fallo: () => animoZorro.fallo, alegre: () => animoZorro.alegre, noche: () => noche});\n")
+t = rep(t, "    const mapas = componer(), ahora = performance.now();\n", "    const mapas = componer(), ahora = performance.now();\n    zorroHoy.suelo(mapas[0]);\n")
+t = rep(t, "    const tt = ahora / 1000;\n", "    const tt = ahora / 1000;\n    zorroHoy.mueve(tt, dt);\n    if (ESCENARIO && !g.arrastra && !g.encaje) g.ang += dt * .05;   // en el hub gira solo, despacio\n")
+t = rep(t, "    if (document.hidden || !visible) return;", "    if (document.hidden || !visible || window.__pausa) return;")
+t = rep(t, "const objZoom = foco == null ? 1 : 2.3,", "const objZoom = foco == null ? (ESCENARIO ? 1.6 : 1) : 2.3,")
+t = rep(t, "</style>\n", "  .escenario .foco { display: none !important; }\n</style>\n")
 # cada isla enfocada se avisa (la web enseña debajo los datos de su sección): {foco: id} o {foco: null}
 t = rep(t, '    botonesIsla.forEach((b, j) => b.setAttribute("aria-pressed", j === i));\n', '    botonesIsla.forEach((b, j) => b.setAttribute("aria-pressed", j === i));\n    avisa({foco: i != null && i > 0 ? ISLAS[i].id : null});\n')
 t = rep(t, "    enfoca(mejor === foco ? null : mejor);\n", """    if (mejor != null && mejor === foco && RUTAS[ISLAS[mejor].id]) { avisa({abrir: RUTAS[ISLAS[mejor].id]}); return; }

@@ -2,15 +2,15 @@ import SwiftUI
 import WebKit
 import WidgetKit
 
-/// El mundo de vóxeles (mundo.html, el mismo que sirve la web: ~/todo/mundo/monta.py) en el escenario del hub. Va en el
-/// paquete de la app (Hoy/Mundo/: mundo.html y three-0.128.0.min.js), así que pinta sin red. Tom le pasa el ánimo del
-/// zorro y si está fuera de pantalla (`estado`); la página avisa al pintar («listo») y al tocarla («toque»), por el canal
-/// «mundo». Uno solo para toda la app: el WebView se crea una vez y se reutiliza.
+/// El escenario del hub: el archipiélago con el zorro paseando por Hoy (archipielago.html?modo=escenario, el mismo que
+/// la portada de la web: ~/todo/mundo/monta-archi.py), girando solo y despacio. Va en el paquete (Hoy/Mundo/), sin red.
+/// Tom le pasa el ánimo del zorro, la pausa y los datos de cada isla (`estado`); la página avisa al montarse («listo»)
+/// por el canal «mundo». No recibe toques: tocar el escenario abre el archipiélago a pantalla completa (ahí sí se gira y
+/// se tocan las islas) y deslizar de lado sigue pasando de sección. Uno solo para toda la app: se crea una vez.
 @MainActor
 final class Mundo: NSObject, WKScriptMessageHandler {
     static let shared = Mundo()
     let vista: WKWebView
-    var alToque: (() -> Void)?
     private var listo = false
     private var estadoActual: [String: Any] = [:]
 
@@ -27,8 +27,10 @@ final class Mundo: NSObject, WKScriptMessageHandler {
         vista.scrollView.isScrollEnabled = false
         vista.scrollView.contentInsetAdjustmentBehavior = .never
         vista.isAccessibilityElement = false
-        if let url = Bundle.main.url(forResource: "mundo", withExtension: "html") {
-            vista.loadFileURL(url, allowingReadAccessTo: url.deletingLastPathComponent())
+        vista.isUserInteractionEnabled = false
+        if let url = Bundle.main.url(forResource: "archipielago", withExtension: "html"),
+           let escenario = URL(string: url.absoluteString + "?modo=escenario") {
+            vista.loadFileURL(escenario, allowingReadAccessTo: url.deletingLastPathComponent())
         }
     }
 
@@ -37,9 +39,13 @@ final class Mundo: NSObject, WKScriptMessageHandler {
         if d["listo"] != nil {
             listo = true
             envia()
-            Task { try? await Task.sleep(for: .seconds(3)); foto() }   // ya pintado: la foto para el widget
+            Task {
+                await DatosMundo.shared.carga()   // las islas con tus datos (/api/mundo)
+                if !DatosMundo.shared.islas.isEmpty { estado(["islas": DatosMundo.shared.islas]) }
+                try? await Task.sleep(for: .seconds(3))
+                foto()   // ya pintado: la foto para el widget
+            }
         }
-        if d["toque"] != nil { alToque?() }
     }
 
     /// Lo que el mundo tiene que saber (se junta con lo anterior y se reenvía si la página se recarga).
@@ -71,8 +77,10 @@ private struct MundoWeb: UIViewRepresentable {
     func updateUIView(_ v: WKWebView, context: Context) {}
 }
 
-/// El escenario de Hoy: el cielo según la hora real debajo (mientras carga) y el mundo con el zorro encima.
+/// El escenario de Hoy: el cielo según la hora real debajo (mientras carga) y el archipiélago con el zorro encima.
+/// Tocarlo llama a `alTocar` (el hub abre el archipiélago a pantalla completa).
 struct HubEscenario: View {
+    var alTocar: () -> Void = {}
     var body: some View {
         TimelineView(.everyMinute) { contexto in
             let cielo = Self.cielo(Calendar.current.component(.hour, from: contexto.date))
@@ -82,6 +90,8 @@ struct HubEscenario: View {
             }
             .frame(height: 270)
             .clipShape(RoundedRectangle(cornerRadius: Hub.radioEscena, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Hub.radioEscena, style: .continuous))
+            .onTapGesture { alTocar() }
         }
         .onAppear { Mundo.shared.estado(["pausa": false]) }
         .onDisappear {
@@ -89,7 +99,10 @@ struct HubEscenario: View {
             Mundo.shared.estado(["pausa": true])
         }
         .accessibilityElement()
-        .accessibilityLabel("El escenario de Hoy: la peña con el faro, un árbol y el zorro")
+        .accessibilityLabel("El archipiélago, con el zorro en la isla de Hoy")
+        .accessibilityHint("Ábrelo para girarlo y tocar las islas")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { alTocar() }
     }
 
     static func cielo(_ h: Int) -> (Color, Color) {

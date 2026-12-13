@@ -148,6 +148,7 @@ struct PantallaDocumentos: View {
                 }
             }
         }
+        .conFilasDeslizables()   // sobre los documentos (que se deslizan para borrar), la sección pasa desde los bordes
         .listStyle(.insetGrouped)
         .scrollContentBackground(.hidden)
         .listSectionSpacing(Tema.Espacio.m)
