@@ -8,11 +8,11 @@
 <link rel="preload" href="/fuentes/big-shoulders-display-normal-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/fuentes/work-sans-normal-latin.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <style>
-  /* El hub del rediseño de Tom, fase 1 (docs/rediseno.md): cabecera, el escenario (de momento el cielo según la hora;
-     el mundo 3D llega en la fase 2) y la rejilla de widgets de 4 columnas, S (media fila) y M (fila entera).
-     «Editar» permite recolocarlos, cambiarles el tamaño y quitarlos; la disposición se guarda en este navegador.
-     Mismas medidas que PantallaHub en Tom: espaciado medio, esquinas suaves, cifras de 52 px. Página aparte mientras
-     se prueba: la portada sigue siendo hoy.html. */
+  /* El hub del rediseño de Tom (docs/rediseno.md). Cabecera, el escenario (el cielo según la hora; el mundo 3D llega
+     en la fase 2) y una rejilla fina de 8 columnas donde cada widget lo crea Yago: un dato de cualquier sección
+     (/api/series/catalogo), una gráfica (cifra, línea, barras, anillo, calor o lista) y un periodo. En «Editar» se
+     arrastran, se ensanchan y alargan desde la esquina (los demás se apartan), se cambian y se quitan. La disposición
+     se guarda en este navegador. Mismos datos y medidas que PantallaHub en Tom. Página aparte mientras se prueba. */
   @font-face { font-family: "Big Shoulders Display"; font-style: normal; font-weight: 400 800; font-display: swap;
     src: url("/fuentes/big-shoulders-display-normal-latin.woff2?v=1") format("woff2");
     unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
@@ -28,7 +28,7 @@
   :root {
     --pantalla: #FFFFFF; --widget: #F6F6F4; --texto: #0B0B0B; --suave: #6F6F6B; --linea: #E6E6E2;
     --musgo: #5F7F35; --aviso: #B4432F;
-    --hueco: 10px; --relleno: 14px; --margen: 22px; --r-widget: 16px; --r-escena: 26px; --cifra: 52px;
+    --hueco: 10px; --relleno: 14px; --margen: 22px; --r-widget: 16px; --r-escena: 26px; --fila: 40px;
     --f-cifra: "Big Shoulders Display", "Arial Narrow", sans-serif;
     --f-texto: "Work Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
     --curva: cubic-bezier(.65, 0, .35, 1);
@@ -39,75 +39,291 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--pantalla); color: var(--texto); font-family: var(--f-texto); font-size: 15px; line-height: 1.4;
     -webkit-font-smoothing: antialiased; }
-  .hub { max-width: 560px; margin: 0 auto; display: grid; gap: calc(var(--hueco) + 6px);
+  .hub { max-width: 620px; margin: 0 auto; display: grid; gap: calc(var(--hueco) + 6px);
     padding: max(18px, env(safe-area-inset-top)) max(var(--margen), env(safe-area-inset-right)) 120px max(var(--margen), env(safe-area-inset-left)); }
   .cab { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
   .cab h1 { margin: 0; font-family: var(--f-cifra); font-weight: 800; font-size: 34px; line-height: .95; letter-spacing: -.005em; }
   .cab p { margin: 2px 0 0; font-size: 13px; color: var(--suave); }
+  .cab .botones { display: flex; gap: 8px; }
   .btn { font: 600 15px var(--f-texto); color: var(--texto); background: var(--widget); border: 0; border-radius: 999px; min-height: 44px; padding: 0 16px; cursor: pointer; }
+  .btn.pri { background: var(--texto); color: var(--pantalla); }
   .escena { height: 270px; border-radius: var(--r-escena); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12px; }
   .escena span { font-size: 12px; }
-  .rejilla { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--hueco); }
-  .w { position: relative; grid-column: span 2; min-height: 112px; background: var(--widget); border-radius: var(--r-widget); padding: var(--relleno);
-    display: flex; flex-direction: column; gap: 8px; color: inherit; text-decoration: none; min-width: 0;
-    transition: transform .45s var(--curva); }
-  .w.m { grid-column: span 4; }
+  .rejilla { position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-auto-rows: var(--fila); gap: var(--hueco); }
+  .w { position: relative; background: var(--widget); border-radius: var(--r-widget); padding: var(--relleno); overflow: hidden;
+    display: flex; flex-direction: column; gap: 6px; color: inherit; text-decoration: none; min-width: 0; min-height: 0;
+    transition: transform .45s var(--curva); container-type: size; }
   .w:active { transform: scale(.985); }
-  .w .hueco { flex: 1; }
   .et { font-size: 12.5px; color: var(--suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .et.vivo { color: var(--musgo); } .et.aviso { color: var(--aviso); }
-  .fila { display: flex; justify-content: space-between; gap: 10px; }
+  .fila { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; min-width: 0; }
   .cifra { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
-  .cifra b { font-family: var(--f-cifra); font-weight: 800; font-size: var(--cifra); line-height: .86; letter-spacing: -.005em;
+  .cifra b { font-family: var(--f-cifra); font-weight: 800; font-size: clamp(26px, 34cqh, 64px); line-height: .86; letter-spacing: -.005em;
     font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
-  .cifra.vivo b { color: var(--musgo); }
   .cifra small { font-size: 13px; font-weight: 500; color: var(--suave); white-space: nowrap; }
-  .evento { font-size: 17px; font-weight: 600; line-height: 1.2; }
-  .puntos { display: flex; gap: 5px; } .puntos i { width: 7px; height: 7px; border-radius: 50%; background: var(--linea); } .puntos i.h { background: var(--musgo); }
-  .barra { height: 4px; border-radius: 4px; background: var(--linea); overflow: hidden; } .barra i { display: block; height: 100%; background: var(--texto); }
+  .cifra.peq b { font-size: clamp(20px, 22cqh, 34px); }
+  .vivo .cifra b, .cifra.vivo b { color: var(--musgo); }
+  .grafica { flex: 1; min-height: 0; position: relative; }
+  .grafica svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .linea polyline { fill: none; stroke: var(--musgo); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+  .barras rect { fill: var(--texto); } .barras rect.hoy { fill: var(--musgo); }
+  .barra { height: 4px; border-radius: 4px; background: var(--linea); overflow: hidden; flex: none; } .barra i { display: block; height: 100%; background: var(--texto); }
   .barra.aviso i { background: var(--aviso); }
-  .linea { width: 100%; height: 30px; } .linea polyline { fill: none; stroke: var(--musgo); stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
+  .anillo { display: flex; align-items: center; gap: 12px; flex: 1; min-height: 0; }
+  .anillo svg { height: 100%; max-height: 120px; aspect-ratio: 1; flex: none; }
+  .anillo circle { fill: none; stroke-width: 10; } .anillo .fondo { stroke: var(--linea); } .anillo .lleno { stroke: var(--musgo); stroke-linecap: round; transition: stroke-dashoffset .8s var(--curva); }
+  .calor { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 2px; }
+  .calor i { border-radius: 2px; background: var(--linea); min-width: 0; }
+  .calor i[data-n="1"] { background: color-mix(in srgb, var(--musgo) 35%, var(--linea)); } .calor i[data-n="2"] { background: color-mix(in srgb, var(--musgo) 60%, var(--linea)); }
+  .calor i[data-n="3"] { background: color-mix(in srgb, var(--musgo) 80%, var(--linea)); } .calor i[data-n="4"] { background: var(--musgo); }
+  .lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; flex: 1; min-height: 0; overflow: hidden; align-content: start; }
+  .lista li { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; }
+  .lista li span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .lista li small { flex: none; color: var(--suave); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .lista li .tira { flex: none; height: 6px; align-self: center; border-radius: 3px; background: var(--musgo); }
   /* edición */
-  .editando .w { animation: tiembla .26s ease-in-out infinite alternate; }
+  .editando .w { cursor: grab; touch-action: none; animation: tiembla .26s ease-in-out infinite alternate; }
   .editando .w:nth-child(2n) { animation-delay: -.13s; }
-  @keyframes tiembla { from { transform: rotate(-1.1deg); } to { transform: rotate(1.1deg); } }
-  .mandos-w { display: none; position: absolute; inset: auto 6px 6px auto; gap: 4px; }
-  .editando .mandos-w { display: flex; }
-  .mandos-w button { width: 36px; height: 36px; border-radius: 50%; border: 0; background: var(--pantalla); color: var(--texto); font: 600 15px var(--f-texto); cursor: pointer; }
-  .anadir { display: none; } .editando .anadir { display: block; }
-  .anadir select { width: 100%; min-height: 48px; border-radius: var(--r-widget); border: 0; background: var(--widget); color: var(--texto); font: 500 15px var(--f-texto); padding: 0 14px; }
+  .editando .w.mueve { animation: none; opacity: .85; z-index: 3; box-shadow: 0 12px 40px rgba(0,0,0,.18); cursor: grabbing; }
+  @keyframes tiembla { from { transform: rotate(-.7deg); } to { transform: rotate(.7deg); } }
+  .asa { display: none; position: absolute; right: 2px; bottom: 2px; width: 30px; height: 30px; touch-action: none; cursor: nwse-resize; }
+  .asa::after { content: ""; position: absolute; right: 7px; bottom: 7px; width: 12px; height: 12px; border-right: 3px solid var(--suave); border-bottom: 3px solid var(--suave); border-radius: 0 0 4px 0; }
+  .editando .asa { display: block; }
+  .sombra { display: none; background: color-mix(in srgb, var(--musgo) 14%, transparent); border: 2px dashed var(--musgo); border-radius: var(--r-widget); pointer-events: none; }
+  .vacia { grid-column: 1 / -1; text-align: center; color: var(--suave); padding: 30px 0; }
+  /* el creador */
+  dialog { border: 0; border-radius: 24px; padding: 20px; width: min(520px, calc(100% - 32px)); background: var(--pantalla); color: var(--texto); }
+  dialog::backdrop { background: rgba(0,0,0,.35); }
+  dialog h2 { margin: 0 0 12px; font-family: var(--f-cifra); font-weight: 800; font-size: 28px; }
+  .paso { display: grid; gap: 8px; margin-bottom: 16px; }
+  .paso > span { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--suave); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { font: 500 14px var(--f-texto); color: var(--texto); background: var(--widget); border: 0; border-radius: 999px; min-height: 40px; padding: 0 14px; cursor: pointer; }
+  .chips button[aria-pressed="true"] { background: var(--texto); color: var(--pantalla); }
+  .pie-dialogo { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; }
   @media (prefers-reduced-motion: reduce) { .editando .w { animation: none; } .w { transition: none; } }
 </style>
 <main class="hub" id="hub">
   <header class="cab">
     <div><h1 id="saludo">Hola</h1><p id="fecha"></p></div>
-    <button class="btn" id="editar" type="button">Editar</button>
+    <div class="botones"><button class="btn" id="nuevo" type="button" hidden>Añadir</button><button class="btn" id="editar" type="button">Editar</button></div>
   </header>
   <div class="escena" id="escena" aria-hidden="true"><span id="escena-txt">Aquí vivirá tu mundo, con el zorro</span></div>
-  <section class="rejilla" id="rejilla" aria-label="Widgets"></section>
-  <div class="anadir"><select id="anadir" aria-label="Añadir widget"></select></div>
+  <section class="rejilla" id="rejilla" aria-label="Tus widgets"></section>
 </main>
+<dialog id="creador" aria-labelledby="t-creador">
+  <h2 id="t-creador">Nuevo widget</h2>
+  <div class="paso"><span>Sección</span><div class="chips" id="c-sec"></div></div>
+  <div class="paso"><span>Dato</span><div class="chips" id="c-dato"></div></div>
+  <div class="paso"><span>Gráfica</span><div class="chips" id="c-graf"></div></div>
+  <div class="paso" id="p-periodo"><span>Periodo</span><div class="chips" id="c-per"></div></div>
+  <div class="pie-dialogo"><button class="btn" id="c-quitar" type="button">Quitar</button><span style="flex:1"></span><button class="btn" id="c-cancelar" type="button">Cancelar</button><button class="btn pri" id="c-ok" type="button">Añadir</button></div>
+</dialog>
 <script>
 (() => {
-  const TODOS = [["habitos", "Hábitos", false, "/habitos.html"], ["racha", "Racha", false, "/habitos.html"], ["gastos", "Gastado este mes", true, "/gastos.html"],
-    ["pendientes", "Pendientes", false, "/pendientes.html"], ["entreno", "Entreno", false, "/entreno.html"], ["cartera", "Cartera", true, "/inversiones.html"],
-    ["salud", "Salud", false, "/salud.html"], ["calendario", "Calendario", false, "/calendario.html"]];
-  const CLAVE = "hubDisposicion";
+  const COLS = 8, CLAVE = "hubWidgets";
+  const GRAFICAS = {cifra: "Cifra", linea: "Línea", barras: "Barras", anillo: "Anillo", calor: "Calor", lista: "Lista"};
+  const PERIODOS = {hoy: "Hoy", semana: "Semana", mes: "Mes", anio: "Año"};
+  const INICIALES = [
+    {dato: "habitos.dia", grafica: "anillo", periodo: "hoy", x: 0, y: 0, w: 4, h: 3},
+    {dato: "salud.pasos", grafica: "linea", periodo: "semana", x: 4, y: 0, w: 4, h: 3},
+    {dato: "gastos.dia", grafica: "cifra", periodo: "mes", x: 0, y: 3, w: 8, h: 3},
+    {dato: "pendientes.abiertas", grafica: "lista", periodo: "hoy", x: 0, y: 6, w: 4, h: 4},
+    {dato: "salud.sueno", grafica: "barras", periodo: "semana", x: 4, y: 6, w: 4, h: 4},
+    {dato: "cartera.valor", grafica: "linea", periodo: "mes", x: 0, y: 10, w: 8, h: 3},
+    {dato: "calendario.proximos", grafica: "lista", periodo: "hoy", x: 0, y: 13, w: 4, h: 4},
+    {dato: "carrera.km", grafica: "barras", periodo: "mes", x: 4, y: 13, w: 4, h: 4},
+  ];
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[c]);
-  const miles = n => { const s = String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, "."); return (n < 0 ? "-" : "") + s; };
-  const horas = m => m % 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}` : `${m / 60} h`;
+  const miles = n => { const r = Math.round(n), s = String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); return (r < 0 ? "-" : "") + s; };
+  const coma = (n, d = 1) => n.toFixed(d).replace(".", ",");
+  const id = () => Math.random().toString(36).slice(2, 10);
   const hoyISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
-  function lee() {
-    let p = [];
-    try { p = (JSON.parse(localStorage.getItem(CLAVE)) || []).filter(x => TODOS.some(t => t[0] === x.id)); } catch {}
-    for (const t of TODOS) if (!p.some(x => x.id === t[0])) p.push({id: t[0], grande: t[2]});
-    return p;
-  }
-  let piezas = lee(), editando = false, datos = null, inv = null, cal = null;
-  const guarda = () => { try { localStorage.setItem(CLAVE, JSON.stringify(piezas)); } catch {} };
+  let widgets = [], catalogo = [], series = {}, editando = false;
+  try { widgets = JSON.parse(localStorage.getItem(CLAVE)) || []; } catch {}
+  if (!widgets.length) widgets = INICIALES.map(w => ({id: id(), ...w}));
+  const guarda = () => { try { localStorage.setItem(CLAVE, JSON.stringify(widgets)); } catch {} };
+  const info = d => catalogo.find(c => c.id === d) || {id: d, n: d, u: "", agg: "suma", tipo: "serie", ruta: "/", graficas: ["cifra"]};
 
-  // cabecera y cielo según la hora
+  // ---------- la rejilla: sin solapes; lo que choca baja y todo sube hasta donde puede ----------
+  const choca = (a, b) => a !== b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  function asienta(fijo) {
+    // lo que pisa al que se está moviendo baja, en cascada
+    const orden = [...widgets].sort((a, b) => a.y - b.y || a.x - b.x);
+    let cambia = true, vueltas = 0;
+    while (cambia && vueltas++ < 200) {
+      cambia = false;
+      for (const a of orden) for (const b of orden) {
+        if (a === b || !choca(a, b)) continue;
+        const baja = b === fijo ? a : a === fijo ? b : (a.y > b.y || (a.y === b.y && a.x > b.x)) ? a : b, otro = baja === a ? b : a;
+        baja.y = otro.y + otro.h; cambia = true;
+      }
+    }
+    // y luego todo sube lo que pueda (la gravedad de la rejilla)
+    for (const a of [...widgets].sort((a, b) => a.y - b.y || a.x - b.x)) {
+      if (a === fijo) continue;
+      while (a.y > 0) { a.y--; if (widgets.some(b => choca(a, b))) { a.y++; break; } }
+    }
+  }
+
+  // ---------- los números de cada widget según su periodo ----------
+  function puntos(dato, periodo) {
+    const s = series[dato], c = info(dato);
+    if (!s || !s.v) return [];
+    const v = s.v;
+    const junta = xs => { const n = xs.filter(x => x != null); if (!n.length) return null;
+      return c.agg === "suma" ? n.reduce((a, b) => a + b, 0) : c.agg === "media" ? n.reduce((a, b) => a + b, 0) / n.length : n[n.length - 1]; };
+    if (periodo === "anio") { const out = []; for (let i = v.length - 364; i < v.length; i += 7) out.push(junta(v.slice(i, i + 7))); return out; }
+    return v.slice(periodo === "mes" ? -30 : periodo === "semana" ? -7 : -1);
+  }
+  function valor(dato, periodo) {
+    const s = series[dato], c = info(dato);
+    if (!s) return null;
+    if (periodo === "hoy" || c.tipo === "reparto") return s.ahora;
+    const v = s.v.slice(periodo === "anio" ? -365 : periodo === "mes" ? -30 : -7).filter(x => x != null);
+    if (!v.length) return null;
+    return c.agg === "suma" ? v.reduce((a, b) => a + b, 0) : c.agg === "media" ? v.reduce((a, b) => a + b, 0) / v.length : v[v.length - 1];
+  }
+  function texto(dato, x) {
+    if (x == null) return "—";
+    const u = info(dato).u;
+    if (u === "min") return x >= 60 ? `${Math.floor(x / 60)} h ${String(Math.round(x % 60)).padStart(2, "0")}` : `${Math.round(x)} min`;
+    if (u === "kg" || u === "km") return coma(x, x < 100 ? 1 : 0);
+    if (u === "%") return `${Math.round(x)}`;
+    return miles(x);
+  }
+  const unidad = dato => { const u = info(dato).u; return u === "min" ? "" : u === "%" ? "%" : u; };
+  const nombrePeriodo = p => ({hoy: "hoy", semana: "7 días", mes: "30 días", anio: "1 año"})[p];
+
+  function grafica(w) {
+    const c = info(w.dato), s = series[w.dato] || {}, val = valor(w.dato, w.periodo), ps = puntos(w.dato, w.periodo);
+    const cab = `<div class="fila"><span class="et">${esc(c.n)}</span><span class="et">${esc(c.tipo === "reparto" ? "" : nombrePeriodo(w.periodo))}</span></div>`;
+    const cifra = (peq) => `<span class="cifra${peq ? " peq" : ""}"><b>${esc(texto(w.dato, val))}</b><small>${esc(unidad(w.dato))}</small></span>`;
+    if (w.grafica === "lista") {
+      const partes = s.partes || [], max = Math.max(1, ...partes.map(p => p.v || 0));
+      const fila = p => p.v != null ? `<li><span>${esc(p.n)}</span><small>${miles(p.v)} €</small></li>` :
+        `<li><span>${esc(p.n)}</span><small>${esc(p.h ? `${p.d.slice(8)}/${p.d.slice(5, 7)} ${p.h}` : p.d ? `${p.d.slice(8)}/${p.d.slice(5, 7)}` : "")}</small></li>`;
+      return `${cab}<ul class="lista">${partes.length ? partes.map(fila).join("") : `<li><span class="et">Nada por aquí</span></li>`}</ul>`;
+    }
+    if (w.grafica === "anillo") {
+      let f;
+      if (c.tipo === "reparto") { f = s.meta ? (s.ahora || 0) / s.meta : 0; }
+      else if (w.dato.startsWith("habito.")) { const n = ps.length || 1; f = ps.filter(x => x).length / n; }
+      else f = s.meta ? (val || 0) / (c.agg === "suma" && w.periodo !== "hoy" ? s.meta * ps.length : s.meta) : 0;
+      const r = 40, L = 2 * Math.PI * r, lleno = Math.max(0, Math.min(1, f || 0));
+      return `${cab}<div class="anillo"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="fondo" cx="50" cy="50" r="${r}"/><circle class="lleno" cx="50" cy="50" r="${r}" stroke-dasharray="${L}" stroke-dashoffset="${L * (1 - lleno)}" transform="rotate(-90 50 50)"/></svg>${cifra(true)}</div>`;
+    }
+    if (w.grafica === "calor") {
+      const v = (s.v || []).slice(w.periodo === "anio" ? -364 : w.periodo === "mes" ? -35 : -7);
+      const max = Math.max(1, ...v.map(x => x || 0));
+      return `${cab}<div class="calor">${v.map(x => `<i data-n="${x ? Math.min(4, Math.ceil(x / max * 4)) : 0}"></i>`).join("")}</div>`;
+    }
+    if (w.grafica === "linea" || w.grafica === "barras") {
+      const n = ps.map(x => x ?? null), vals = n.filter(x => x != null);
+      let svg = "";
+      if (vals.length > 1 && w.grafica === "linea") {
+        const lo = Math.min(...vals), hi = Math.max(...vals), r = hi - lo || 1;
+        const pts = n.map((x, i) => x == null ? null : `${(i / (n.length - 1) * 100).toFixed(2)},${(96 - (x - lo) / r * 92).toFixed(2)}`).filter(Boolean).join(" ");
+        svg = `<svg class="linea" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg>`;
+      } else if (vals.length && w.grafica === "barras") {
+        const hi = Math.max(...vals) || 1, bw = 100 / n.length;
+        svg = `<svg class="barras" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${n.map((x, i) => x ? `<rect class="${i === n.length - 1 ? "hoy" : ""}" x="${(i * bw + bw * .15).toFixed(2)}" width="${(bw * .7).toFixed(2)}" y="${(100 - x / hi * 100).toFixed(2)}" height="${(x / hi * 100).toFixed(2)}" rx="1"/>` : "").join("")}</svg>`;
+      }
+      return `${cab}${cifra(true)}<div class="grafica">${svg || `<span class="et">sin datos en ${nombrePeriodo(w.periodo)}</span>`}</div>`;
+    }
+    // cifra: con su barra si hay meta (el presupuesto, los 10.000 pasos…)
+    const meta = s.meta && (w.periodo === "hoy" || c.agg !== "suma" || c.tipo === "reparto" || w.dato === "gastos.dia") ? s.meta : null;
+    const usa = w.dato === "gastos.dia" ? s.ahora : val;
+    const barra = meta ? `<div class="barra${usa > meta ? " aviso" : ""}"><i style="width:${Math.min(100, (usa || 0) / meta * 100).toFixed(1)}%"></i></div>` : "";
+    const nota = w.dato === "gastos.dia" && meta ? `<span class="et">${miles(s.ahora || 0)} € de ${miles(meta)} € este ciclo</span>` :
+      s.atrasadas ? `<span class="et aviso">${s.atrasadas} atrasada${s.atrasadas === 1 ? "" : "s"}</span>` : "";
+    return `${cab}<span style="flex:1"></span>${cifra(false)}${nota}${barra}`;
+  }
+
+  // ---------- pintar ----------
+  const rej = document.getElementById("rejilla");
+  function pinta() {
+    rej.innerHTML = widgets.length ? widgets.map(w => {
+      const c = info(w.dato);
+      return `<a class="w" href="${esc(c.ruta)}" data-id="${w.id}" style="grid-column:${w.x + 1} / span ${w.w};grid-row:${w.y + 1} / span ${w.h}" aria-label="${esc(c.n)}, ${esc(GRAFICAS[w.grafica])}">${grafica(w)}<span class="asa" aria-hidden="true"></span></a>`;
+    }).join("") + `<div class="sombra" id="sombra"></div>` : `<p class="vacia">Sin widgets. Toca «Editar» y luego «Añadir».</p>`;
+  }
+
+  // ---------- mover y ensanchar ----------
+  let gesto = null;
+  const celda = () => { const r = rej.getBoundingClientRect(), hueco = parseFloat(getComputedStyle(rej).columnGap) || 10;
+    return {r, ancho: (r.width + hueco) / COLS, alto: (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--fila")) || 40) + hueco}; };
+  rej.addEventListener("pointerdown", e => {
+    if (!editando) return;
+    const el = e.target.closest(".w"); if (!el) return;
+    const w = widgets.find(x => x.id === el.dataset.id); if (!w) return;
+    e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch {}
+    gesto = {w, el, tipo: e.target.closest(".asa") ? "tam" : "mover", x0: e.clientX, y0: e.clientY, orig: {...w}, movido: false};
+    el.classList.add("mueve");
+  });
+  rej.addEventListener("pointermove", e => {
+    if (!gesto) return;
+    const {ancho, alto} = celda(), dx = Math.round((e.clientX - gesto.x0) / ancho), dy = Math.round((e.clientY - gesto.y0) / alto), w = gesto.w, o = gesto.orig;
+    if (Math.abs(e.clientX - gesto.x0) + Math.abs(e.clientY - gesto.y0) > 6) gesto.movido = true;
+    if (gesto.tipo === "mover") { w.x = Math.max(0, Math.min(COLS - w.w, o.x + dx)); w.y = Math.max(0, o.y + dy); }
+    else { w.w = Math.max(2, Math.min(COLS - w.x, o.w + dx)); w.h = Math.max(2, Math.min(10, o.h + dy)); }
+    gesto.el.style.transform = gesto.tipo === "mover" ? `translate(${e.clientX - gesto.x0 - (w.x - o.x) * ancho}px, ${e.clientY - gesto.y0 - (w.y - o.y) * alto}px)` : "";
+    asienta(w);
+    for (const x of widgets) { const n = rej.querySelector(`[data-id="${x.id}"]`); if (n) n.style.gridArea = `${x.y + 1} / ${x.x + 1} / span ${x.h} / span ${x.w}`; }
+  });
+  const suelta = () => {
+    if (!gesto) return;
+    const g = gesto; gesto = null;
+    g.el.classList.remove("mueve"); g.el.style.transform = "";
+    asienta(g.w); guarda(); pinta();
+    if (!g.movido) abreCreador(g.w);
+  };
+  rej.addEventListener("pointerup", suelta); rej.addEventListener("pointercancel", suelta);
+  rej.addEventListener("click", e => { if (editando) e.preventDefault(); });
+
+  // ---------- el creador de widgets ----------
+  const dlg = document.getElementById("creador");
+  let borrador = null, editandoW = null;
+  function chips(cont, opciones, actual, al) {
+    cont.innerHTML = opciones.map(([v, n]) => `<button type="button" data-v="${esc(v)}" aria-pressed="${v === actual}">${esc(n)}</button>`).join("");
+    cont.onclick = e => { const b = e.target.closest("button"); if (b) al(b.dataset.v); };
+  }
+  function pintaCreador() {
+    const secs = [...new Set(catalogo.map(c => c.sec))], c = info(borrador.dato);
+    chips(document.getElementById("c-sec"), secs.map(s => [s, s]), borrador.sec, s => { borrador.sec = s; const p = catalogo.find(x => x.sec === s); borrador.dato = p.id; arregla(); pintaCreador(); });
+    chips(document.getElementById("c-dato"), catalogo.filter(x => x.sec === borrador.sec).map(x => [x.id, x.n]), borrador.dato, d => { borrador.dato = d; arregla(); pintaCreador(); });
+    chips(document.getElementById("c-graf"), c.graficas.map(g => [g, GRAFICAS[g]]), borrador.grafica, g => { borrador.grafica = g; pintaCreador(); });
+    document.getElementById("p-periodo").hidden = c.tipo === "reparto";
+    chips(document.getElementById("c-per"), Object.entries(PERIODOS), borrador.periodo, p => { borrador.periodo = p; pintaCreador(); });
+  }
+  function arregla() { const c = info(borrador.dato); if (!c.graficas.includes(borrador.grafica)) borrador.grafica = c.graficas[0]; }
+  function abreCreador(w) {
+    if (!catalogo.length) return;
+    editandoW = w || null;
+    const base = w || {dato: catalogo[0].id, grafica: catalogo[0].graficas[0], periodo: "semana"};
+    borrador = {...base, sec: info(base.dato).sec};
+    document.getElementById("t-creador").textContent = w ? "Cambiar widget" : "Nuevo widget";
+    document.getElementById("c-ok").textContent = w ? "Guardar" : "Añadir";
+    document.getElementById("c-quitar").hidden = !w;
+    pintaCreador(); dlg.showModal();
+  }
+  document.getElementById("c-cancelar").onclick = () => dlg.close();
+  document.getElementById("c-quitar").onclick = () => { widgets = widgets.filter(x => x !== editandoW); asienta(null); guarda(); pinta(); dlg.close(); };
+  document.getElementById("c-ok").onclick = async () => {
+    const {dato, grafica, periodo} = borrador;
+    if (editandoW) Object.assign(editandoW, {dato, grafica, periodo});
+    else { const y = widgets.reduce((m, w) => Math.max(m, w.y + w.h), 0); widgets.push({id: id(), dato, grafica, periodo, x: 0, y, w: 4, h: 3}); }
+    guarda(); dlg.close(); await trae(); pinta();
+  };
+  document.getElementById("nuevo").onclick = () => abreCreador(null);
+  document.getElementById("editar").onclick = () => {
+    editando = !editando;
+    document.getElementById("hub").classList.toggle("editando", editando);
+    document.getElementById("editar").textContent = editando ? "Listo" : "Editar";
+    document.getElementById("nuevo").hidden = !editando;
+  };
+
+  // ---------- cabecera, cielo y datos ----------
   function cabecera() {
     const d = new Date(), h = d.getHours();
     document.getElementById("saludo").textContent = h < 6 ? "Buenas noches" : h < 13 ? "Buenos días" : h < 21 ? "Buenas tardes" : "Buenas noches";
@@ -117,97 +333,20 @@
     document.getElementById("escena").style.background = `linear-gradient(180deg, ${a}, ${b})`;
     document.getElementById("escena-txt").style.color = dia ? "#6F6F6B" : "rgba(255,255,255,.7)";
   }
-
-  // lo que enseña cada widget
-  const listo = h => h.hecho || h.cubierto || (!h.hecho && !h.libre && !h.cubierto && h.exigido === false && h.racha > 0);
-  const cifra = (v, resto, vivo) => `<span class="cifra${vivo ? " vivo" : ""}"><b>${esc(v)}</b>${resto ? `<small>${esc(resto)}</small>` : ""}</span>`;
-  function contenido(id) {
-    const d = datos || {};
-    if (id === "habitos") {
-      const hs = (d.habitos || []).filter(h => h.plan || listo(h)), n = hs.filter(listo).length;
-      return [`<span class="et">Hábitos</span><span class="hueco"></span>${cifra(n, `de ${hs.length}`)}<span class="puntos">${hs.slice(0, 12).map(h => `<i class="${listo(h) ? "h" : ""}"></i>`).join("")}</span>`, `Hábitos: ${n} de ${hs.length}`];
-    }
-    if (id === "racha") {
-      const m = (d.habitos || []).reduce((a, h) => !a || h.racha > a.racha ? h : a, null), r = m?.racha || 0;
-      return [`<span class="et">Racha</span><span class="hueco"></span>${cifra(r, r === 1 ? "día" : "días", r > 0)}<span class="et">${esc(r ? m.n : "Sin racha todavía")}</span>`, `Racha: ${r} días`];
-    }
-    if (id === "gastos") {
-      const g = d.gastos || {}, t = g.total || 0, p = g.presu;
-      return [`<div class="fila"><span class="et">Gastado este mes</span>${p ? `<span class="et">de ${miles(p)} €</span>` : ""}</div><span class="hueco"></span>${cifra(miles(t), "€")}${p ? `<div class="barra${t > p ? " aviso" : ""}"><i style="width:${Math.min(100, t / p * 100).toFixed(1)}%"></i></div>` : ""}`, `Gastado este mes: ${miles(t)} €`];
-    }
-    if (id === "pendientes") {
-      const ts = d.tareas || [], hoy = d.hoy || hoyISO(), atr = ts.filter(t => t.due && t.due < hoy).length;
-      return [`<span class="et">Pendientes</span><span class="hueco"></span>${cifra(ts.length, "para hoy")}<span class="et${atr ? " aviso" : ""}">${atr ? `${atr} atrasada${atr === 1 ? "" : "s"}` : "al día"}</span>`, `Pendientes: ${ts.length} para hoy`];
-    }
-    if (id === "entreno") {
-      const es = d.entreno || [], n = es.filter(e => e.hecho).length, sig = es.find(e => !e.hecho);
-      const nota = sig ? `toca: ${sig.n.toLowerCase()}` : es.length ? "todo hecho" : "día de descanso";
-      return [`<span class="et">Entreno</span><span class="hueco"></span>${cifra(n, es.length ? `de ${es.length} hoy` : "hoy", n > 0)}<span class="et">${esc(nota)}</span>`, `Entreno: ${n} de ${es.length} hoy`];
-    }
-    if (id === "cartera") {
-      const t = inv?.total, serie = (inv?.serie || []).slice(-40).map(p => p.valor);
-      let linea = "";
-      if (serie.length > 1) { const lo = Math.min(...serie), hi = Math.max(...serie), r = hi - lo || 1;
-        linea = `<svg class="linea" viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="${serie.map((v, i) => `${(i / (serie.length - 1) * 300).toFixed(1)},${(38 - (v - lo) / r * 36).toFixed(1)}`).join(" ")}"/></svg>`; }
-      const rent = t?.rent, pct = rent == null ? "" : `<span class="et ${rent >= 0 ? "vivo" : "aviso"}">${rent > 0 ? "+" : ""}${rent.toFixed(2).replace(".", ",")} %</span>`;
-      return [`<div class="fila"><span class="et">Cartera</span>${pct}</div><span class="hueco"></span>${cifra(t ? miles(t.valor) : "—", "€")}${linea}`, `Cartera: ${t ? miles(t.valor) + " €" : "sin datos"}`];
-    }
-    if (id === "salud") {
-      const pasos = d.salud?.pasos?.ultimo, sueno = d.salud?.sueno?.ultimo;
-      return [`<span class="et">Salud</span><span class="hueco"></span>${cifra(pasos != null ? miles(pasos) : "—", "pasos")}<span class="et">${sueno != null ? `sueño ${horas(sueno)}` : "sin datos de sueño"}</span>`, `Salud: ${pasos ?? "sin"} pasos`];
-    }
-    if (id === "calendario") {
-      const hoy = hoyISO(), ahora = new Date().toTimeString().slice(0, 5);
-      const ev = (cal?.eventos || []).filter(e => e.dia <= hoy && (e.fin_dia || e.dia) >= hoy).sort((a, b) => (a.inicio || "").localeCompare(b.inicio || ""))
-        .find(e => !e.inicio || !e.fin || e.fin >= ahora);
-      const cuando = ev ? (ev.inicio ? `hoy · ${ev.inicio}` : "hoy · todo el día") : "nada más hoy";
-      return [`<span class="et">Calendario</span><span class="hueco"></span><b class="evento">${esc(ev?.t || "Tarde libre")}</b><span class="et">${esc(cuando)}</span>`, `Calendario: ${ev?.t || "nada más hoy"}`];
-    }
-    return ["", ""];
-  }
-
-  function pinta() {
-    const rej = document.getElementById("rejilla");
-    rej.innerHTML = piezas.filter(p => !p.oculto).map(p => {
-      const t = TODOS.find(x => x[0] === p.id), [html, etiqueta] = contenido(p.id);
-      return `<a class="w${p.grande ? " m" : ""}" href="${t[3]}" data-id="${p.id}" aria-label="${esc(etiqueta)}">${html}
-        <span class="mandos-w"><button type="button" data-a="antes" aria-label="Mover antes">‹</button><button type="button" data-a="despues" aria-label="Mover después">›</button><button type="button" data-a="tam" aria-label="${p.grande ? "Hacer pequeño" : "Hacer grande"}">${p.grande ? "S" : "M"}</button><button type="button" data-a="quitar" aria-label="Quitar">−</button></span></a>`;
-    }).join("");
-    const ocultos = piezas.filter(p => p.oculto);
-    document.getElementById("anadir").innerHTML = `<option value="">Añadir widget…</option>` + ocultos.map(p => `<option value="${p.id}">${esc(TODOS.find(t => t[0] === p.id)[1])}</option>`).join("");
-    document.getElementById("anadir").parentElement.hidden = !ocultos.length;
-  }
-
-  document.getElementById("rejilla").addEventListener("click", e => {
-    const w = e.target.closest(".w"); if (!w) return;
-    if (!editando) return;
-    e.preventDefault();
-    const b = e.target.closest("button"); if (!b) return;
-    const i = piezas.findIndex(p => p.id === w.dataset.id), a = b.dataset.a;
-    if (a === "tam") piezas[i].grande = !piezas[i].grande;
-    else if (a === "quitar") piezas[i].oculto = true;
-    else { const j = a === "antes" ? i - 1 : i + 1; if (j >= 0 && j < piezas.length) [piezas[i], piezas[j]] = [piezas[j], piezas[i]]; }
-    guarda(); pinta();
-  });
-  document.getElementById("anadir").addEventListener("change", e => {
-    const p = piezas.find(x => x.id === e.target.value); if (!p) return;
-    delete p.oculto; guarda(); pinta();
-  });
-  document.getElementById("editar").addEventListener("click", () => {
-    editando = !editando;
-    document.getElementById("hub").classList.toggle("editando", editando);
-    document.getElementById("editar").textContent = editando ? "Listo" : "Editar";
-  });
-
-  async function carga() {
-    const r = await fetch("/api/hoy", {credentials: "same-origin"});
+  async function trae() {
+    const pide = [...new Set(widgets.map(w => w.dato))].filter(d => !series[d]);
+    if (!pide.length) return;
+    const r = await fetch(`/api/series?datos=${encodeURIComponent(pide.join(","))}`, {credentials: "same-origin"});
     if (r.status === 401) { location.href = "/"; return; }   // la puerta (contraseña) está en Hoy
-    datos = await r.json(); pinta();
-    const hoy = hoyISO();
-    fetch(`/api/calendario?desde=${hoy}&hasta=${hoy}`, {credentials: "same-origin"}).then(x => x.ok ? x.json() : null).then(x => { cal = x; pinta(); }).catch(() => {});
-    fetch("/api/inversiones", {credentials: "same-origin"}).then(x => x.ok ? x.json() : null).then(x => { inv = x; pinta(); }).catch(() => {});
+    if (r.ok) Object.assign(series, (await r.json()).datos);
   }
-  cabecera(); setInterval(cabecera, 60000); pinta(); carga().catch(() => {});
+  async function carga() {
+    const r = await fetch("/api/series/catalogo", {credentials: "same-origin"});
+    if (r.status === 401) { location.href = "/"; return; }
+    if (r.ok) catalogo = await r.json();
+    await trae(); pinta();
+  }
+  cabecera(); setInterval(cabecera, 60000); asienta(null); pinta(); carga().catch(() => {});
 })();
 </script>
 </html>

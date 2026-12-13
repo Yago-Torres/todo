@@ -30,6 +30,7 @@ import anio
 import agenda
 import vault
 import diario
+import series
 
 HERE = Path(__file__).parent
 DB = Path(os.getenv("TODO_DB", HERE / "data.json"))
@@ -2556,6 +2557,52 @@ def portada(todo_sesion: str = Cookie(None), authorization: str = Header(None)):
         "leer": trozo(lambda: len(vault.lecturas())),
         "gastos": trozo(hoy_gastos),
     }
+
+
+# ---------- las series del Hoy a tu manera (series.py, rediseño de Tom: widgets que crea Yago) ----------
+_cartera_cache = {"t": 0.0, "serie": []}
+
+
+def serie_cartera_cacheada():
+    """La serie de la cartera (inversiones.informe) pesa: se guarda 10 minutos."""
+    if time.time() - _cartera_cache["t"] > 600:
+        _cartera_cache["serie"] = [(p["dia"], p["valor"]) for p in inversiones.informe()["serie"]]
+        _cartera_cache["t"] = time.time()
+    return _cartera_cache["serie"]
+
+
+@app.get("/api/series/catalogo")
+def series_catalogo(todo_sesion: str = Cookie(None), authorization: str = Header(None)):
+    exige(todo_sesion, authorization)
+    s = clean(dct(json.loads(DB.read_text("utf-8")))) if DB.exists() else clean({})
+    return series.catalogo(s)
+
+
+@app.get("/api/series")
+def series_datos(datos: str = "", todo_sesion: str = Cookie(None), authorization: str = Header(None)):
+    """Cada dato pedido (datos=a,b,c), día a día del último año: lo pintan los widgets del hub."""
+    exige(todo_sesion, authorization)
+    s = clean(dct(json.loads(DB.read_text("utf-8")))) if DB.exists() else clean({})
+    hoy = date.today().isoformat()
+    ids = [x.strip() for x in datos.split(",") if x.strip()][:24]
+    gastos_estado, resumen_ciclo = {}, {}
+
+    def gastos():
+        if not gastos_estado:
+            gastos_estado.update(de_otra("gastos", "estado"))
+        return gastos_estado
+
+    def resumen():
+        if not resumen_ciclo:
+            resumen_ciclo.update(de_otra("gastos", "resumen"))
+        return resumen_ciclo
+
+    rs = {x["id"]: x["racha"] for x in rachas(s, hoy)["habitos"]}
+    fuera = (date.today() + timedelta(days=60)).isoformat()
+    otras = {"gastos": gastos, "resumen": resumen, "cartera": serie_cartera_cacheada,
+             "hechas": vault.hechas, "abiertas": vault.tareas,
+             "proximos": lambda: [e for e in agenda.rango(hoy, fuera) if (e.get("fin_dia") or e["dia"]) >= hoy]}
+    return series.calcula(s, ids, hoy, otras, racha=rs.get)
 
 
 # ---------- Claude con todo tu contexto (charla.py, la sección «Claude» de Tom) ----------

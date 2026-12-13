@@ -1,33 +1,52 @@
 import SwiftUI
 
-/// El hub del rediseño (fase 1, docs/rediseno.md): cabecera, el escenario (de momento solo el cielo según la hora; el
-/// mundo 3D con el zorro llega en la fase 2) y la rejilla de widgets de cuatro columnas, S (media fila) y M (fila
-/// entera). Mantener pulsado un widget entra en edición: se arrastran para recolocarlos, cambian de tamaño y se quitan.
-/// Se enciende en Configurar → «Hoy nuevo»; mientras tanto la portada sigue siendo PantallaHoy.
+/// El hub del rediseño (docs/rediseno.md): Hoy a tu manera. Cabecera, el escenario (de momento el cielo según la hora;
+/// el mundo 3D con el zorro llega en la fase 2) y una rejilla fina de 8 columnas con los widgets que crea Yago: un dato
+/// de cualquier sección, una gráfica y un periodo (HubDatos, /api/series). Mantener pulsado entra en edición: se mantiene
+/// y arrastra un widget para moverlo, la esquina lo ensancha o alarga (los demás se apartan) y tocarlo lo cambia.
+/// Mismas reglas que static/hub.html. Se enciende en Configurar → «Hoy nuevo»; si no, la portada es PantallaHoy.
 struct PantallaHub: View {
-    @State private var datos = DatosNativos.shared
-    @State private var piezas = HubDisposicion.lee()
+    @State private var hub = HubDatos.shared
     @State private var editando = false
+    @State private var editado: WidgetHub?
+    @State private var creando = false
+    @State private var gesto: Gesto?
     @Environment(\.accessibilityReduceMotion) private var quieto
 
-    private var visibles: [HubPieza] { piezas.filter { !($0.oculto ?? false) } }
+    /// El widget que se está moviendo o ensanchando: cómo estaba al empezar y cuánto se ha desplazado el dedo.
+    struct Gesto: Equatable {
+        var id: String
+        var ensancha: Bool
+        var original: WidgetHub
+        var desliz: CGSize = .zero
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Hub.hueco + 6) {
                 cabecera
                 HubEscenario()
-                rejilla
-                if editando { anadir }
+                if hub.widgets.isEmpty {
+                    Text("Sin widgets. Mantén pulsado aquí o toca «Añadir».")
+                        .font(Hub.letra(14)).foregroundStyle(Hub.suave)
+                        .frame(maxWidth: .infinity, minHeight: 120)
+                } else {
+                    rejilla
+                }
             }
             .padding(.horizontal, Hub.margen)
             .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
         .background(Hub.pantalla.ignoresSafeArea())
-        .refreshable { await datos.recarga() }
-        .task { await datos.carga() }
-        .onChange(of: piezas) { _, nuevas in HubDisposicion.guarda(nuevas) }
+        .refreshable { await hub.carga() }
+        .task { await hub.carga() }
+        .sheet(item: $editado) { w in
+            CreadorWidget(hub: hub, original: w) { nuevo in guardaWidget(nuevo) } quitar: { quita(w) }
+        }
+        .sheet(isPresented: $creando) {
+            CreadorWidget(hub: hub, original: nil) { nuevo in guardaWidget(nuevo) } quitar: {}
+        }
     }
 
     // MARK: cabecera
@@ -46,12 +65,10 @@ struct PantallaHub: View {
             }
             Spacer(minLength: 8)
             if editando {
+                Button("Añadir") { creando = true }
+                    .buttonStyle(BotonHub(principal: false))
                 Button("Listo") { withAnimation(.snappy) { editando = false } }
-                    .font(Hub.letra(15, peso: .semibold))
-                    .foregroundStyle(Hub.texto)
-                    .padding(.horizontal, 16)
-                    .frame(minHeight: 44)
-                    .background(Hub.widget, in: Capsule())
+                    .buttonStyle(BotonHub(principal: true))
             } else {
                 Button {
                     Navegador.shared.abre("/ajustes.html")
@@ -80,100 +97,135 @@ struct PantallaHub: View {
         return f.string(from: fecha)
     }
 
-    // MARK: rejilla
+    // MARK: la rejilla
 
-    private var rejilla: some View {
-        VStack(spacing: Hub.hueco) {
-            ForEach(HubDisposicion.filas(visibles), id: \.self) { fila in
-                HStack(spacing: Hub.hueco) {
-                    ForEach(fila) { p in celda(p) }
-                    if fila.count == 1 && !fila[0].grande { Color.clear.frame(maxWidth: .infinity) }
-                }
-                .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .animation(quieto ? nil : .snappy(duration: 0.35), value: piezas)
+    private var altoRejilla: CGFloat {
+        let filas = hub.widgets.map { $0.y + $0.h }.max() ?? 0
+        return max(0, CGFloat(filas) * (Hub.fila + Hub.hueco) - Hub.hueco)
     }
 
-    private func celda(_ p: HubPieza) -> some View {
-        HubWidget(id: p.id, datos: datos, editando: editando)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .overlay(alignment: .topLeading) { if editando { botonQuitar(p) } }
-            .overlay(alignment: .bottomTrailing) { if editando { botonTamano(p) } }
-            .modifier(Tiembla(activo: editando && !quieto))
-            .simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
-                guard !editando else { return }
+    private var rejilla: some View {
+        GeometryReader { geo in
+            let celda = (geo.size.width - Hub.hueco * CGFloat(Hub.columnas - 1)) / CGFloat(Hub.columnas)
+            ZStack(alignment: .topLeading) {
+                ForEach(hub.widgets) { w in
+                    pieza(w, celda: celda)
+                }
+            }
+            .frame(width: geo.size.width, height: altoRejilla, alignment: .topLeading)
+        }
+        .frame(height: altoRejilla)
+        .animation(quieto ? nil : .snappy(duration: 0.3), value: hub.widgets)
+    }
+
+    private func pieza(_ w: WidgetHub, celda: CGFloat) -> some View {
+        let ancho = CGFloat(w.w) * celda + CGFloat(w.w - 1) * Hub.hueco
+        let alto = CGFloat(w.h) * Hub.fila + CGFloat(w.h - 1) * Hub.hueco
+        let activo = gesto?.id == w.id
+        let desliz = activo && gesto?.ensancha == false ? (gesto?.desliz ?? .zero) : .zero
+        return WidgetHubVista(hub: hub, widget: w, alto: alto)
+            .frame(width: ancho, height: alto)
+            .overlay(alignment: .bottomTrailing) {
+                if editando { asa(w, celda: celda) }
+            }
+            .modifier(Tiembla(activo: editando && !quieto && !activo))
+            .shadow(color: .black.opacity(activo ? 0.18 : 0), radius: 18, y: 10)
+            .offset(x: CGFloat(w.x) * (celda + Hub.hueco) + desliz.width, y: CGFloat(w.y) * (Hub.fila + Hub.hueco) + desliz.height)
+            .zIndex(activo ? 2 : 0)
+            .contentShape(RoundedRectangle(cornerRadius: Hub.radioWidget, style: .continuous))
+            .onTapGesture {
+                if editando { editado = w } else { Navegador.shared.abre(hub.info(w.dato).ruta) }
+            }
+            .gesture(editando ? nil : LongPressGesture(minimumDuration: 0.45).onEnded { _ in
                 Haptica.shared.toca(.marcar)
                 withAnimation(.snappy) { editando = true }
             })
-            .modifier(Arrastrable(id: p.id, activo: editando))
-            .dropDestination(for: String.self) { ids, _ in
-                guard editando, let de = ids.first else { return false }
-                mueve(de, a: p.id)
-                return true
+            .simultaneousGesture(editando ? mover(w, celda: celda) : nil)
+            .accessibilityElement(children: .combine)
+            .accessibilityAction(named: editando ? "Cambiar" : "Abrir") {
+                if editando { editado = w } else { Navegador.shared.abre(hub.info(w.dato).ruta) }
             }
     }
 
-    private func botonQuitar(_ p: HubPieza) -> some View {
-        Button {
-            cambia(p.id) { $0.oculto = true }
-        } label: {
-            Image(systemName: "minus.circle.fill")
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(Color.white, Hub.suave)
-                .font(.system(size: 22))
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .offset(x: -14, y: -14)
-        .accessibilityLabel("Quitar \(HubDisposicion.nombre(p.id))")
+    /// La esquina para ensanchar y alargar.
+    private func asa(_ w: WidgetHub, celda: CGFloat) -> some View {
+        Image(systemName: "arrow.up.left.and.arrow.down.right")
+            .font(.system(size: 12, weight: .bold))
+            .foregroundStyle(Hub.texto)
+            .frame(width: 28, height: 28)
+            .background(Hub.pantalla, in: Circle())
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { v in
+                        if gesto == nil { gesto = Gesto(id: w.id, ensancha: true, original: w) }
+                        guard let g = gesto else { return }
+                        var n = g.original
+                        n.w = max(2, min(Hub.columnas - n.x, g.original.w + Int((v.translation.width / (celda + Hub.hueco)).rounded())))
+                        n.h = max(2, min(10, g.original.h + Int((v.translation.height / (Hub.fila + Hub.hueco)).rounded())))
+                        aplica(n)
+                    }
+                    .onEnded { _ in termina() }
+            )
+            .accessibilityHidden(true)
     }
 
-    private func botonTamano(_ p: HubPieza) -> some View {
-        Button {
-            cambia(p.id) { $0.grande.toggle() }
-        } label: {
-            Image(systemName: p.grande ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Hub.texto)
-                .frame(width: 30, height: 30)
-                .background(Hub.pantalla, in: Circle())
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .accessibilityLabel(p.grande ? "Hacer pequeño \(HubDisposicion.nombre(p.id))" : "Hacer grande \(HubDisposicion.nombre(p.id))")
-    }
-
-    @ViewBuilder private var anadir: some View {
-        let ocultos = piezas.filter { $0.oculto ?? false }
-        if !ocultos.isEmpty {
-            Menu {
-                ForEach(ocultos) { p in
-                    Button(HubDisposicion.nombre(p.id)) { cambia(p.id) { $0.oculto = nil } }
-                }
-            } label: {
-                Label("Añadir widget", systemImage: "plus")
-                    .font(Hub.letra(15, peso: .medium))
-                    .foregroundStyle(Hub.texto)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(Hub.widget, in: RoundedRectangle(cornerRadius: Hub.radioWidget, style: .continuous))
+    /// Mantener y arrastrar: el widget sigue al dedo y encaja en la rejilla; los demás se apartan.
+    private func mover(_ w: WidgetHub, celda: CGFloat) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.2)
+            .sequenced(before: DragGesture(minimumDistance: 0))
+            .onChanged { valor in
+                guard case .second(true, let arrastre?) = valor else { return }
+                if gesto == nil { gesto = Gesto(id: w.id, ensancha: false, original: w); Haptica.shared.toca(.marcar) }
+                guard var g = gesto, !g.ensancha else { return }
+                var n = g.original
+                let dx = Int((arrastre.translation.width / (celda + Hub.hueco)).rounded())
+                let dy = Int((arrastre.translation.height / (Hub.fila + Hub.hueco)).rounded())
+                n.x = max(0, min(Hub.columnas - n.w, g.original.x + dx))
+                n.y = max(0, g.original.y + dy)
+                g.desliz = CGSize(width: arrastre.translation.width - CGFloat(n.x - g.original.x) * (celda + Hub.hueco),
+                                  height: arrastre.translation.height - CGFloat(n.y - g.original.y) * (Hub.fila + Hub.hueco))
+                gesto = g
+                aplica(n)
             }
-        }
+            .onEnded { _ in termina() }
     }
 
-    private func cambia(_ id: String, _ cambio: (inout HubPieza) -> Void) {
-        guard let i = piezas.firstIndex(where: { $0.id == id }) else { return }
-        var p = piezas[i]
-        cambio(&p)
-        withAnimation(.snappy) { piezas[i] = p }
+    private func aplica(_ n: WidgetHub) {
+        var ws = hub.widgets
+        guard let i = ws.firstIndex(where: { $0.id == n.id }) else { return }
+        if ws[i] == n && gesto?.ensancha == true { return }
+        ws[i] = n
+        hub.widgets = HubDatos.asienta(ws, fijo: n.id)
     }
 
-    private func mueve(_ de: String, a destino: String) {
-        guard de != destino, let i = piezas.firstIndex(where: { $0.id == de }), let j = piezas.firstIndex(where: { $0.id == destino }) else { return }
+    private func termina() {
+        let id = gesto?.id
         withAnimation(.snappy) {
-            let p = piezas.remove(at: i)
-            piezas.insert(p, at: j)
+            gesto = nil
+            hub.widgets = HubDatos.asienta(hub.widgets, fijo: id)
         }
+        hub.guarda()
+    }
+
+    private func guardaWidget(_ w: WidgetHub) {
+        var ws = hub.widgets
+        if let i = ws.firstIndex(where: { $0.id == w.id }) {
+            ws[i] = w
+        } else {
+            var nuevo = w
+            nuevo.y = ws.map { $0.y + $0.h }.max() ?? 0
+            ws.append(nuevo)
+        }
+        hub.widgets = HubDatos.asienta(ws, fijo: nil)
+        hub.guarda()
+        Task { await hub.trae() }
+    }
+
+    private func quita(_ w: WidgetHub) {
+        hub.widgets = HubDatos.asienta(hub.widgets.filter { $0.id != w.id }, fijo: nil)
+        hub.guarda()
     }
 }
 
@@ -182,7 +234,7 @@ private struct Tiembla: ViewModifier {
     let activo: Bool
     @ViewBuilder func body(content: Content) -> some View {
         if activo {
-            content.phaseAnimator([-1.1, 1.1]) { vista, giro in
+            content.phaseAnimator([-0.7, 0.7]) { vista, giro in
                 vista.rotationEffect(.degrees(giro))
             } animation: { _ in .easeInOut(duration: 0.13) }
         } else {
@@ -191,12 +243,16 @@ private struct Tiembla: ViewModifier {
     }
 }
 
-/// Solo en edición se pueden arrastrar (fuera de ella, el toque abre la sección).
-private struct Arrastrable: ViewModifier {
-    let id: String
-    let activo: Bool
-    @ViewBuilder func body(content: Content) -> some View {
-        if activo { content.draggable(id) } else { content }
+private struct BotonHub: ButtonStyle {
+    let principal: Bool
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(Hub.letra(15, peso: .semibold))
+            .foregroundStyle(principal ? Hub.pantalla : Hub.texto)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background(principal ? Hub.texto : Hub.widget, in: Capsule())
+            .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
 
@@ -208,7 +264,7 @@ struct PortadaHoy: View {
     }
 }
 
-/// El escenario de Hoy. En la fase 1, solo el cielo según la hora real (Tierra rica); en la fase 2, el mundo 3D.
+/// El escenario de Hoy. De momento, solo el cielo según la hora real (Tierra rica); en la fase 2, el mundo 3D.
 struct HubEscenario: View {
     var body: some View {
         TimelineView(.everyMinute) { contexto in
@@ -233,262 +289,5 @@ struct HubEscenario: View {
         if esDia(h) { return (Color(hex: "#E3CFA9"), Color(hex: "#F5ECDB")) }
         if (h >= 18 && h < 21) || (h >= 6 && h < 8) { return (Color(hex: "#3D3660"), Color(hex: "#EE9478")) }
         return (Color(hex: "#0B1020"), Color(hex: "#1B2236"))
-    }
-}
-
-/// Al pulsar un widget se hunde un poco.
-private struct HubPulsar: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .animation(.snappy(duration: 0.25), value: configuration.isPressed)
-    }
-}
-
-/// Cada widget: su etiqueta, su cifra y lo que la acompaña. Tocarlo abre su sección.
-struct HubWidget: View {
-    let id: String
-    let datos: DatosNativos
-    let editando: Bool
-
-    private var hoy: Hoy? { datos.hoy }
-
-    var body: some View {
-        Button {
-            guard !editando else { return }
-            Navegador.shared.abre(Self.destino(id))
-        } label: {
-            contenido
-                .frame(maxWidth: .infinity, minHeight: Hub.altoWidget - 2 * Hub.relleno, maxHeight: .infinity, alignment: .topLeading)
-                .padding(Hub.relleno)
-                .background(Hub.widget, in: RoundedRectangle(cornerRadius: Hub.radioWidget, style: .continuous))
-                .contentShape(RoundedRectangle(cornerRadius: Hub.radioWidget, style: .continuous))
-        }
-        .buttonStyle(HubPulsar())
-    }
-
-    static func destino(_ id: String) -> String {
-        switch id {
-        case "habitos", "racha": return "/habitos.html"
-        case "gastos": return "/gastos.html"
-        case "pendientes": return "/pendientes.html"
-        case "entreno": return "/entreno.html"
-        case "cartera": return "/inversiones.html"
-        case "salud": return "/salud.html"
-        case "calendario": return "/calendario.html"
-        default: return "/"
-        }
-    }
-
-    @ViewBuilder private var contenido: some View {
-        switch id {
-        case "habitos": habitos
-        case "racha": racha
-        case "gastos": gastos
-        case "pendientes": pendientes
-        case "entreno": entreno
-        case "cartera": cartera
-        case "salud": salud
-        case "calendario": calendario
-        default: EmptyView()
-        }
-    }
-
-    // MARK: piezas comunes
-
-    private func etiqueta(_ t: String, color: Color = Hub.suave) -> some View {
-        Text(t).font(Hub.letra(12.5, relativo: .caption)).foregroundStyle(color).lineLimit(1)
-    }
-
-    private func cifra(_ valor: String, resto: String? = nil, vivo: Bool = false) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(valor)
-                .font(Hub.letraCifra())
-                .foregroundStyle(vivo ? Hub.musgo : Hub.texto)
-                .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .contentTransition(.numericText())
-            if let resto {
-                Text(resto).font(Hub.letra(13, peso: .medium, relativo: .footnote)).foregroundStyle(Hub.suave).lineLimit(1)
-            }
-        }
-    }
-
-    private func barra(_ fraccion: Double, aviso: Bool) -> some View {
-        GeometryReader { geo in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Hub.linea)
-                Capsule().fill(aviso ? Hub.aviso : Hub.texto).frame(width: geo.size.width * min(1, max(0, fraccion)))
-            }
-        }
-        .frame(height: 4)
-    }
-
-    // MARK: los widgets
-
-    private var habitos: some View {
-        let hs = datos.habitosDeHoy
-        let hechos = hs.filter(\.listo).count
-        return VStack(alignment: .leading, spacing: 8) {
-            etiqueta("Hábitos")
-            Spacer(minLength: 0)
-            cifra("\(hechos)", resto: "de \(hs.count)")
-            HStack(spacing: 5) {
-                ForEach(Array(hs.prefix(12).enumerated()), id: \.offset) { _, h in
-                    Circle().fill(h.listo ? Hub.musgo : Hub.linea).frame(width: 7, height: 7)
-                }
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Hábitos: \(hechos) de \(hs.count)")
-    }
-
-    private var racha: some View {
-        let mejor = (hoy?.habitos ?? []).max { $0.racha < $1.racha }
-        let dias = mejor?.racha ?? 0
-        return VStack(alignment: .leading, spacing: 8) {
-            etiqueta("Racha")
-            Spacer(minLength: 0)
-            cifra("\(dias)", resto: dias == 1 ? "día" : "días", vivo: dias > 0)
-            etiqueta(dias > 0 ? (mejor?.n ?? "") : "Sin racha todavía")
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Racha: \(dias) días\(dias > 0 ? ", \(mejor?.n ?? "")" : "")")
-    }
-
-    private var gastos: some View {
-        let g = hoy?.gastos
-        let total = g?.total ?? 0
-        let presu = g?.presu
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                etiqueta("Gastado este mes")
-                Spacer()
-                if let presu { etiqueta("de \(Hub.euros(presu))") }
-            }
-            Spacer(minLength: 0)
-            cifra(Hub.miles(Int(total.rounded())), resto: "€")
-            if let presu, presu > 0 { barra(total / presu, aviso: total > presu) }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Gastado este mes: \(Hub.euros(total))\(presu.map { " de \(Hub.euros($0))" } ?? "")")
-    }
-
-    private var pendientes: some View {
-        let ts = datos.tareasDeHoy
-        let dia = hoy?.hoy ?? Fecha.hoy()
-        let atrasadas = ts.filter { t in
-            guard let d = t.due, !d.isEmpty else { return false }
-            return d < dia
-        }.count
-        return VStack(alignment: .leading, spacing: 8) {
-            etiqueta("Pendientes")
-            Spacer(minLength: 0)
-            cifra("\(ts.count)", resto: "para hoy")
-            if atrasadas > 0 {
-                etiqueta(atrasadas == 1 ? "1 atrasada" : "\(atrasadas) atrasadas", color: Hub.aviso)
-            } else {
-                etiqueta("al día")
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Pendientes: \(ts.count) para hoy, \(atrasadas) atrasadas")
-    }
-
-    private var entreno: some View {
-        let es = hoy?.entreno ?? []
-        let hechos = es.filter(\.hecho).count
-        let siguiente = es.first { !$0.hecho }
-        let nota = siguiente.map { "toca: \($0.n.lowercased())" } ?? (es.isEmpty ? "día de descanso" : "todo hecho")
-        return VStack(alignment: .leading, spacing: 8) {
-            etiqueta("Entreno")
-            Spacer(minLength: 0)
-            cifra("\(hechos)", resto: es.isEmpty ? "hoy" : "de \(es.count) hoy", vivo: hechos > 0)
-            etiqueta(nota)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Entreno: \(hechos) de \(es.count) hoy, \(nota)")
-    }
-
-    private var cartera: some View {
-        let inv = DatosInversiones.shared
-        let total = inv.inf?.total
-        let serie = Array((inv.inf?.serie ?? []).suffix(40).map(\.valor))
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                etiqueta("Cartera")
-                Spacer()
-                if let t = total, let r = t.rent { etiqueta(DineroES.pct(r), color: r >= 0 ? Hub.musgo : Hub.aviso) }
-            }
-            Spacer(minLength: 0)
-            cifra(total.map { Hub.miles(Int($0.valor.rounded())) } ?? "—", resto: "€")
-            if serie.count > 1 {
-                HubLinea(valores: serie)
-                    .stroke(Hub.musgo, style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
-                    .frame(height: 30)
-            }
-        }
-        .task { if inv.inf == nil { await inv.carga() } }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Cartera: \(total.map { Hub.euros($0.valor) } ?? "sin datos")")
-    }
-
-    private var salud: some View {
-        let pasos = hoy?.salud?.pasos?.ultimo
-        let sueno = hoy?.salud?.sueno?.ultimo
-        let nota = sueno.map { "sueño \(Hub.horas($0))" } ?? "sin datos de sueño"
-        return VStack(alignment: .leading, spacing: 8) {
-            etiqueta("Salud")
-            Spacer(minLength: 0)
-            cifra(pasos.map { Hub.miles($0) } ?? "—", resto: "pasos")
-            etiqueta(nota)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Salud: \(pasos.map { Hub.miles($0) } ?? "sin") pasos, \(nota)")
-    }
-
-    private var calendario: some View {
-        let cal = DatosCalendario.shared
-        let dia = UtilCal.hoy()
-        let ahora = Self.horaAhora()
-        let evento = cal.visibles
-            .filter { $0.dia <= dia && $0.finDia >= dia }
-            .first { $0.todoElDia || $0.fin.isEmpty || $0.fin >= ahora }
-        let cuando = evento.map { $0.todoElDia ? "hoy · todo el día" : "hoy · \($0.inicio)" } ?? "nada más hoy"
-        return VStack(alignment: .leading, spacing: 8) {
-            etiqueta("Calendario")
-            Spacer(minLength: 0)
-            Text(evento?.t ?? "Tarde libre")
-                .font(Hub.letra(17, peso: .semibold, relativo: .headline))
-                .foregroundStyle(Hub.texto)
-                .lineLimit(2)
-            etiqueta(cuando)
-        }
-        .task { await cal.carga(alrededor: dia) }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Calendario: \(evento?.t ?? "nada más hoy"), \(cuando)")
-    }
-
-    static func horaAhora() -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.dateFormat = "HH:mm"
-        return f.string(from: Date())
-    }
-}
-
-/// La línea de la cartera, escalada al alto del widget.
-struct HubLinea: Shape {
-    let valores: [Double]
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        guard valores.count > 1, let lo = valores.min(), let hi = valores.max() else { return p }
-        let rango = max(hi - lo, 0.0001)
-        for (i, v) in valores.enumerated() {
-            let pt = CGPoint(x: rect.minX + rect.width * CGFloat(i) / CGFloat(valores.count - 1),
-                             y: rect.maxY - rect.height * CGFloat((v - lo) / rango))
-            if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
-        }
-        return p
     }
 }

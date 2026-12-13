@@ -1779,6 +1779,28 @@ def test_inversiones():
     assert inv.lee()["invest"] is None and [o["id"] for o in inv.lee()["operaciones"]] == ["plan-p-2026-12"]
 
 
+def test_series():
+    """Los datos de los widgets del hub (series.py): un valor por día, lo que falla sale vacío y no tumba el resto."""
+    import series
+    hoy = "2026-12-13"
+    s = clean({"habits": [{"id": "lee", "n": "Leer", "c": "#000", "goal": 7, "cada": 1}],
+               "log": {"2026-12-12": ["lee"], hoy: ["lee"]}, "plan": {hoy: ["lee"]},
+               "peso": {"2026-12-10": 79.4}, "salud": {"2026-12-12": {"pasos": 8000, "sueno": 420}},
+               "actividad": {hoy: [{"id": "a", "t": "Correr", "n": "", "km": 5.2, "min": 30}]}})
+    r = series.calcula(s, ["habitos.hechos", "habitos.dia", "habito.lee", "salud.pasos", "salud.peso", "carrera.km",
+                           "gastos.dia", "habito.nada", "inventado"], hoy,
+                       otras={"gastos": lambda: 1 / 0}, racha={"lee": 2}.get)
+    d = r["datos"]
+    assert r["hasta"] == hoy and len(d["habitos.hechos"]["v"]) == series.DIAS
+    assert d["habitos.hechos"]["ahora"] == 1 and d["habitos.dia"]["ahora"] == 100
+    assert d["habito.lee"]["v"][-2:] == [1, 1] and d["habito.lee"]["ahora"] == 2
+    assert d["salud.pasos"]["v"][-2] == 8000 and d["salud.pasos"]["ahora"] == 8000
+    assert d["salud.peso"]["ahora"] == 79.4 and d["carrera.km"]["v"][-1] == 5.2
+    assert d["gastos.dia"].get("error") and "habito.nada" not in d and "inventado" not in d
+    cat = series.catalogo(s)
+    assert any(c["id"] == "habito.lee" and c["n"] == "Leer" for c in cat) and all(c["graficas"] for c in cat)
+
+
 if __name__ == "__main__":
     test_movimiento()
     test_sueno()
@@ -1821,4 +1843,5 @@ if __name__ == "__main__":
     test_cache_vault()
     test_observa()
     test_diario()
+    test_series()
     print("ok")

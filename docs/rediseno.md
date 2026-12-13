@@ -19,9 +19,16 @@ vuelve a montar todas las páginas.
 ## Fases
 
 0. Preparación: three.js y las letras (hecho el 13/12).
-1. El hub: en la web, `static/hub.html` (página aparte mientras se prueba: cabecera, cielo según la hora y la
-   rejilla de widgets con «Editar», disposición en `localStorage`); en Tom, `PantallaHub` tras Configurar → «Hoy nuevo».
-   Cuando se apruebe, sustituye a `hoy.html` y a `PantallaHoy`.
+1. El hub: Hoy a tu manera (Yago, 13/12: «tengo que poder crear gráficas nuevas de las secciones, como me apetezca»).
+   Rejilla fina de 8 columnas (filas de 40 px): cada widget se arrastra y se ensancha o alarga desde la esquina, de 2×2
+   a 8×10, y los demás se apartan (lo que choca baja y todo sube lo que puede). Cada widget es un dato del catálogo
+   (`series.py`: hábitos, cada hábito, pasos, sueño, peso, sesiones, km, gasto, gasto por categoría, cartera, tareas,
+   próximos eventos), una gráfica (cifra, línea, barras, anillo, calor o lista, según el dato) y un periodo (hoy, 7
+   días, 30 días, 1 año; al agrupar, cada dato suma, hace la media o coge el último según su `agg`).
+   - Servidor: `GET /api/series/catalogo` y `GET /api/series?datos=a,b` (un valor por día del último año, `ahora`,
+     `meta` y `partes` para los repartos). Lo de otras apps va en su propio try: si falla, ese dato sale vacío.
+   - Web: `static/hub.html` (aparte de Hoy mientras se prueba; disposición en `localStorage`, «hubWidgets»).
+   - Tom: `PantallaHub` tras Configurar → «Hoy nuevo». Cuando se apruebe, sustituye a `hoy.html` y a `PantallaHoy`.
 2. El mundo compartido (`mundo.html`, vista «hoy», puente de datos).
 3. El archipiélago.
 4. Las islas, una a una, con datos reales.
