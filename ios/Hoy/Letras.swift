@@ -22,6 +22,9 @@ enum Letras {
         // las pantallas del aparato juno1980 (Juno.swift): LCD y ámbar
         "Share Tech Mono": ["ShareTechMono-Regular"],
         "VT323": ["VT323-Regular"],
+        // el hub del rediseño: cifras y títulos en Big Shoulders Display, texto en Work Sans (variables, OFL)
+        "Big Shoulders Display": ["BigShouldersDisplay"],
+        "Work Sans": ["WorkSans"],
     ]
 
     private static let cerrojo = NSLock()

@@ -336,6 +336,10 @@ fondo, aparato}`. Elegir un tema copia sus valores; tocar cualquiera después lo
   de encoger, las cifras van en Share Tech Mono y los anillos de Hoy son vúmetros. El widget lo lee de
   `AparatoGuardado` (app group): fondo atornillado y vúmetros en vez de anillos (los accesorios siguen con anillos).
   Letras LCD (`ShareTechMono-Regular.ttf`, `VT323-Regular.ttf`, OFL) solo en la app; el widget usa la mono del sistema.
+- **Rediseño (hub con mundo de vóxeles, en curso desde el 13/12; plan en `docs/rediseno.md`):** las letras del hub
+  (`BigShouldersDisplay.ttf` y `WorkSans.ttf`, variables, OFL) en `Letras.swift`, y `Hoy/Mundo/three.min.js` (three.js r128)
+  para el mundo compartido con la web, que irá en un `WKWebView`. Comprobar en el iPhone que iOS registra la familia
+  «Big Shoulders Display» (su instancia por defecto se llama «Thin»).
 - **Solarpunk, Plano y Conserje** (`solar`, `plano`, `conserje`; `Hoy/Aparatos.swift`): `Tema.solar/plano/conserje`.
   `.carta()` pasa a carta blanca redonda, pieza de plano con marcas de registro o marco doble granate y oro; los anillos
   de Hoy, a arcos de sol (`ArcoSol`), cotas (`CotaPlano`) o medallones (`MedallaConserje`). Plano y Conserje imponen
