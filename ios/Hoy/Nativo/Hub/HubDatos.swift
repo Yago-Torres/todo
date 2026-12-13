@@ -106,7 +106,9 @@ final class HubDatos {
 
     /// Las series de los datos que usan los widgets (todas, o solo las que faltan).
     func trae(todo: Bool = false) async {
-        let pide = Array(Set(widgets.map(\.dato))).filter { todo || series[$0] == nil }.sorted()
+        var ids = Set(widgets.map(\.dato))
+        ids.insert("habitos.dia")   // el ánimo del zorro del escenario
+        let pide = Array(ids).filter { todo || series[$0] == nil }.sorted()
         guard !pide.isEmpty else { return }
         let lista = pide.joined(separator: ",").addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
         if let r = try? await API.leeOCopia("/api/series?datos=" + lista),

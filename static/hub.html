@@ -47,8 +47,8 @@
   .cab .botones { display: flex; gap: 8px; }
   .btn { font: 600 15px var(--f-texto); color: var(--texto); background: var(--widget); border: 0; border-radius: 999px; min-height: 44px; padding: 0 16px; cursor: pointer; }
   .btn.pri { background: var(--texto); color: var(--pantalla); }
-  .escena { height: 270px; border-radius: var(--r-escena); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 12px; }
-  .escena span { font-size: 12px; }
+  .escena { position: relative; height: 270px; border-radius: var(--r-escena); overflow: hidden; }
+  .escena iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; }
   .rejilla { position: relative; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); grid-auto-rows: var(--fila); gap: var(--hueco); }
   .w { position: relative; background: var(--widget); border-radius: var(--r-widget); padding: var(--relleno); overflow: hidden;
     display: flex; flex-direction: column; gap: 6px; color: inherit; text-decoration: none; min-width: 0; min-height: 0;
@@ -107,7 +107,7 @@
     <div><h1 id="saludo">Hola</h1><p id="fecha"></p></div>
     <div class="botones"><button class="btn" id="nuevo" type="button" hidden>Añadir</button><button class="btn" id="editar" type="button">Editar</button></div>
   </header>
-  <div class="escena" id="escena" aria-hidden="true"><span id="escena-txt">Aquí vivirá tu mundo, con el zorro</span></div>
+  <div class="escena" id="escena"><iframe id="mundo" src="/mundo.html" title="El escenario de Hoy: la peña con el faro, un árbol y el zorro" loading="eager"></iframe></div>
   <section class="rejilla" id="rejilla" aria-label="Tus widgets"></section>
 </main>
 <dialog id="creador" aria-labelledby="t-creador">
@@ -330,11 +330,10 @@
     document.getElementById("fecha").textContent = d.toLocaleDateString("es-ES", {weekday: "long", day: "numeric", month: "long"});
     const dia = h >= 8 && h < 18, tarde = (h >= 18 && h < 21) || (h >= 6 && h < 8);
     const [a, b] = dia ? ["#E3CFA9", "#F5ECDB"] : tarde ? ["#3D3660", "#EE9478"] : ["#0B1020", "#1B2236"];
-    document.getElementById("escena").style.background = `linear-gradient(180deg, ${a}, ${b})`;
-    document.getElementById("escena-txt").style.color = dia ? "#6F6F6B" : "rgba(255,255,255,.7)";
+    document.getElementById("escena").style.background = `linear-gradient(180deg, ${a}, ${b})`;   // debajo del mundo, mientras carga
   }
   async function trae() {
-    const pide = [...new Set(widgets.map(w => w.dato))].filter(d => !series[d]);
+    const pide = [...new Set([...widgets.map(w => w.dato), "habitos.dia"])].filter(d => !series[d]);   // habitos.dia: el ánimo del zorro
     if (!pide.length) return;
     const r = await fetch(`/api/series?datos=${encodeURIComponent(pide.join(","))}`, {credentials: "same-origin"});
     if (r.status === 401) { location.href = "/"; return; }   // la puerta (contraseña) está en Hoy
@@ -344,8 +343,20 @@
     const r = await fetch("/api/series/catalogo", {credentials: "same-origin"});
     if (r.status === 401) { location.href = "/"; return; }
     if (r.ok) catalogo = await r.json();
-    await trae(); pinta();
+    await trae(); pinta(); animo();
   }
+  // el mundo (mundo.html, el mismo que lleva Tom): al estar listo se le cuenta el ánimo del zorro
+  let mundoListo = false;
+  function animo() {
+    if (!mundoListo) return;
+    const dia = series["habitos.dia"]?.ahora, h = new Date().getHours();
+    document.getElementById("mundo").contentWindow.postMessage({mundoEstado: {alegre: (dia || 0) >= 100, fallo: h >= 21 && dia != null && dia < 50 ? .6 : 0}}, location.origin);
+  }
+  addEventListener("message", e => {
+    if (e.origin !== location.origin || !e.data || !e.data.mundo) return;
+    if (e.data.mundo.listo) { mundoListo = true; animo(); }
+  });
+  document.addEventListener("visibilitychange", () => document.getElementById("mundo").contentWindow?.postMessage({mundoEstado: {pausa: document.hidden}}, location.origin));
   cabecera(); setInterval(cabecera, 60000); asienta(null); pinta(); carga().catch(() => {});
 })();
 </script>

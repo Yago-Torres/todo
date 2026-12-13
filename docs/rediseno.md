@@ -29,7 +29,11 @@ vuelve a montar todas las páginas.
      `meta` y `partes` para los repartos). Lo de otras apps va en su propio try: si falla, ese dato sale vacío.
    - Web: `static/hub.html` (aparte de Hoy mientras se prueba; disposición en `localStorage`, «hubWidgets»).
    - Tom: `PantallaHub` tras Configurar → «Hoy nuevo». Cuando se apruebe, sustituye a `hoy.html` y a `PantallaHoy`.
-2. El mundo compartido (`mundo.html`, vista «hoy», puente de datos).
+2. El mundo compartido: `static/mundo.html`, GENERADA por `mundo/monta.py` con `mundo/plantilla.html`, el motor
+   `mundo/bloque-vox.js` (con el zorro) y `mundo/escena-hoy.js` (la peña con el faro, el árbol y el zorro; luz y cielo
+   según la hora real). La web la mete en un iframe (`hub.html`) y Tom en un `WKWebView` (`MundoVista.swift`, copia en
+   `ios/Hoy/Mundo/`). Entra `window.mundo.estado({alegre, fallo, pausa, hora})` o `postMessage({mundoEstado})`; sale
+   `{listo}` y `{toque}` (canal `mundo` en Tom, `postMessage({mundo})` al padre en la web). El ánimo sale de `habitos.dia`.
 3. El archipiélago.
 4. Las islas, una a una, con datos reales.
 5. Remate: el zorro sustituye a la mascota, foto para el widget, copia de Aitana.

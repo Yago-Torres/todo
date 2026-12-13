@@ -345,6 +345,9 @@ fondo, aparato}`. Elegir un tema copia sus valores; tocar cualquiera después lo
   periodo (`HubDatos`, `HubWidgets`). Mantener pulsado entra en edición: mantener y arrastrar mueve, la esquina ensancha y
   alarga (`HubDatos.asienta`: lo que choca baja y todo sube), tocar abre el creador. Se guardan en `hubWidgets` (app group).
   Se enciende en Configurar → «Hoy nuevo»; `PortadaHoy` (Registro) elige entre ella y `PantallaHoy`.
+  Fase 2: el escenario es el mundo de vóxeles compartido con la web (`MundoVista.swift`: `Mundo.shared`, un `WKWebView`
+  que carga `Hoy/Mundo/mundo.html` del paquete, sin red). `mundo.html` se genera en `~/todo/mundo/monta.py`: copiarla aquí
+  al cambiarla. Tom le pasa el ánimo del zorro (`habitos.dia`) y la pausa; la página avisa con «listo» y «toque».
 - **Solarpunk, Plano y Conserje** (`solar`, `plano`, `conserje`; `Hoy/Aparatos.swift`): `Tema.solar/plano/conserje`.
   `.carta()` pasa a carta blanca redonda, pieza de plano con marcas de registro o marco doble granate y oro; los anillos
   de Hoy, a arcos de sol (`ArcoSol`), cotas (`CotaPlano`) o medallones (`MedallaConserje`). Plano y Conserje imponen

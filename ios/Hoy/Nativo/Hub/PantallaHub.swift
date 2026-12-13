@@ -41,6 +41,7 @@ struct PantallaHub: View {
         .background(Hub.pantalla.ignoresSafeArea())
         .refreshable { await hub.carga() }
         .task { await hub.carga() }
+        .onChange(of: hub.series["habitos.dia"]?.ahora, initial: true) { _, dia in animo(dia) }
         .sheet(item: $editado) { w in
             CreadorWidget(hub: hub, original: w) { nuevo in guardaWidget(nuevo) } quitar: { quita(w) }
         }
@@ -223,6 +224,13 @@ struct PantallaHub: View {
         Task { await hub.trae() }
     }
 
+    /// El ánimo del zorro sale del día: contento con todo hecho; cansado si a las 21:00 no llegas a la mitad.
+    private func animo(_ dia: Double?) {
+        let h = Calendar.current.component(.hour, from: Date())
+        let hecho = dia ?? 0
+        Mundo.shared.estado(["alegre": hecho >= 100, "fallo": h >= 21 && dia != nil && hecho < 50 ? 0.6 : 0])
+    }
+
     private func quita(_ w: WidgetHub) {
         hub.widgets = HubDatos.asienta(hub.widgets.filter { $0.id != w.id }, fijo: nil)
         hub.guarda()
@@ -261,33 +269,5 @@ struct PortadaHoy: View {
     @AppStorage("hubNuevo", store: Almacen.defaults) private var nuevo = false
     var body: some View {
         if nuevo { PantallaHub() } else { PantallaHoy() }
-    }
-}
-
-/// El escenario de Hoy. De momento, solo el cielo según la hora real (Tierra rica); en la fase 2, el mundo 3D.
-struct HubEscenario: View {
-    var body: some View {
-        TimelineView(.everyMinute) { contexto in
-            let h = Calendar.current.component(.hour, from: contexto.date)
-            let cielo = Self.cielo(h)
-            RoundedRectangle(cornerRadius: Hub.radioEscena, style: .continuous)
-                .fill(LinearGradient(colors: [cielo.0, cielo.1], startPoint: .top, endPoint: .bottom))
-                .frame(height: 270)
-                .overlay(alignment: .bottom) {
-                    Text("Aquí vivirá tu mundo, con el zorro")
-                        .font(Hub.letra(12, relativo: .caption))
-                        .foregroundStyle(Self.esDia(h) ? Color(hex: "#6F6F6B") : Color.white.opacity(0.7))
-                        .padding(.bottom, 12)
-                }
-        }
-        .accessibilityHidden(true)
-    }
-
-    static func esDia(_ h: Int) -> Bool { h >= 8 && h < 18 }
-
-    static func cielo(_ h: Int) -> (Color, Color) {
-        if esDia(h) { return (Color(hex: "#E3CFA9"), Color(hex: "#F5ECDB")) }
-        if (h >= 18 && h < 21) || (h >= 6 && h < 8) { return (Color(hex: "#3D3660"), Color(hex: "#EE9478")) }
-        return (Color(hex: "#0B1020"), Color(hex: "#1B2236"))
     }
 }
