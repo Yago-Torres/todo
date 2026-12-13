@@ -20,6 +20,8 @@ struct PantallaInversiones: View {
             VStack(alignment: .leading, spacing: Tema.Espacio.l) {
                 cabecera
                     .padding(.horizontal, Tema.Espacio.l)
+                IslaSeccion(id: "inversion")   // el distrito financiero, con el zorro (rediseño: con «Hoy nuevo» encendido)
+                    .padding(.horizontal, Tema.Espacio.l)
                 SelectorPildoras(opciones: opciones, seleccion: $vista)
                 Group {
                     if let copia = datos.copia {

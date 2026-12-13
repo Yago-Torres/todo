@@ -58,5 +58,10 @@ vuelve a montar todas las páginas.
      el archipiélago entero (en vez de la peña). Tocar una isla la acerca y manda `{foco: id}`; debajo salen los datos
      de su sección, montados solos con los widgets del catálogo de esa sección (`widgetsDe`), con «Hoy» para volver a
      tus widgets y «Abrir …» para ir a la sección. Tocarla otra vez abre la sección.
-   - Tom: la isla irá arriba de cada sección, con el zorro (pendiente).
+   - Tom: la isla va arriba de cada sección, con el zorro (Yago eligió «Arriba de cada sección»): `static/isla-<id>.html`
+     (pueblo, ruina, arbol, embalse, inversion, pendientes), GENERADAS por `mundo/monta-islas.py` desde las maquetas
+     aprobadas (`mundo/islas-base/`, que ya traen el zorro): solo la escena, hora real, sin letras de fuera y el puente
+     (`window.mundo.estado({isla, pausa})`; avisan `{listo}` y, en `?modo=franja`, `{toque: "isla"}`). En Tom,
+     `IslaSeccion.swift`: franja de 240 pt (200 en Pendientes) con cámara más cerca; tocarla la abre a pantalla completa
+     con sus zonas. Solo con «Hoy nuevo» encendido.
 5. Remate: el zorro sustituye a la mascota, foto para el widget, copia de Aitana.

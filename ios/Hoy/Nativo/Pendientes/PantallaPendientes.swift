@@ -26,6 +26,8 @@ struct PantallaPendientes: View {
     var body: some View {
         VStack(spacing: Tema.Espacio.m) {
             cabecera
+            IslaSeccion(id: "pendientes", alto: 200)   // el puerto de carga, con el zorro (rediseño: con «Hoy nuevo» encendido)
+                .padding(.horizontal, Tema.Espacio.l)
             apuntar
             CampoBusqueda(texto: $busca, pista: "Buscar en \(seccion == .tareas ? "tareas" : seccion == .leer ? "Leer luego" : "el vault")")
                 .padding(.horizontal, Tema.Espacio.l)

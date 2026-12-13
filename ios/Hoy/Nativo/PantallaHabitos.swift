@@ -26,6 +26,7 @@ struct PantallaHabitos: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tema.Espacio.l) {
                 cabecera(dias)
+                IslaSeccion(id: "pueblo")   // el pueblo colgado, con el zorro (rediseño: con «Hoy nuevo» encendido)
                 if let copia = datos.copia {
                     Label(API.notaCopia(copia), systemImage: "wifi.slash")
                         .font(Tema.fuente(.pequeno)).foregroundStyle(Tema.aviso)

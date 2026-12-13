@@ -351,6 +351,9 @@ fondo, aparato}`. Elegir un tema copia sus valores; tocar cualquiera después lo
   Fase 3: tocar el escenario abre el archipiélago a pantalla completa (`ArchipielagoVista.swift`: un `WKWebView` con
   `Hoy/Mundo/archipielago.html`, generada en `~/todo/mundo/monta-archi.py`). Tocar una isla la acerca; tocarla otra vez
   o su tarjeta manda `{abrir: ruta}` y Tom cierra el archipiélago y abre esa sección.
+  Fase 4: el archipiélago pide `/api/mundo` y cada isla enseña tus datos. Arriba de Hábitos, Entreno, Salud, Gastos,
+  Inversiones y Pendientes va su isla con el zorro (`IslaSeccion.swift`: `Hoy/Mundo/isla-<id>.html`, generadas en
+  `~/todo/mundo/monta-islas.py`), en franja; tocarla la abre a pantalla completa (`IslaCompleta`). Solo con «Hoy nuevo».
 - **Solarpunk, Plano y Conserje** (`solar`, `plano`, `conserje`; `Hoy/Aparatos.swift`): `Tema.solar/plano/conserje`.
   `.carta()` pasa a carta blanca redonda, pieza de plano con marcas de registro o marco doble granate y oro; los anillos
   de Hoy, a arcos de sol (`ArcoSol`), cotas (`CotaPlano`) o medallones (`MedallaConserje`). Plano y Conserje imponen

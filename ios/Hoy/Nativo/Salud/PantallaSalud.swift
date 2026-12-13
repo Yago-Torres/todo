@@ -17,6 +17,7 @@ struct PantallaSalud: View {
         PantallaEditable(pantalla: "app-salud", titulo: "Salud", bloques: Self.bloques,
                          recarga: { await datos.recarga() }) { editar in
             cabecera(editar)
+            IslaSeccion(id: "arbol")   // el árbol-mundo, con el zorro (rediseño: con «Hoy nuevo» encendido)
         } bloque: { id in
             bloque(id)
         } pie: {

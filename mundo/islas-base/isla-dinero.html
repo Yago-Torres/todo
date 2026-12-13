@@ -1,0 +1,1362 @@
+<title>Isla de Dinero</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@100..900&display=swap">
+<style>
+  /* Paso 10 del rediseño de Tom: la isla de Dinero de cerca, un embalse cuyo nivel es lo que te queda del presupuesto del mes.
+     Escenario a la izquierda, a la derecha la presa con su barra de hitos y el nivel de este mes. */
+  :root {
+    --fondo: #F4F4F2;
+    --pantalla: #FFFFFF;
+    --texto: #0B0B0B;
+    --suave: #6F6F6B;
+    --linea: #E6E6E2;
+    --musgo: #5F7F35;
+    --musgo-suave: #E9EFDF;
+    --aviso: #B5562F;
+    --widget: #F6F6F4;
+    --sombra: 0 1px 2px rgba(0,0,0,.04), 0 12px 40px rgba(0,0,0,.06);
+    --f-texto: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    --curva: cubic-bezier(.65, 0, .35, 1);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --fondo: #050505; --pantalla: #0E0E0E; --texto: #F2F2EF; --suave: #8E8E89; --linea: #222220;
+      --musgo: #93B65E; --musgo-suave: #1B2312; --aviso: #E08A62; --widget: #161615; --sombra: 0 0 0 1px #1E1E1C; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --fondo: #050505; --pantalla: #0E0E0E; --texto: #F2F2EF; --suave: #8E8E89; --linea: #222220;
+    --musgo: #93B65E; --musgo-suave: #1B2312; --aviso: #E08A62; --widget: #161615; --sombra: 0 0 0 1px #1E1E1C; color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--fondo); color: var(--texto); font-family: var(--f-texto); font-size: 15px; line-height: 1.45;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 40px 64px; -webkit-font-smoothing: antialiased;
+  }
+  .cab { max-width: 1180px; margin: 0 auto 24px; display: grid; gap: 10px; }
+  .cab small { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--suave); }
+  .cab h1 { margin: 0; font-size: clamp(28px, 4vw, 44px); font-weight: 600; letter-spacing: -.025em; line-height: 1.05; text-wrap: balance; }
+  .cab p { margin: 0; max-width: 72ch; color: var(--suave); text-wrap: pretty; }
+  .taller { max-width: 1180px; margin: 0 auto 22px; display: grid; gap: 22px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @media (min-width: 980px) { .taller { grid-template-columns: minmax(0, 1.35fr) minmax(340px, 1fr); } .tarjeta { position: sticky; top: 20px; } }
+  .tarjeta { background: var(--pantalla); border-radius: 32px; box-shadow: var(--sombra); padding: 12px; display: grid; gap: 12px; min-width: 0; }
+  .escena { position: relative; aspect-ratio: 1 / 1.08; max-height: 82vh; width: 100%; border-radius: 24px; overflow: hidden; touch-action: pan-y; cursor: grab; transition: background 1s var(--curva); }
+  .escena:active { cursor: grabbing; }
+  .escena canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .escena .aviso { position: absolute; inset: auto 16px 45%; text-align: center; color: var(--suave); font-size: 13px; margin: 0; }
+  .foco { position: absolute; left: 16px; top: 14px; display: grid; gap: 2px; pointer-events: none; opacity: 0; transform: translateY(-6px); transition: opacity .4s var(--curva), transform .4s var(--curva); }
+  .foco.si { opacity: 1; transform: none; }
+  .foco b { font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+  .foco span { font-size: 13px; color: var(--suave); }
+  .escena.oscura .foco b { color: #F2F2EF; } .escena.oscura .foco span, .escena.oscura .pista { color: #9AA0B4; }
+  .pista { position: absolute; right: 16px; bottom: 12px; font-size: 12px; color: var(--suave); pointer-events: none; }
+  .bajo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 0 6px 4px; }
+  .et { font-size: 13px; color: var(--suave); }
+  .seg { display: flex; flex-wrap: wrap; gap: 4px; background: var(--widget); border: 1px solid var(--linea); border-radius: 22px; padding: 3px; }
+  .seg button { font: 500 13px var(--f-texto); color: var(--suave); background: transparent; border: 0; border-radius: 999px; padding: 7px 12px; min-height: 34px; cursor: pointer; transition: background .35s var(--curva), color .35s var(--curva); }
+  .seg button[aria-pressed="true"], .seg button[aria-checked="true"] { background: var(--texto); color: var(--pantalla); }
+  .panel { background: var(--pantalla); border-radius: 28px; box-shadow: var(--sombra); padding: 8px 18px 16px; display: grid; min-width: 0; }
+  .bloque { display: grid; gap: 7px; padding: 13px 0; border-top: 1px solid var(--linea); }
+  .bloque:first-child { border-top: 0; }
+  .bloque .arriba { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .bloque b { font-size: 15px; font-weight: 600; }
+  .bloque b span { font-weight: 500; color: var(--suave); font-size: 12.5px; margin-left: 6px; }
+  .bloque output { font-size: 12.5px; color: var(--suave); font-variant-numeric: tabular-nums; text-align: right; }
+  .bloque input { width: 100%; accent-color: var(--texto); margin: 0; }
+  .bloque .hoy { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; font-size: 12.5px; color: var(--suave); }
+  .bloque .hoy output { color: var(--texto); min-width: 7ch; }
+  .pista-hitos { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 3px; }
+  .pista-hitos i { height: 5px; border-radius: 3px; background: var(--linea); transition: background .4s var(--curva); }
+  .pista-hitos i.si { background: var(--texto); }
+  .pista-hitos i.perdido { background: var(--aviso); opacity: .45; }
+  .prox { font-size: 12.5px; color: var(--suave); }
+  .acciones { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 14px; border-top: 1px solid var(--linea); align-items: center; }
+  .chip { font: 600 13px var(--f-texto); color: var(--texto); background: var(--widget); border: 1px solid var(--linea); border-radius: 999px; padding: 9px 14px; min-height: 40px; cursor: pointer; transition: background .35s var(--curva), color .35s var(--curva), border-color .35s var(--curva); }
+  .chip[aria-pressed="true"] { background: var(--aviso); border-color: var(--aviso); color: #fff; }
+  .estado { font-size: 12.5px; color: var(--suave); }
+  .reglas { max-width: 1180px; margin: 0 auto; display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); }
+  .reglas div { background: var(--pantalla); border-radius: 22px; box-shadow: var(--sombra); padding: 16px 18px; display: grid; gap: 6px; align-content: start; }
+  .reglas h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .reglas p { margin: 0; font-size: 13.5px; color: var(--suave); text-wrap: pretty; }
+  :focus-visible { outline: 2px solid var(--musgo); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { .seg button, .chip, .foco, .escena { transition: none; } }
+</style>
+
+<div class="cab">
+  <small>Tom · rediseño · paso 10</small>
+  <h1>La isla de Dinero</h1>
+  <p>Un embalse entre colinas. El nivel del agua es lo que te queda del presupuesto del mes: empieza lleno el día 1 y baja con cada gasto. Cada mes que cierras sin pasarte, la presa gana una pieza, de terraplén de tierra a central solarpunk. Los valores son de ejemplo. Toca una pieza para acercarte.</p>
+</div>
+
+<div class="taller">
+  <section class="tarjeta" aria-label="El embalse">
+    <div class="escena" id="esc" tabindex="0" aria-label="Embalse: arrastra para girarlo, toca una pieza">
+      <div class="foco" id="foco" aria-live="polite"><b></b><span></span></div>
+      <span class="pista">arrastra · toca una pieza</span>
+    </div>
+    <div class="bajo"><span class="et">Hora</span><div class="seg" role="radiogroup" aria-label="Hora" id="hora"></div></div>
+    <div class="bajo"><span class="et">Ver</span><div class="seg" id="zonas" aria-label="Piezas"></div></div>
+  </section>
+  <section class="panel" aria-label="Dinero (valores de ejemplo)">
+    <div class="bloque">
+      <div class="arriba"><b>La presa<span>meses sin pasarte</span></b><output id="oMeses"></output></div>
+      <input type="range" min="0" max="40" id="iMeses" aria-label="Meses sin pasarte del presupuesto">
+      <div class="pista-hitos" id="hitos" aria-hidden="true"></div>
+      <span class="prox" id="prox"></span>
+    </div>
+    <div class="bloque">
+      <div class="arriba"><b>Este mes<span>el nivel del lago</span></b><output id="oQueda"></output></div>
+      <input type="range" min="-20" max="100" id="iQueda" aria-label="Presupuesto que te queda este mes, en porcentaje">
+      <span class="prox" id="nivelTxt"></span>
+    </div>
+    <div class="acciones">
+      <button type="button" class="chip" id="falla" aria-pressed="false">Pasarte varios meses seguidos</button>
+      <span class="estado" id="estado"></span>
+    </div>
+  </section>
+</div>
+
+<div class="reglas">
+  <div><h2>La presa: meses sin pasarte</h2><p>Cada mes que cierras dentro del presupuesto suma una pieza: compuerta, escala de nivel, muro de piedra, noria, acueducto, presa de hormigón claro, central con turbinas, placas flotantes, aerogenerador… hasta la noria dorada a los tres años.</p></div>
+  <div><h2>El lago: lo que te queda</h2><p>El nivel del agua es el presupuesto que te queda este mes. Al bajar deja a la vista una orilla de barro. Si te queda más del 85 %, el embalse rebosa por el aliviadero.</p></div>
+  <div><h2>El agua mueve la isla</h2><p>Mientras quede agua, sale por la compuerta, mueve la noria y las turbinas, cruza el acueducto y cae por el borde de la isla. De noche se encienden la central, la caseta y las farolas.</p></div>
+  <div><h2>La gente</h2><p>Llega con las piezas: el guarda cruza la pasarela, alguien en la puerta de la caseta, un operario en la central, quien rema en la barca y quien mira desde el mirador. Con el lago por encima de la mitad, se bañan más cuantos más meses llevas. Si se vacía, se quedan mirándolo desde la orilla.</p></div>
+  <div><h2>Si te pasas</h2><p>El lago se vacía y el fondo se agrieta. Si te vuelves a pasar el mes siguiente, la hierba se seca y la noria y las turbinas se paran. Desde el tercer mes, la presa pierde dos piezas por mes.</p></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+  const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const suave = t => t <= 0 ? 0 : t >= 1 ? 1 : t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  const hash = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
+  const eur = v => `${Math.round(v).toLocaleString("es-ES")} €`;
+
+  // ---------- la presa y el mes (valores de ejemplo) ----------
+  const PRESUPUESTO = 1200;
+  const HITOS = [[0, "presa de tierra"], [1, "compuerta de madera"], [2, "escala de nivel"], [3, "muro de piedra"], [4, "pasarela"], [5, "noria"], [6, "caseta del guarda"],
+    [8, "aliviadero"], [10, "acueducto"], [12, "presa de hormigón claro"], [14, "central"], [16, "turbinas"], [18, "placas solares flotantes"], [21, "aerogenerador"],
+    [24, "jardín vertical"], [27, "farolas"], [30, "barca del guarda"], [33, "mirador"], [36, "noria dorada"]];
+  const MES = Object.fromEntries(HITOS.map(([m, n]) => [n, m]));
+  const estado = {meses: 13, queda: 45, f: 0, obj: 0, hora: "dia"};
+  const nivelDe = m => HITOS.filter(h => m >= h[0]).length - 1;
+  // la simulación de «pasarte»: f va de 0 a 1 y son cuatro meses seguidos
+  const pasados = () => Math.round(estado.f * 4);
+  const pierde = () => Math.max(0, pasados() - 2) * 2;
+  const mesesEf = () => pierde() ? HITOS[Math.max(0, nivelDe(estado.meses) - pierde())][0] : estado.meses;
+  const tiene = n => mesesEf() >= MES[n];
+  const nivel = () => estado.queda <= 0 ? 0 : Math.max(0, estado.queda / 100 * (1 - estado.f * 4));
+  const marchitaF = () => Math.max(0, Math.min(1, estado.f * 4 - 1));
+  const ZONAS = [
+    {k: "presa", n: "La presa", desde: "presa de tierra"}, {k: "lago", n: "El lago", desde: "presa de tierra"}, {k: "noria", n: "La noria", desde: "noria"},
+    {k: "caseta", n: "La caseta del guarda", desde: "caseta del guarda"}, {k: "acueducto", n: "El acueducto", desde: "acueducto"}, {k: "central", n: "La central", desde: "central"},
+    {k: "molino", n: "El aerogenerador", desde: "aerogenerador"}, {k: "mirador", n: "El mirador", desde: "mirador"},
+  ];
+  let ensucia = () => {}, alHora = () => {}, foco = null, enfoca = () => {};
+
+  const iMeses = document.getElementById("iMeses"), iQueda = document.getElementById("iQueda"), bFalla = document.getElementById("falla");
+  const pistaHitos = document.getElementById("hitos");
+  pistaHitos.innerHTML = HITOS.map(h => `<i title="${h[1]} · ${h[0]} meses"></i>`).join("");
+  iMeses.value = estado.meses; iQueda.value = estado.queda;
+  iMeses.addEventListener("input", () => { estado.meses = +iMeses.value; pinta(); ensucia(); });
+  iQueda.addEventListener("input", () => { estado.queda = +iQueda.value; pinta(); ensucia(); });
+  bFalla.addEventListener("click", () => { estado.obj = estado.obj ? 0 : 1; pinta(); });
+  const segZonas = document.getElementById("zonas");
+  let zonasVistas = "";
+  function pinta() {
+    const m = estado.meses, n = nivelDe(mesesEf()), sig = HITOS[nivelDe(m) + 1];
+    document.getElementById("oMeses").textContent = `${m} ${m === 1 ? "mes" : "meses"}`;
+    pistaHitos.querySelectorAll("i").forEach((x, k) => { x.classList.toggle("si", k <= n); x.classList.toggle("perdido", k > n && k <= nivelDe(m)); });
+    document.getElementById("prox").textContent = sig ? `Próximo: ${sig[1]} en ${sig[0] - m} ${sig[0] - m === 1 ? "mes" : "meses"}` : "Todas las piezas";
+    const q = estado.queda;
+    document.getElementById("oQueda").textContent = q >= 0 ? `${eur(PRESUPUESTO * q / 100)} de ${eur(PRESUPUESTO)}` : `te has pasado ${eur(-PRESUPUESTO * q / 100)}`;
+    document.getElementById("nivelTxt").textContent = q <= 0 ? "Lago vacío: el fondo se agrieta" : q > 85 ? `${q} % · rebosa por el aliviadero` : `${q} % del presupuesto`;
+    const p = pasados();
+    bFalla.setAttribute("aria-pressed", estado.obj > 0); bFalla.textContent = estado.obj ? "Volver a cuadrar" : "Pasarte varios meses seguidos";
+    document.getElementById("estado").textContent = !p ? "" : p === 1 ? "1 mes: el lago se vacía y se agrieta" : p === 2 ? "2 meses: se seca la hierba y se para la noria" : `${p} meses: la presa pierde ${pierde()} piezas`;
+    // los botones de «Ver», solo con las piezas que ya existen
+    const hay = ZONAS.map((z, i) => tiene(z.desde) ? i : -1).filter(i => i >= 0), clave = hay.join(",");
+    if (clave !== zonasVistas) {
+      zonasVistas = clave; segZonas.innerHTML = "";
+      hay.forEach(i => { const b = document.createElement("button"); b.type = "button"; b.textContent = ZONAS[i].n.replace(/^(La|El) /, ""); b.dataset.i = i; b.setAttribute("aria-pressed", foco === i); b.addEventListener("click", () => enfoca(foco === i ? null : i)); segZonas.append(b); });
+      if (foco != null && !hay.includes(foco)) enfoca(null);
+    }
+  }
+  pinta();
+  const segHora = document.getElementById("hora");
+  [["dia", "Día"], ["tarde", "Atardecer"], ["noche", "Noche"]].forEach(([v, n]) => {
+    const b = document.createElement("button"); b.type = "button"; b.setAttribute("role", "radio"); b.dataset.id = v; b.textContent = n;
+    b.addEventListener("click", () => { estado.hora = v; segHora.querySelectorAll("button").forEach(x => x.setAttribute("aria-checked", x.dataset.id === v)); alHora(); ensucia(); });
+    segHora.append(b);
+  });
+  segHora.querySelectorAll("button").forEach(x => x.setAttribute("aria-checked", x.dataset.id === estado.hora));
+  if (typeof THREE === "undefined") { document.getElementById("esc").insertAdjacentHTML("afterbegin", `<p class="aviso">Este navegador no puede pintar el 3D aquí.</p>`); return; }
+  const el = document.getElementById("esc"), focoEl = document.getElementById("foco");
+
+  // ---------- colores (solarpunk cálido; se ajustarán al tema general) ----------
+  const PAL = {
+    cesped: 0x7a9a4a, cesped2: 0x8fb055, tierra: 0xb07a52, tierra2: 0x8e5d3d, piedra: 0xcbbda5, piedra2: 0xab9b82,
+    hoja: 0x6f9a3e, hoja2: 0x88b04b, tronco: 0x7a5a3e, madera: 0xb08458, madera2: 0x8f6643, terracota: 0xc8734a, terracota2: 0xa85a38,
+    cristal: 0xd5ebe5, agua: 0x5fa8c0, agua2: 0x8cc8d8, lona: 0xf1e7d3, lona2: 0xd8c4a0, panel: 0x34566a, metal: 0xece6da, metal2: 0xc9c3b6,
+    fruto: 0xe8794a, flor: 0xf2c14e, flor2: 0xe88a6a, nieve: 0xf8f8f5, ocre: 0xd39a3a, rojizo: 0xb9562f, amarillo: 0xe2c25a,
+    rosa: 0xf1b6c3, hojaInv: 0x66714d, hojaInv2: 0x58633f, cuerda: 0x8a7356, nube: 0xffffff, pajaro: 0x33332f,
+    arena: 0xe6cf9f, coral: 0xef8a7a, coral2: 0xf2b14e, coral3: 0xb07cc6, alga: 0x4f8a5a, alga2: 0x6aa56a, blanqueado: 0xf2ede4,
+    perla: 0xf6f3ec, concha: 0xd9a99c, vidrio: 0xdff1ee, aguaT: 0x7cc4d8, cal: 0xf2ece0, puerta: 0x3f6f9a, rocaOs: 0x6d5f55, cuarzo: 0xe9e2ec,
+    cristal_v: 0x7fc28a, cristal_a: 0xf0b54a, cristal_c: 0xef7f6a, cristal_b: 0x6fb4d9, opaco: 0xa19e98, seco: 0xb39255, seco2: 0x8f7040, pez: 0xf2a14e,
+  };
+  const COL = {}; Object.entries(PAL).forEach(([k, h]) => { COL[k] = new THREE.Color(h).convertSRGBToLinear(); });
+  const TRANS = new Set(["vidrio", "aguaT"]);
+  const mats = {};
+  const mat = k => mats[k] || (mats[k] = new THREE.MeshStandardMaterial({color: COL[k], roughness: 1, metalness: 0}));
+
+  function pieza(f) {
+    if (!f) return new THREE.BoxGeometry(1, 1, 1);
+    const g = new THREE.BoxGeometry(1, 1, 1, 6, 6, 6), p = g.attributes.position, n = g.attributes.normal;
+    const nodos = [0, .5 - f, .5 - f / 2, .5], lim = .5 - f;
+    for (let a = 0; a < p.count; a++) {
+      const q = [p.getX(a), p.getY(a), p.getZ(a)].map(u => Math.sign(u) * nodos[Math.round(Math.abs(u) * 6)]);
+      const c = q.map(u => Math.max(-lim, Math.min(lim, u))), o = q.map((u, i) => u - c[i]);
+      const L = Math.hypot(...o) || 1, nn = o.map(u => u / L);
+      p.setXYZ(a, c[0] + nn[0] * f, c[1] + nn[1] * f, c[2] + nn[2] * f); n.setXYZ(a, ...nn);
+    }
+    return g;
+  }
+  const GEO_DURO = pieza(0), GEO_SUAVE = pieza(.16);
+  // un puñado de cubos en una sola malla (para lo que se mueve: la noria y sus cabinas)
+  function mallaVox(lista, blando) {
+    const im = new THREE.InstancedMesh(blando ? GEO_SUAVE : GEO_DURO, new THREE.MeshStandardMaterial({color: 0xffffff, roughness: 1}), Math.max(1, lista.length));
+    const o = new THREE.Object3D();
+    lista.forEach(([x, y, z, c], i) => { o.position.set(x, y, z); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, COL[c]); });
+    im.count = lista.length; im.castShadow = im.receiveShadow = true; return im;
+  }
+
+  // ---------- el constructor ----------
+  const K = (x, y, z) => ((x + 128) * 256 + (y + 128)) * 256 + (z + 128);
+  // la paleta final del mundo («Tierra rica»): cálida y terrosa. Ocres y tejas más fuertes, verdes hacia el oliva y más
+  // oscuros, blancos de cal tostada y los negros de la app. Se aplica una sola vez, en el primer Constructor, con todos los
+  // colores de la página ya puestos.
+  let afinada = false;
+  function afina() {
+    afinada = true;
+    const hsl = {}, c = new THREE.Color(), OLIVA = 72 / 360, TIERRA = 28 / 360, VERDES = /^(cesped|hoja|alga)/, BLANCOS = /^(cal|nieve|hormigon|marmol|lona|crema|vidrio)$/;
+    for (const k in COL) {
+      c.copy(COL[k]).convertLinearToSRGB(); c.getHSL(hsl); let {h, s, l} = hsl;
+      if (/^(oscuro|grafito)$/.test(k)) { l = Math.min(l, .08); s *= .15; }
+      else if (VERDES.test(k)) { h += (OLIVA - h) * .7; s = Math.min(.7, s * 1.1); l *= .78; }
+      else if (BLANCOS.test(k)) { h = 38 / 360; s = .35; l = Math.min(l, .9); }
+      else { h += (TIERRA - h) * .18; s = Math.min(1, s * 1.25); l *= .9; }
+      COL[k].setHSL(h, s, l).convertSRGBToLinear();
+    }
+    for (const k in mats) mats[k].color.copy(COL[k]);
+  }
+  function Constructor() {
+    if (!afinada) afina();
+    const m = new Map(), extras = [];
+    const col = (c, x, y, z) => typeof c === "function" ? c(x, y, z) : c;
+    const P = {
+      m, extras, mod: null,
+      put(x, y, z, c, ent = false) { x = Math.round(x); y = Math.round(y); z = Math.round(z); const k = col(c, x, y, z); if (k) m.set(K(x, y, z), {x, y, z, c: k, ent, mod: P.mod}); },
+      extra(e) { extras.push({...e, mod: P.mod}); },
+      vacio: (x, y, z) => !m.has(K(Math.round(x), Math.round(y), Math.round(z))),
+      caja(x0, y0, z0, x1, y1, z1, c, ent) { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) P.put(x, y, z, c, ent); },
+      bola(cx, cy, cz, rx, ry, rz, c, ent, ruido = .14) {
+        for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++) {
+          const d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2;
+          if (d < 1 + ruido * (hash(x, y, z, 5) - .5)) P.put(x, y, z, c, ent);
+        }
+      },
+      cil(cx, cz, y0, y1, r, c, ent) {
+        for (let x = Math.floor(cx - r); x <= Math.ceil(cx + r); x++) for (let z = Math.floor(cz - r); z <= Math.ceil(cz + r); z++)
+          if (Math.hypot(x - cx, z - cz) <= r) for (let y = y0; y <= y1; y++) P.put(x, y, z, c, ent);
+      },
+      cuelga(x, y, z, n, c = "hoja") { for (let i = 0; i < n; i++) { if (!P.vacio(x, y - i, z)) break; P.put(x, y - i, z, i === n - 1 && n > 3 && hash(x, z, 8) < .5 ? "flor2" : c); } },
+      linea(a, b, c, ent) { const n = Math.ceil(Math.max(...a.map((v, i) => Math.abs(b[i] - v)))) || 1; for (let i = 0; i <= n; i++) P.put(...a.map((v, j) => v + (b[j] - v) * i / n), c, ent); },
+    };
+    return P;
+  }
+  const hojaFn = s => (x, y, z) => hash(x, y, z, 4 + s) < .4 ? "hoja2" : "hoja";
+  const piedraFn = (x, y, z) => hash(x, y, z, 9) < .35 ? "piedra2" : "piedra";
+  function roca(P, rx, rz, hondo, g, s = 0) {
+    const borde = [];
+    for (let x = -rx - 2; x <= rx + 2; x++) for (let z = -rz - 2; z <= rz + 2; z++) {
+      const t = Math.atan2(z / rz, x / rx), d = Math.hypot(x / rx, z / rz);
+      const R = 1 + .08 * Math.sin(3 * t + s) + .05 * Math.sin(5 * t + 2 + s);
+      if (d > R) continue;
+      const fondo = -Math.round(1 + hondo * Math.pow(Math.max(0, 1 - d / R), .7) + hash(x, z, s) * 1.6);
+      const verde = hash(x, z, 7 + s) < .2 + .8 * g;
+      for (let y = fondo; y <= 0; y++)
+        P.put(x, y, z, y === 0 ? (verde ? (hash(x, z, 3) < .5 ? "cesped" : "cesped2") : "tierra") : y >= -2 ? "tierra" : piedraFn(x, y, z));
+      if (d > R - 1.3 / Math.min(rx, rz)) borde.push([x, z]);
+    }
+    return borde;
+  }
+  function enredaderas(P, borde, g, largo = 7, s = 0) {
+    borde.forEach(([x, z]) => {
+      if (hash(x, z, 20 + s) > .4) return;
+      const L = Math.hypot(x, z) || 1, ox = Math.round(x / L), oz = Math.round(z / L);
+      P.cuelga(x + ox, 0, z + oz, Math.round(hash(x, z, 21 + s) * largo * g + (g > .2 ? 1 : 0)));
+    });
+  }
+  function cascada(P, x, y, z, largo, c = "agua") {
+    for (let i = 0; i < largo; i++) if (P.vacio(x, y - i, z)) P.put(x, y - i, z, c === "agua" ? (i % 3 ? "agua" : "agua2") : c);
+    P.extra({tipo: "gotas", x, y, z, largo: largo + 2, c: c === "agua" ? "agua2" : c});
+  }
+  function flores(P, n, rmin, rmax, y = 1, s = 0) {
+    for (let i = 0; i < n; i++) {
+      const a = hash(i, 1, s) * 6.283, d = rmin + hash(i, 2, s) * (rmax - rmin), x = Math.round(Math.cos(a) * d), z = Math.round(Math.sin(a) * d);
+      if (P.vacio(x, y, z) && !P.vacio(x, y - 1, z)) P.put(x, y, z, i % 2 ? "flor" : "flor2");
+    }
+  }
+  function casita(P, x, y, z, ent = true, pared = "terracota") {
+    P.caja(x - 1, y, z - 1, x + 1, y + 2, z + 1, pared, ent);
+    P.caja(x - 2, y + 3, z - 1, x + 2, y + 3, z + 1, "terracota2", ent); P.caja(x - 1, y + 4, z - 1, x + 1, y + 4, z + 1, "terracota2", ent); P.caja(x, y + 5, z - 1, x, y + 5, z + 1, "terracota2", ent);
+    P.put(x, y, z + 1, pared === "cal" ? "puerta" : "madera2", ent); P.put(x, y + 1, z + 1, pared === "cal" ? "puerta" : "madera2", ent);
+  }
+
+  // ---------- generadores: G = crecimiento por sección (0..1), G.m = media; V = vitalidad (1 = sano) ----------
+  const GEN = {
+    reloj(P, G) {
+      P.caja(-5, 0, -5, 5, 0, 5, "madera");
+      for (let i = -5; i <= 5; i++) { P.put(i, 19, -5, "madera"); P.put(i, 19, 5, "madera"); P.put(-5, 19, i, "madera"); P.put(5, 19, i, "madera"); }   // arriba solo el marco: se ve la arena
+      for (const [x, z] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) P.caja(x, 1, z, x, 18, z, "madera2");
+      const rr = y => 1.1 + 3.4 * Math.sin(Math.PI * Math.min(9.5, y <= 9 ? y : 19 - y) / 9.5);
+      const arenaTop = 10 + Math.round(7 * (1 - G.m));
+      for (let y = 1; y <= 18; y++) for (let x = -5; x <= 5; x++) for (let z = -5; z <= 5; z++) {
+        const d = Math.hypot(x, z), r = rr(y);
+        if (Math.abs(d - r) < .55) P.put(x, y, z, "vidrio");
+        else if (d < r - .5) {
+          if (y <= 2) P.put(x, y, z, y === 2 ? (hash(x, z, 1) < .3 + .7 * G.m ? "cesped" : "tierra") : "tierra");
+          if (y >= 10 && y <= arenaTop) P.put(x, y, z, "arena");
+        }
+      }
+      if (G.m < .98) P.extra({tipo: "gotas", x: 0, y: 9.5, z: 0, largo: 7, c: "arena"});
+      P.mod = "sal"; const th = 3 + Math.round(3 * G.sal); P.caja(1, 3, 0, 1, th, 0, "tronco");
+      const rc = .8 + 1.6 * G.sal; P.bola(1, th + rc * .4, 0, rc, rc * .7, rc, hojaFn(0));
+      P.mod = "din"; const pr = .6 + 1.3 * G.din;
+      for (let x = -4; x <= 0; x++) for (let z = -1; z <= 4; z++) if (Math.hypot(x + 1.8, z - 1.6) <= pr && !P.vacio(x, 2, z)) P.put(x, 2, z, "agua");
+      P.mod = "hab"; flores(P, Math.round(14 * G.hab), 1.5, 3.4, 3, 3);
+      for (const [x, z] of [[-5, -5], [5, -5], [-5, 5], [5, 5]]) { const L = Math.round(2 + 14 * G.hab * (.5 + hash(x, z, 2) * .5)); for (let y = 1; y <= L; y++) P.put(x + Math.sign(x), y, z + (y % 3 === 0 ? 0 : Math.sign(z) * (hash(x, y, z) < .5 ? 1 : 0)), y === L && L > 5 ? "flor" : hojaFn(1)); }
+      P.mod = "ent"; const pasos = Math.round(44 * G.ent);
+      for (let i = 0; i < pasos; i++) { const a = i * .42, y = 1 + i * .4; P.put(Math.cos(a) * 7.2, y, Math.sin(a) * 7.2, "madera", true); }
+    },
+    arrecife(P, G) {
+      const R = 8;
+      for (let x = -9; x <= 9; x++) for (let y = -9; y <= 9; y++) for (let z = -9; z <= 9; z++) {
+        const d = Math.hypot(x, y, z);
+        if (d > R - .6 && d <= R + .4) P.put(x, y, z, "aguaT");
+        else if (d <= R - .6 && y < -4 + Math.round(Math.sin(x * .7) * Math.cos(z * .6) * 1.2)) P.put(x, y, z, "arena");
+      }
+      const suelo = (x, z) => { for (let y = 2; y > -9; y--) { const o = P.m.get(K(x, y, z)); if (o && o.c === "arena") return y; } return -5; };
+      P.mod = "hab";
+      const nc = Math.round(2 + 9 * G.hab), cc = ["coral", "coral2", "coral3"];
+      for (let i = 0; i < nc; i++) {
+        const a = hash(i, 1, 9) * 6.28, d = 1.5 + hash(i, 2, 9) * 4, x = Math.round(Math.cos(a) * d), z = Math.round(Math.sin(a) * d), y0 = suelo(x, z) + 1, c = cc[i % 3];
+        const h = 1 + Math.round(4 * G.hab * (.4 + hash(i, 3, 9) * .6));
+        for (let y = 0; y < h; y++) { P.put(x, y0 + y, z, c); if (y > 0 && hash(i, y, 10) < .5) { const s = hash(i, y, 11) < .5 ? 1 : -1; P.put(x + s, y0 + y, z, c); P.put(x + s, y0 + y + 1, z, c); } }
+      }
+      P.mod = "sal";
+      for (let i = 0; i < 7; i++) {
+        const a = hash(i, 4, 9) * 6.28 + 1, d = 2 + hash(i, 5, 9) * 4, x = Math.round(Math.cos(a) * d), z = Math.round(Math.sin(a) * d), y0 = suelo(x, z) + 1;
+        const h = Math.round((2 + 8 * G.sal) * (.5 + hash(i, 6, 9) * .5));
+        for (let y = 0; y < h; y++) if (Math.hypot(x, y0 + y, z) < R - 1.2) P.put(x + (y % 4 === 3 ? 1 : 0), y0 + y, z, y % 2 ? "alga" : "alga2");
+      }
+      P.mod = "din";
+      [[-3, 3], [3, 2], [0, -4]].forEach(([x, z], i) => {
+        if (G.din < i * .3) return;
+        const y0 = suelo(x, z) + 1; P.caja(x - 1, y0, z, x + 1, y0, z + 1, "concha"); P.caja(x - 1, y0 + 1, z + 1, x + 1, y0 + 1, z + 1, "concha");
+        if (G.din > i * .3 + .15) P.put(x, y0 + 1, z, "perla");
+      });
+      P.mod = "ent"; P.extra({tipo: "peces", n: Math.round(1 + 7 * G.ent), r: 4.5});
+      P.mod = null; P.extra({tipo: "burbujas", x: 2, y: -3, z: -1, largo: 9});
+    },
+    estacion(P, G) {
+      P.cil(0, 0, -4, 4, 2, "metal"); P.cil(0, 0, -4, -4, 2.4, "metal2"); P.cil(0, 0, 4, 4, 2.4, "metal2");
+      const seg = 4 + Math.round(12 * G.m);
+      for (let s = 0; s < seg; s++) for (let a = s * Math.PI / 8; a < (s + 1) * Math.PI / 8; a += .04) for (let rr = 8; rr <= 10; rr++) for (let y = -1; y <= 0; y++)
+        P.put(Math.cos(a) * rr, y, Math.sin(a) * rr, (s + y) % 2 ? "metal" : "metal2");
+      for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 16; P.linea([Math.cos(a) * 2, 0, Math.sin(a) * 2], [Math.cos(a) * 8, 0, Math.sin(a) * 8], "metal2"); }
+      P.mod = "hab";
+      const pods = Math.min(Math.floor(seg / 2), Math.round(8 * G.hab));
+      for (let i = 0; i < pods; i++) {
+        const a = (i * 2 + .5) * Math.PI / 8, cx = Math.round(Math.cos(a) * 9), cz = Math.round(Math.sin(a) * 9);
+        P.caja(cx - 1, 1, cz - 1, cx + 1, 1, cz + 1, "terracota", true);
+        for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) { P.put(cx + x, 3, cz + z, "vidrio"); if (x || z) P.put(cx + x, 2, cz + z, "vidrio"); }
+        P.put(cx, 2, cz, hojaFn(i));
+      }
+      P.mod = "din";
+      const L = Math.round(2 + 9 * G.din);
+      for (const s of [-1, 1]) for (let i = 3; i <= 3 + L; i++) { P.put(s * i, -3, 0, "metal"); if (i > 3) for (const z of [-2, -1, 1, 2]) P.put(s * i, -3, z, "panel", true); }
+      P.mod = "sal";
+      for (let x = -3; x <= 3; x++) for (let y = 0; y <= 3; y++) for (let z = -3; z <= 3; z++) { const d = Math.hypot(x, y, z); if (d > 2.4 && d <= 3.4) P.put(x, y + 5, z, "vidrio"); }
+      const th = 5 + Math.round(1.5 * G.sal); P.caja(0, 5, 0, 0, th, 0, "tronco"); const rc = .6 + 1.4 * G.sal; P.bola(0, th + rc * .3, 0, rc, rc * .7, rc, hojaFn(2));
+      P.mod = "ent"; P.caja(0, -5 - Math.round(1 + 4 * G.ent), 0, 0, -5, 0, "metal2", true);
+      if (G.ent > .1) P.extra({tipo: "nave", r: 12, y: 2, n: G.ent > .6 ? 2 : 1});
+    },
+    pueblo(P, G) {
+      const rad = y => (y < 0 ? 2.6 + (y + 13) / 13 * 2.6 : 5.2 - y * .06);
+      for (let y = -13; y <= 10; y++) { const r = rad(y); for (let x = -7; x <= 7; x++) for (let z = -7; z <= 7; z++) { const t = Math.atan2(z, x); if (Math.hypot(x, z) <= r + .5 * Math.sin(t * 3 + y * .4)) P.put(x, y, z, y === 10 ? (hash(x, z, 2) < .3 + .7 * G.m ? "cesped" : "tierra") : piedraFn(x, y, z)); } }
+      const sitio = (a, y, extra = 1.6) => { const r = rad(y) + extra; return [Math.round(Math.cos(a) * r), y, Math.round(Math.sin(a) * r)]; };
+      P.mod = "hab";
+      const casas = [[.5, 6], [2.1, 3], [3.8, 5], [5.2, 1], [1.2, -2], [2.9, -4], [4.6, -1], [.2, 1]];
+      casas.slice(0, 1 + Math.round(7 * G.hab)).forEach(([a, y]) => { const [x, , z] = sitio(a, y, 2); P.caja(x - 2, y - 1, z - 2, x + 2, y - 1, z + 2, "piedra2"); casita(P, x, y, z, true, "cal"); });
+      P.mod = "din";
+      [[1.5, 8], [4.3, 3.5], [3.3, -1.5]].forEach(([a, y0], i) => {
+        if (G.din < i * .3) return;
+        const y = Math.round(y0), [x, , z] = sitio(a, y, 1.2); P.caja(x - 1, y - 1, z - 1, x + 1, y - 1, z + 1, "piedra2"); P.caja(x - 1, y, z - 1, x + 1, y, z + 1, "tierra");
+        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (hash(x + dx, z + dz, i) < .3 + .6 * G.din) P.put(x + dx, y + 1, z + dz, hash(dx, dz, i + 4) < .2 && G.din > .5 ? "fruto" : "hoja2");
+      });
+      if (G.din > .5) { P.cil(-2, -2, 11, 12, 1.2, "piedra2"); P.put(-2, 12, -2, "agua"); const [x, , z] = sitio(3.6, 10, .6); cascada(P, x, 10, z, 6 + Math.round(10 * G.din)); }
+      P.mod = "ent";
+      const pasos = Math.round(70 * G.ent);
+      for (let i = 0; i < pasos; i++) { const a = -i * .32, y = Math.round(-9 + i * .28); const [x, yy, z] = sitio(a, y, .9); if (P.vacio(x, yy, z)) P.put(x, yy, z, "madera", true); }
+      P.mod = "sal";
+      [[2, 3], [-3, 1], [1, -3]].forEach(([x, z], i) => { if (G.sal < i * .25) return; const h = 11 + Math.round(2 + 3 * G.sal); P.caja(x, 11, z, x, h, z, "tronco"); const r = 1 + 1.8 * G.sal; P.bola(x, h + r * .4, z, r, r * .75, r, hojaFn(i)); });
+      for (const v of [...P.m.values()]) if (v.c === "piedra2" && v.mod && P.vacio(v.x, v.y - 1, v.z) && hash(v.x, v.y, v.z, 40) < .45) P.cuelga(v.x, v.y - 1, v.z, Math.round(hash(v.x, v.z, 41) * 6 * G.sal));
+    },
+    noria(P, G, V) {
+      roca(P, 6, 4, 5, G.m, 8);
+      for (const z of [-2, 2]) { P.linea([-5, 1, z], [0, 10, z], "madera2"); P.linea([5, 1, z], [0, 10, z], "madera2"); }
+      P.caja(0, 10, -2, 0, 10, 2, "metal");
+      P.mod = "din";
+      const ht = 3 + Math.round(9 * G.din);
+      P.cil(-5, 3, 1, ht, 1.2, "madera", true); P.put(-5, ht, 3, "agua", true);
+      if (G.din > .2) { P.linea([-5, ht + 1, 3], [-9, ht + 1, 0], "madera2"); cascada(P, -9, ht, 0, ht - 2); }
+      P.mod = "ent";
+      P.extra({tipo: "rueda", r: 8, cy: 10, n: 2 + Math.round(6 * G.hab), plantas: G.sal, seco: 1 - V.sal, vel: (.12 + .45 * G.ent) * V.ent * (G.din > .2 && V.din > .5 ? 1 : .4)});
+      P.mod = "hab"; flores(P, Math.round(16 * G.hab), 2, 6, 1, 8);
+    },
+    geoda(P, G) {
+      const R = 8;
+      for (let x = -9; x <= 9; x++) for (let y = -9; y <= 4; y++) for (let z = -9; z <= 9; z++) {
+        const d = Math.hypot(x, y, z), tope = 2 + Math.round(Math.sin(Math.atan2(z, x) * 3) * 1.2 + hash(x, z, 1));
+        if (d > R || d < 5.6 || y > tope) continue;
+        P.put(x, y, z, d > 6.8 ? (y === tope && hash(x, z, 2) < .25 + .6 * G.m ? "cesped" : "rocaOs") : "cuarzo");
+      }
+      [["hab", .4, "cristal_v"], ["din", 2.0, "cristal_a"], ["ent", 3.6, "cristal_c"], ["sal", 5.2, "cristal_b"]].forEach(([k, a0, c]) => {
+        P.mod = k; const g = G[k], n = 1 + Math.round(4 * g);
+        for (let i = 0; i < n; i++) {
+          const a = a0 + (hash(i, 1, a0) - .5) * 1.1, b = [Math.cos(a) * 3.6, -3.5 + hash(i, 2, a0) * 2, Math.sin(a) * 3.6];
+          const dir = [-Math.cos(a) * .35 + (hash(i, 3, a0) - .5) * .4, 1, -Math.sin(a) * .35 + (hash(i, 4, a0) - .5) * .4], L = 1.5 + (2 + 6 * g) * (.5 + hash(i, 5, a0) * .5);
+          const nd = Math.hypot(...dir);
+          for (let s = 0; s <= L; s += .5) { const p = b.map((v, j) => v + dir[j] / nd * s), w = s < L - 1.2 ? .75 : 0; P.put(p[0], p[1], p[2], c); if (w) { P.put(p[0] + w, p[1], p[2], c); P.put(p[0], p[1], p[2] + w, c); } }
+        }
+      });
+    },
+    isla(P, G) {
+      const borde = roca(P, 10, 10, 9, G.m);
+      P.mod = "sal"; const th = 2 + Math.round(8 * G.sal), tx = 3, tz = -2, rc = 1.4 + 4 * G.sal;
+      P.cil(tx, tz, 1, th, G.sal > .5 ? 1.1 : .5, "tronco");
+      P.bola(tx, th + rc * .45, tz, rc, rc * .8, rc, hojaFn(0));
+      if (G.sal > .45) P.bola(tx - rc * .8, th - .5, tz + rc * .5, rc * .6, rc * .5, rc * .6, hojaFn(1));
+      P.mod = "hab";
+      const filas = 1 + Math.round(3 * G.hab);
+      for (let f = 0; f < filas; f++) for (let i = 0; i < 5; i++) {
+        const x = -7 + i, z = 1 + f * 2; P.put(x, 0, z, "tierra2");
+        const h = 1 + Math.round(2 * G.hab * hash(x, z, 9) + G.hab);
+        for (let y = 1; y <= h; y++) P.put(x, y, z, "hoja2");
+        if (G.hab > .5 && hash(x, z, 10) < .5) P.put(x, h + 1, z, "fruto");
+      }
+      flores(P, Math.round(30 * G.hab), 2, 8);
+      P.mod = "din"; const pr = 1.2 + 2 * G.din, px = -2, pz = -6;
+      for (let x = Math.floor(px - pr); x <= px + pr; x++) for (let z = Math.floor(pz - pr); z <= pz + pr; z++) if (Math.hypot(x - px, z - pz) <= pr && !P.vacio(x, 0, z)) P.put(x, 0, z, "agua");
+      if (G.din > .3) { let z = pz; while (!P.vacio(px, 0, z - 1)) { z--; P.put(px, 0, z, "agua"); } cascada(P, px, 0, z - 1, 4 + Math.round(10 * G.din)); }
+      P.mod = "ent";
+      if (G.ent > .05) { const h = 3 + Math.round(5 * G.ent); P.caja(6, 1, 5, 7, h, 6, "terracota", true); P.caja(6, h + 1, 5, 7, h + 1, 6, "terracota2", true); P.extra({tipo: "aspas", x: 6.5, y: h, z: 7.2, r: 2 + 2.2 * G.ent, n: 4, c: "lona"}); }
+      P.mod = null; enredaderas(P, borde, G.m);
+    },
+    torre(P, G) {
+      const borde = roca(P, 6, 6, 7, G.m, 2);
+      const pisos = 1 + Math.min(4, Math.floor(G.m * 5)), H = 5;
+      for (let p = 0; p < pisos; p++) {
+        const y0 = 1 + p * H; P.mod = null;
+        P.caja(-3, y0, -3, 3, y0, 3, "terracota2");
+        for (const [cx, cz] of [[-3, -3], [3, -3], [-3, 3], [3, 3]]) P.caja(cx, y0 + 1, cz, cx, y0 + H - 1, cz, "terracota");
+        for (let i = -2; i <= 2; i++) for (let y = y0 + 1; y <= y0 + H - 2; y++) { P.put(-3, y, i, "cristal"); P.put(i, y, -3, "cristal"); }
+        P.caja(-2, y0 + 1, -2, 2, y0 + 1, 2, "tierra");
+        P.mod = "hab";
+        for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) {
+          if (hash(x, z, p) > .25 + .6 * G.hab) continue;
+          const h = 1 + Math.round(hash(x, z, p + 3) * 2 * G.hab);
+          for (let y = 1; y <= h; y++) P.put(x, y0 + 1 + y, z, hojaFn(p));
+          if (G.hab > .55 && hash(x, z, p + 6) < .3) P.put(x, y0 + 2 + h, z, "fruto");
+        }
+        P.mod = "sal";
+        for (let i = -3; i <= 3; i++) {
+          if (hash(i, p, 5) < .5) P.cuelga(4, y0, i, Math.round(hash(i, p, 6) * 5 * G.sal) + 1);
+          if (hash(i, p, 7) < .5) P.cuelga(i, y0, 4, Math.round(hash(i, p, 8) * 5 * G.sal) + 1);
+        }
+      }
+      P.mod = null; const top = 1 + pisos * H;
+      P.caja(-3, top, -3, 3, top, 3, "terracota2"); P.caja(-2, top + 1, -2, 2, top + 1, 2, "terracota"); P.caja(-1, top + 2, -1, 1, top + 2, 1, "terracota");
+      P.mod = "ent";
+      if (G.ent > .1) { P.caja(0, top + 3, 0, 0, top + 6, 0, "metal", true); P.extra({tipo: "aspas", x: 0, y: top + 6, z: 1.1, r: 2.4 + G.ent, n: 3, c: "metal", vel: 1.6}); }
+      P.mod = "din"; const yt = pisos > 1 ? 7 : 2;
+      if (G.din > .05) {
+        P.cil(5, 0, yt, yt + 2, 1.2, "madera", true); P.cil(5, 0, yt + 3, yt + 3, 1.2, "madera2", true);
+        if (G.din > .25) { P.put(5, yt + 2, 0, "agua", true); cascada(P, 6, yt + 1, 1, yt + 1); }
+      }
+      P.mod = "sal";
+      if (G.sal > .6) { const dy = top - 1; P.bola(10, dy, -4, 4, 1.7, 1.7, (x, y, z) => x % 3 === 0 ? "lona2" : "lona", true, 0); P.caja(9, dy - 3, -4, 11, dy - 3, -4, "madera", true); P.linea([8, dy - 1, -4], [3, dy - 2, -3], "cuerda"); }
+      P.mod = null; enredaderas(P, borde, G.m, 5, 2);
+    },
+    ruina(P, G) {
+      const borde = roca(P, 12, 6, 6, G.m * .8, 4);
+      for (const px of [-9, -4, 1, 6]) P.caja(px, 1, -1, px + 2, 8, 1, piedraFn);
+      P.caja(-10, 9, -1, 11, 10, 1, piedraFn);
+      P.caja(-10, 11, -1, 13, 11, -1, piedraFn); P.caja(-10, 11, 1, 13, 11, 1, piedraFn); P.caja(12, 10, -1, 13, 10, 1, piedraFn); P.put(-10, 11, 0, "piedra2");
+      for (const v of [...P.m.values()]) if (v.y >= 9 && hash(v.x, v.y, v.z, 30) < .06) P.m.delete(K(v.x, v.y, v.z));
+      P.mod = "din"; if (G.din > .3) { for (let x = -9; x <= 13; x++) P.put(x, 11, 0, "agua"); cascada(P, 14, 11, 0, 6 + Math.round(13 * G.din)); }
+      P.mod = "ent"; if (G.ent > .3) P.extra({tipo: "aspas", x: 14, y: 2, z: 1.6, r: 1.6 + 1.2 * G.ent, n: 8, ancho: .55, c: "madera", vel: G.din > .3 ? .8 : 0});
+      P.mod = "hab";
+      for (const v of P.m.values()) {
+        if (!/piedra/.test(v.c)) continue;
+        const arriba = P.vacio(v.x, v.y + 1, v.z);
+        if ((arriba && hash(v.x, v.y, v.z, 31) < G.hab * .95) || hash(v.x, v.y, v.z, 32) < G.hab * .28) { v.c = hash(v.x, v.y, v.z, 33) < .5 ? "cesped" : "cesped2"; v.mod = "hab"; }
+      }
+      for (let x = -10; x <= 11; x++) for (const z of [-1, 0, 1]) if (hash(x, z, 34) < .45) P.cuelga(x, 8, z, Math.round(hash(x, z, 35) * 7 * G.hab));
+      flores(P, Math.round(28 * G.hab), 3, 10, 1, 2);
+      P.mod = "sal";
+      [[-6, 4], [4, -4], [9, 4]].forEach(([x, z], i) => { if (G.sal < .2 + i * .2) return; const k = Math.min(1, (G.sal - .2 - i * .2) / .4); const h = 2 + Math.round(4 * k); P.cil(x, z, 1, h, .4, "tronco"); const r = 1.2 + 1.6 * k; P.bola(x, h + r * .5, z, r, r * .8, r, hojaFn(i)); });
+      P.mod = null; enredaderas(P, borde, G.m, 5, 4);
+    },
+    dirigible(P, G) {
+      P.bola(0, 13, 0, 10, 4.2, 4.2, (x, y, z) => Math.abs(x) % 4 === 0 ? "lona2" : "lona", true, 0);
+      P.caja(-11, 13, -3, -9, 13, 3, "lona2", true); P.caja(-11, 10, 0, -9, 16, 0, "lona2", true);
+      for (let y = 0; y <= 3; y++) for (let x = -7; x <= 7; x++) { const w = Math.round((1 + y * .9) * Math.sqrt(Math.max(0, 1 - (x / 8) ** 2))); for (let z = -w; z <= w; z++) P.put(x, y, z, y === 3 ? "madera" : "madera2"); }
+      for (const [x, z] of [[-5, -2], [5, -2], [-5, 2], [5, 2]]) P.caja(x, 4, z, x, 9, z, "cuerda");
+      P.mod = "hab"; P.caja(-5, 4, -1, -1, 4, 1, "tierra");
+      for (let x = -5; x <= -1; x++) for (let z = -1; z <= 1; z++) { const h = Math.round(hash(x, z, 40) * 2 * G.hab + G.hab * 1.5); for (let y = 1; y <= h; y++) P.put(x, 4 + y, z, hojaFn(2)); if (G.hab > .5 && h && hash(x, z, 41) < .4) P.put(x, 5 + h, z, "fruto"); }
+      P.mod = "sal"; if (G.sal > .1) { P.caja(2, 4, -1, 4, 5, 1, "terracota", true); const h = 6 + Math.round(2 * G.sal), r = 1 + 1.8 * G.sal; P.caja(3, 6, 0, 3, h, 0, "tronco"); P.bola(3, h + r * .4, 0, r, r * .75, r, hojaFn(3)); }
+      P.mod = "din"; if (G.din > .2) for (const s of [-1, 1]) { P.caja(-2, 3, s * 5, 2, 3, s * 5, "madera2", true); P.caja(-2, 4, s * 6, Math.round(-2 + 5 * G.din), 6, s * 6, "panel", true); }
+      P.mod = "ent"; P.caja(-9, 2, 0, -8, 2, 0, "metal", true); P.extra({tipo: "aspas", x: -9.8, y: 2, z: 0, r: 1.4 + 1.2 * G.ent, n: 2, c: "madera", eje: "x", vel: 1 + 7 * G.ent});
+      P.mod = null; for (let x = -6; x <= 6; x++) for (const z of [-1, 0, 1]) if (hash(x, z, 42) < .4) P.cuelga(x, -1, z, Math.round(hash(x, z, 43) * 6 * G.m));
+    },
+    arbol(P, G) {
+      const borde = roca(P, 5, 5, 6, G.m, 6);
+      const alto = 6 + Math.round(14 * G.m), centro = y => [Math.sin(y * .25) * 1.5, Math.cos(y * .2) * 1];
+      for (let y = 1; y <= alto; y++) { const [ox, oz] = centro(y); P.cil(ox, oz, y, y, 2.2 - y / alto * 1.2, "tronco"); }
+      for (let a = 0; a < 5; a++) for (let i = 1; i < 5; i++) P.put(Math.cos(a * 1.3) * (1.5 + i), 1, Math.sin(a * 1.3) * (1.5 + i), "tronco");
+      [[0.4, .4, "hab"], [2.5, .55, "din"], [4.4, .72, "ent"]].forEach(([ang, yf, k]) => {
+        P.mod = k; const g = G[k]; if (g < .08) return;
+        const y = Math.round(alto * yf), [cx, cz] = centro(y), largo = 3 + 4 * Math.min(1, g / .5);
+        const fin = [cx + Math.cos(ang) * largo, y + 2, cz + Math.sin(ang) * largo];
+        P.linea([cx, y, cz], fin, "tronco");
+        const [fx, fy, fz] = fin.map(Math.round);
+        P.cil(fx, fz, fy, fy, 2.2, "madera", true);
+        if (k === "hab") casita(P, fx, fy + 1, fz);
+        if (k === "din") { P.cil(fx, fz, fy + 1, fy + 3, 1.2, "madera2", true); P.put(fx, fy + 3, fz, "agua", true); if (g > .4) cascada(P, fx + 2, fy, fz + 1, 5 + Math.round(6 * g)); }
+        if (k === "ent") { P.linea([fx - 1, fy + 1, fz], [fx - 1, fy + 4, fz], "madera2", true); P.linea([fx + 1, fy + 1, fz], [fx + 1, fy + 4, fz], "madera2", true); P.linea([fx - 1, fy + 4, fz], [fx + 1, fy + 4, fz], "madera2", true); P.caja(fx, fy + 2, fz, fx, fy + 3, fz, "cuerda"); }
+      });
+      P.mod = "sal"; const [tx, tz] = centro(alto), rc = 2 + 5 * G.sal;
+      P.bola(tx, alto + rc * .4, tz, rc, rc * .7, rc, hojaFn(9));
+      P.mod = null; enredaderas(P, borde, G.m, 9, 6);
+    },
+    planeta(P, G) {
+      const R = 7.5, lago = [-.35, .75, -.55], cl = Math.cos(.15 + .55 * G.din), nl = Math.hypot(...lago);
+      lago.forEach((v, i) => { lago[i] = v / nl; });
+      for (let x = -9; x <= 9; x++) for (let y = -9; y <= 9; y++) for (let z = -9; z <= 9; z++) {
+        const d = Math.hypot(x, y, z);
+        if (d > R) continue;
+        P.mod = null;
+        if (d < R - 1.6) { P.put(x, y, z, "tierra2"); continue; }
+        const n = [x / d, y / d, z / d], dot = n[0] * lago[0] + n[1] * lago[1] + n[2] * lago[2];
+        const mar = Math.sin(x * .6 + 1) * Math.cos(z * .55) + Math.sin(y * .7) * .5 < -.75;
+        if (dot > cl) P.mod = "din";
+        P.put(x, y, z, dot > cl || mar ? "agua" : hash(x, y, z, 50) < .25 + .75 * G.m ? (hash(x, y, z, 51) < .5 ? "cesped" : "cesped2") : "tierra");
+      }
+      const sobre = (dir, k) => { const L = Math.hypot(...dir); return dir.map(v => v / L * (R + k)); };
+      P.mod = "sal"; const da = [.35, .9, -.25], ta = 1 + Math.round(4 * G.sal);
+      for (let k = 0; k <= ta; k++) P.put(...sobre(da, k), "tronco");
+      const ca = sobre(da, ta + 1 + G.sal), ra = 1 + 2.2 * G.sal; P.bola(ca[0], ca[1], ca[2], ra, ra, ra, hojaFn(5));
+      P.mod = "hab"; if (G.hab > .1) { const c = sobre([-.6, .75, .35], .5).map(Math.round); casita(P, c[0], c[1], c[2]); }
+      for (const v of [...P.m.values()]) if (/cesped/.test(v.c) && hash(v.x, v.y, v.z, 52) < .12 * G.hab) { const o = sobre([v.x, v.y, v.z], 1).map(Math.round); if (P.vacio(...o)) P.put(...o, hash(v.x, v.z, 53) < .5 ? "flor" : "flor2"); }
+      P.mod = "ent"; if (G.ent > .15) { const dm = [.75, .45, .5], hm = 2 + Math.round(3 * G.ent); for (let k = 0; k <= hm; k++) P.put(...sobre(dm, k), "terracota", true); const tip = sobre(dm, hm + .5); P.extra({tipo: "aspas", x: tip[0] + .3, y: tip[1], z: tip[2] + .9, r: 1.6 + 1.2 * G.ent, n: 4, c: "lona"}); }
+      P.mod = null; if (G.m > .6) P.extra({tipo: "luna", r: 12.5});
+    },
+  };
+  const AMBIENTE = {estacion: {nubes: false, pajaros: false}, arrecife: {nubes: true, pajaros: false}};
+
+  // si fallas: lo de esa sección se seca, se blanquea o se enturbia; el agua deja de correr; lo que gira se para
+  function marchita(P, V) {
+    for (const [q, v] of P.m) {
+      if (!v.mod) continue;
+      const d = 1 - V[v.mod]; if (d <= .01) continue;
+      const h = hash(v.x, v.y, v.z, 90);
+      if (/hoja|cesped|alga/.test(v.c)) { if (h < d * 1.1) v.c = h < d * .5 ? "seco2" : "seco"; }
+      else if (/^(flor|flor2|fruto|rosa|perla)$/.test(v.c)) { if (h < d * 1.2) P.m.delete(q); }
+      else if (/^coral/.test(v.c)) { if (h < d * 1.25) v.c = "blanqueado"; }
+      else if (/^cristal_/.test(v.c)) { if (h < d * 1.15) v.c = "opaco"; }
+      else if (v.c === "agua" || v.c === "agua2") { if (d > .45 && h < (d - .45) * 2.4) v.c = "tierra2"; }
+    }
+    P.extras = P.extras.filter(e => !(e.mod && e.tipo === "gotas" && V[e.mod] < .5));
+    P.extras.forEach(e => {
+      if (!e.mod) return;
+      const v = V[e.mod];
+      if (e.tipo === "aspas") e.vel = (e.vel ?? 1.2) * Math.max(0, (v - .15) / .85);
+      if (e.tipo === "peces") e.n = Math.round(e.n * v);
+      if (e.tipo === "nave") e.quieta = v < .5;
+    });
+  }
+  function estacion(P, s) {
+    if (s === "verano") return;
+    for (const v of P.m.values()) {
+      if (TRANS.has(v.c)) continue;
+      const arriba = P.vacio(v.x, v.y + 1, v.z), h = hash(v.x, v.y, v.z, 11);
+      if (s === "invierno") {
+        if (arriba && /cesped|hoja|tierra|piedra|terracota2|madera|flor|seco|rocaOs/.test(v.c) && h < .78) v.c = "nieve";
+        else if (/hoja|flor/.test(v.c)) v.c = h < .5 ? "hojaInv" : "hojaInv2";
+        else if (/cesped/.test(v.c)) v.c = h < .5 ? "hojaInv" : "cesped";
+      } else if (s === "otono") {
+        if (/hoja/.test(v.c)) v.c = h < .3 ? "ocre" : h < .55 ? "rojizo" : h < .7 ? "amarillo" : v.c;
+        else if (/cesped/.test(v.c) && h < .25) v.c = "ocre";
+      } else if (s === "primavera") {
+        if (/hoja/.test(v.c) && h < .22) v.c = "rosa";
+        else if (/cesped/.test(v.c) && arriba && h < .07) v.c = h < .035 ? "flor" : "rosa";
+      }
+    }
+  }
+  // ==== el zorro (generado por monta-zorro-mod.py: no editar aquí) ====
+  const ZORRO = (() => {
+    const hash = (a, b, c = 0) => { const s = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Math.floor(s); };
+    [["oscuro", 0x2f3336], ["oro", 0xe9b949], ["teja", 0xd9773e], ["teja2", 0xb85f2f], ["crema", 0xf6efe2], ["cuero", 0x8a5a36], ["rosa", 0xf2a3a3]].forEach(([k, h]) => { if (!COL[k]) COL[k] = new THREE.Color(h).convertSRGBToLinear(); });
+    // ---------- el zorro: piezas de vóxel articuladas ----------
+    function V() {
+      const L = [], o = {L,
+        put(x, y, z, c) { L.push([x, y, z, c]); return o; },
+        caja(x0, y0, z0, x1, y1, z1, c) { for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) for (let z = z0; z <= z1; z++) { const k = typeof c === "function" ? c(x, y, z) : c; if (k) L.push([x, y, z, k]); } return o; },
+        bola(cx, cy, cz, rx, ry, rz, c) { for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) for (let z = Math.floor(cz - rz); z <= Math.ceil(cz + rz); z++) if (((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 + ((z - cz) / rz) ** 2 <= 1.05) { const k = typeof c === "function" ? c(x, y, z) : c; if (k) L.push([x, y, z, k]); } return o; },
+      };
+      return o;
+    }
+    const malla = (v, padre, sombra = true) => { const m = mallaVox(v.L, false); m.castShadow = sombra; padre.add(m); return m; };
+    const NEGRO = new THREE.MeshBasicMaterial({color: 0x15171a}), BLANCO = new THREE.MeshBasicMaterial({color: 0xffffff}), ROSA = new THREE.MeshBasicMaterial({color: 0xf2a3a3, transparent: true, opacity: .85});
+    const caja = (sx, sy, sz, mat, x, y, z, padre, rz = 0) => { const m = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), mat); m.position.set(x, y, z); m.rotation.z = rz; padre.add(m); return m; };
+
+    function haceZorro(etapa) {
+      const legLen = [3, 4, 4][etapa], atras = [-2, -3, -4][etapa], colaK = [.72, .9, 1.08][etapa];
+      const yP = legLen + .5, yC = legLen + 1, yT = legLen + 4;          // cadera, base y lomo del cuerpo
+      const raiz = new THREE.Group();
+      // el cuerpo gira (para sentarse) sobre la cadera trasera
+      const cuerpo = new THREE.Group(); cuerpo.position.set(0, yP, atras); raiz.add(cuerpo);
+      const rel = (x, y, z) => [x, y - yP, z - atras];
+      const cu = V().caja(-2, yC, atras, 2, yT, 3, (x, y, z) => {
+        if (Math.abs(x) === 2 && (y === yC || y === yT) && (z === atras || z === 3)) return null;
+        if (Math.abs(x) === 2 && y === yT && (z === atras || z === 3)) return null;
+        if (y === yC && Math.abs(x) <= 1 && z > atras) return "crema";
+        if (z === 3 && Math.abs(x) <= 1 && y < yT) return "crema";
+        return (x + y + z) % 5 === 0 ? "teja2" : "teja";
+      });
+      cu.caja(-1, yT, 2, 1, yT + 1, 3, (x, y, z) => z === 3 && Math.abs(x) <= 1 ? "crema" : "teja");    // cuello
+      if (etapa === 2) {
+        cu.caja(-2, yT, 1, 2, yT, 4, (x, y, z) => Math.abs(x) === 2 || z === 1 || z === 4 ? "hoja" : null).caja(2, yT - 2, 4, 2, yT - 1, 4, "hoja2");
+        cu.caja(3, yC + 1, -1, 3, yC + 2, 1, "cuero").caja(-2, yT + 1, 0, 2, yT + 1, 0, (x) => Math.abs(x) <= 2 ? "cuero" : null).put(3, yC + 3, 0, "cuero").put(3, yT, 0, "cuero");
+      }
+      const cuMalla = mallaVox(cu.L.map(([x, y, z, c]) => [...rel(x, y, z), c]), false); cuMalla.castShadow = true; cuerpo.add(cuMalla);
+      // las patas: pivote arriba, calcetines oscuros
+      const patas = [[-1.5, 2], [1.5, 2], [-1.5, atras + 1], [1.5, atras + 1]].map(([x, z], i) => {
+        const g = new THREE.Group(); g.position.set(...rel(x, yP, z)); cuerpo.add(g);
+        const v = V(); for (const dx of [-.5, .5]) for (const dz of [-.5, .5]) for (let y = 1; y <= legLen; y++) v.put(dx, -y, dz, y >= legLen - 1 ? "oscuro" : "teja");
+        malla(v, g); return {g, delante: i < 2, lado: x < 0 ? -1 : 1};
+      });
+      // la cabeza, grande y por delante del cuerpo
+      const cabeza = new THREE.Group(); cabeza.position.set(...rel(0, yT + 1.5, 3)); cuerpo.add(cabeza);
+      const ca = V().caja(-3, 0, -1, 3, 4, 4, (x, y, z) => {
+        if (Math.abs(x) === 3 && (y === 0 || y === 4) && (z === -1 || z === 4)) return null;
+        if (Math.abs(x) === 3 && y === 4) return null;
+        if (y <= 1 && Math.abs(x) >= 2 && z >= 2) return "crema";
+        return (x * 3 + y + z) % 7 === 0 ? "teja2" : "teja";
+      });
+      ca.caja(-1, 0, 5, 1, 1, 7, (x, y, z) => y === 1 && z === 5 ? "teja" : "crema").put(0, 1, 8, "oscuro").put(0, 0, 8, "crema");
+      malla(ca, cabeza);
+      // los ojos: abiertos con brillo, en arco, a media asta o cerrados
+      const ojos = [-1.9, 1.9].map(x => {
+        const g = new THREE.Group(); g.position.set(x, 2.7, 4.56); cabeza.add(g);
+        const abierto = new THREE.Group(); g.add(abierto);
+        caja(1.15, 1.55, .2, NEGRO, 0, 0, 0, abierto); caja(.42, .42, .22, BLANCO, x < 0 ? .22 : -.22, .38, .02, abierto);
+        const arco = new THREE.Group(); g.add(arco);
+        caja(.85, .3, .2, NEGRO, -.3, -.05, 0, arco, .62); caja(.85, .3, .2, NEGRO, .3, -.05, 0, arco, -.62);
+        const medio = caja(1.15, .6, .2, NEGRO, 0, -.38, 0, g);
+        const cerrado = caja(1.2, .24, .2, NEGRO, 0, -.25, 0, g);
+        return {abierto, arco, medio, cerrado};
+      });
+      const mofletes = [-2.7, 2.7].map(x => caja(.9, .5, .1, ROSA, x, 1.3, 4.56, cabeza));
+      // las orejas: pivote en la base, interior claro y punta oscura
+      const orejas = [-1, 1].map(s => {
+        const g = new THREE.Group(); g.position.set(s * 2, 4.5, 1.2); cabeza.add(g);
+        const v = V();
+        [[0, [-1, 0, 1]], [1, [-1, 0, 1]], [2, [-.5, .5]], [3, [0]]].forEach(([y, xs]) => xs.forEach(x => { for (const z of [-.5, .5]) v.put(x, y, z, y === 3 ? "oscuro" : z > 0 && y <= 1 && x === 0 ? "rosa" : "teja"); }));
+        malla(v, g); return {g, s};
+      });
+      // la cola: tres tramos encadenados, el último con la punta blanca
+      const cola1 = new THREE.Group(); cola1.position.set(...rel(0, yT - .5, atras - .5)); cuerpo.add(cola1);
+      const t = [cola1];
+      malla(V().bola(0, .2, -1.4, 1.1 * colaK, 1.1 * colaK, 1.6, "teja"), cola1);
+      const cola2 = new THREE.Group(); cola2.position.set(0, .3, -2.8); cola1.add(cola2); t.push(cola2);
+      malla(V().bola(0, .2, -1.8, 1.7 * colaK, 1.55 * colaK, 2.1, (x, y, z) => hash(x, y, z, 5) < .2 ? "teja2" : "teja"), cola2);
+      const cola3 = new THREE.Group(); cola3.position.set(0, .2, -3.4); cola2.add(cola3); t.push(cola3);
+      malla(V().bola(0, .1, -1.4, 1.35 * colaK, 1.25 * colaK, 1.7, (x, y, z) => z <= -1 ? "crema" : "teja"), cola3);
+      return {raiz, cuerpo, patas, cabeza, ojos, mofletes, orejas, cola: t, yP, atras, legLen, alto: yT + 7, cabezaY: cabeza.position.y, cabezaZ: cabeza.position.z};
+    }
+
+    // ---------- los gestos ----------
+    const ICONOS = {
+      corazon: V().caja(-2, 1, 0, -1, 2, 0, "rojizo").caja(1, 1, 0, 2, 2, 0, "rojizo").caja(-2, 0, 0, 2, 0, 0, "rojizo").caja(-1, -1, 0, 1, -1, 0, "rojizo").put(0, -2, 0, "rojizo").put(0, 1, 0, "rojizo"),
+      nota: V().caja(1, -1, 0, 1, 3, 0, "oscuro").caja(-1, -2, 0, 0, -1, 0, "oscuro").put(2, 3, 0, "oscuro").put(2, 2, 0, "oscuro"),
+      gota: V().put(0, 2, 0, "agua2").caja(-1, 0, 0, 1, 1, 0, "agua2").put(0, -1, 0, "agua2"),
+      zzz: V().caja(-2, 2, 0, 0, 2, 0, "cal").put(-1, 1, 0, "cal").caja(-2, 0, 0, 0, 0, 0, "cal").caja(1, 5, 0, 2, 5, 0, "cal").put(1, 4, 0, "cal").caja(1, 3, 0, 2, 3, 0, "cal"),
+      exclama: V().caja(0, 0, 0, 0, 3, 0, "amarillo").put(0, -2, 0, "amarillo"),
+    };
+    const ANIMO = {
+      contento: {amp: 1.3, vel: 1.5, caida: 0, gestos: ["corazon", "nota"], cada: 2.8},
+      normal: {amp: 1, vel: 1, caida: 0, gestos: ["nota"], cada: 7},
+      cansado: {amp: .5, vel: .6, caida: 1, gestos: ["gota"], cada: 4.5},
+      dormido: {amp: .3, vel: .4, caida: 1, gestos: ["zzz"], cada: 2.6},
+    };
+
+    // ---------- el acompañante: el zorro vive en un trozo de suelo de la isla y hace lo suyo ----------
+    // Elige el trozo de suelo pisable (césped, tierra, piedra, madera…) más cercano a «cerca» y se mueve por él sin
+    // subirse a nada. Cada isla le da un modo: ronda, corre, siesta, bebe, sienta o husmea. Su ánimo sale del estado de la
+    // isla (fallo de 0 a 1 y si hoy va bien); de noche duerme.
+    const PISABLE = /^(cesped|tierra|piedra|madera|arena|cal$|ocre|seco|barro|marmol|hormigon)/;
+    const PLANES = {
+      ronda:  [["pasea", .5, 4, 7], ["husmea", .25, 2.5, 4], ["sentado", .25, 4, 7]],
+      corre:  [["corre", .6, 4, 6], ["sentado", .25, 3, 5], ["husmea", .15, 2, 3]],
+      siesta: [["duerme", .75, 10, 16], ["sentado", .25, 3, 5]],
+      bebe:   [["bebe", .45, 4, 6], ["sentado", .3, 3, 6], ["pasea", .25, 3, 5]],
+      sienta: [["sentado", .6, 7, 11], ["pasea", .4, 3, 5]],
+      husmea: [["pasea", .5, 3, 5], ["husmea", .5, 2.5, 4]],
+    };
+    function acompanante(cfg) {
+      const {padre, escala = .32, cerca = [0, 0, 0], modo = "ronda"} = cfg;
+      const fallo = cfg.fallo || (() => 0), alegre = cfg.alegre || (() => false), deNoche = cfg.noche || (() => 0);
+      const Z = haceZorro(cfg.etapa ?? 2); Z.raiz.scale.setScalar(escala); Z.raiz.visible = false; padre.add(Z.raiz);
+      const st = {mapa: new Map(), celdas: [], agua: [], x: 0, z: 0, y: 0, rumbo: 0, obj: null, accion: "sentado", hasta: 0, S: 0, B: 0, H: 0, puesto: false, gesto: null, ultimoGesto: 0, n: 0};
+      const clave = (x, z) => Math.round(x) + "," + Math.round(z);
+      function suelo(P) {
+        const top = new Map();
+        for (const v of P.m.values()) { const k = v.x + "," + v.z, a = top.get(k); if (!a || v.y > a.y) top.set(k, v); }
+        const ok = new Map(); for (const [k, v] of top) if (PISABLE.test(v.c)) ok.set(k, v);
+        const visto = new Set(); let mejor = null, dMejor = 1e9;
+        for (const [k, v] of ok) {
+          if (visto.has(k)) continue;
+          const cola = [v], c = []; visto.add(k);
+          while (cola.length) { const a = cola.pop(); c.push(a); for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const kk = (a.x + dx) + "," + (a.z + dz), b = ok.get(kk); if (b && !visto.has(kk) && Math.abs(b.y - a.y) <= 1) { visto.add(kk); cola.push(b); } } }
+          if (c.length < 6) continue;
+          const n = c.length, mx = c.reduce((s, q) => s + q.x, 0) / n, my = c.reduce((s, q) => s + q.y, 0) / n, mz = c.reduce((s, q) => s + q.z, 0) / n;
+          const d = Math.hypot(mx - cerca[0], (my - cerca[1]) * 2, mz - cerca[2]) - Math.sqrt(n) * .3;
+          if (d < dMejor) { dMejor = d; mejor = c; }
+        }
+        // si la isla le marca un radio, se queda cerca de su sitio (a la vista de la cámara)
+        if (mejor && cfg.radio) { const dentro = mejor.filter(v => Math.hypot(v.x - cerca[0], v.z - cerca[2]) <= cfg.radio); if (dentro.length >= 6) mejor = dentro; }
+        st.mapa = new Map(); st.celdas = mejor || []; st.agua = [];
+        for (const v of st.celdas) st.mapa.set(v.x + "," + v.z, v.y);
+        for (const v of st.celdas) for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const w = top.get((v.x + dx) + "," + (v.z + dz)); if (w && /^agua/.test(w.c)) { st.agua.push({x: v.x, z: v.z, rumbo: Math.atan2(dx, dz)}); break; } }
+        Z.raiz.visible = st.celdas.length > 0;
+        if (!st.celdas.length) return;
+        if (!st.puesto || !st.mapa.has(clave(st.x, st.z))) {
+          const c = st.celdas.reduce((a, b) => Math.hypot(b.x - cerca[0], b.z - cerca[2]) < Math.hypot(a.x - cerca[0], a.z - cerca[2]) ? b : a);
+          st.x = c.x; st.z = c.z; st.y = c.y; st.puesto = true; st.obj = null;
+        }
+      }
+      const alt = (x, z) => st.mapa.get(clave(x, z));
+      function eligeDestino(lejos = 9) {
+        const prox = st.celdas.filter(c => Math.hypot(c.x - st.x, c.z - st.z) < lejos && Math.hypot(c.x - st.x, c.z - st.z) > 2);
+        const l = prox.length ? prox : st.celdas; const c = l[Math.floor(Math.random() * l.length)];
+        st.obj = c ? {x: c.x, z: c.z} : null;
+      }
+      function nuevaAccion(tt) {
+        const f = fallo(), plan = PLANES[modo] || PLANES.ronda;
+        let r = Math.random(), elegida = plan[0];
+        for (const p of plan) { r -= p[1]; if (r <= 0) { elegida = p; break; } }
+        let [accion, , a, b] = elegida;
+        if (f > .5 && (accion === "corre" || accion === "pasea") && Math.random() < .5) accion = "sentado";
+        if (accion === "bebe" && st.agua.length) { const w = st.agua[Math.floor(Math.random() * st.agua.length)]; st.obj = {x: w.x, z: w.z, bebe: w}; accion = "pasea"; b = 30; }
+        else if (accion === "pasea" || accion === "corre") eligeDestino(accion === "corre" ? 14 : 8);
+        else st.obj = null;
+        st.accion = accion; st.hasta = tt + a + Math.random() * (b - a);
+      }
+      function lanzaGesto(k, tt) { if (st.gesto) padre.remove(st.gesto.m); const m = mallaVox(ICONOS[k].L, false); padre.add(m); st.gesto = {m, t0: tt}; }
+      function mueve(tt, dt) {
+        if (!Z.raiz.visible) return;
+        const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches, t = quieto ? 0 : tt;
+        const f = fallo(), noche = deNoche(), animo = noche > .6 ? "dormido" : f > .5 ? "cansado" : alegre() ? "contento" : "normal", A = ANIMO[animo];
+        if (noche > .6) { st.accion = "duerme"; st.obj = null; st.hasta = tt + 5; }
+        else if (tt > st.hasta || (st.accion === "duerme" && modo !== "siesta" && noche < .6)) nuevaAccion(tt);
+        // andar hacia el destino sin salirse del suelo ni trepar
+        let anda = false;
+        if (st.obj && !quieto) {
+          const dx = st.obj.x - st.x, dz = st.obj.z - st.z, d = Math.hypot(dx, dz);
+          if (d < .3) {
+            if (st.obj.bebe) { st.rumbo = st.obj.bebe.rumbo; st.accion = "bebe"; st.hasta = tt + 4 + Math.random() * 3; }
+            st.obj = null;
+          } else {
+            const vel = (st.accion === "corre" ? 4.2 : 1.5) * A.vel * (1 - f * .4), paso = Math.min(d, vel * dt);
+            const nx = st.x + dx / d * paso, nz = st.z + dz / d * paso, h = alt(nx, nz), h0 = alt(st.x, st.z) ?? st.y;
+            if (h == null || Math.abs(h - h0) > 1) { st.obj = null; st.hasta = Math.min(st.hasta, tt + .5); }
+            else { st.x = nx; st.z = nz; anda = true; let dr = Math.atan2(dx, dz) - st.rumbo; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); st.rumbo += dr * Math.min(1, dt * 6); }
+          }
+        }
+        const h = alt(st.x, st.z); if (h != null) st.y += (h - st.y) * Math.min(1, dt * 10);
+        const corre = anda && st.accion === "corre";
+        // mezclas de postura
+        const k = quieto ? 1 : Math.min(1, dt * 3);
+        st.S += ((!anda && st.accion === "sentado" ? 1 : 0) - st.S) * k;
+        st.B += ((!anda && st.accion === "duerme" ? 1 : 0) - st.B) * k;
+        st.H += ((!anda && (st.accion === "husmea" || st.accion === "bebe") ? 1 : 0) - st.H) * k;
+        const S = st.S, B = st.B, H = st.H, a = A.amp, v = A.vel;
+        const INCL = .6, bajaS = (2 - Z.atras) * Math.sin(INCL), bajaB = Z.legLen - .5, E = escala;
+        const hop = animo === "contento" && !anda && S < .1 && B < .1 && H < .1 ? Math.max(0, Math.sin(t * 2.4)) ** 4 * 1.1 : 0;
+        const zancada = anda ? Math.abs(Math.sin(t * (corre ? 11 : 7) * v)) * (corre ? .7 : .35) : 0;
+        Z.raiz.position.set(st.x, st.y + .5 + (hop + zancada) * E - (S * bajaS + B * bajaB) * E, st.z);
+        Z.raiz.rotation.y = st.rumbo;
+        Z.cuerpo.rotation.x = -S * INCL + (corre ? Math.sin(t * 11 * v) * .06 : 0) + H * .12;
+        Z.cuerpo.scale.y = 1 + Math.sin(t * 2.4 * v) * .03 * a + B * Math.sin(t * 1.4) * .03;
+        Z.patas.forEach((p, i) => {
+          let rx = 0;
+          if (anda) rx = Math.sin(t * (corre ? 11 : 7) * v + ((i === 0 || i === 3) ? 0 : Math.PI)) * (corre ? 1 : .7);
+          rx += p.delante ? S * INCL - B * Math.PI / 2 - H * .12 : -S * (Math.PI / 2 - INCL) - B * Math.PI / 2 - H * .12;
+          p.g.rotation.x = rx;
+        });
+        // la cabeza: al husmear o beber baja al suelo y cabecea
+        Z.cabeza.rotation.x = S * (INCL - .08) + A.caida * .22 * (1 - B) + B * .1 + H * (.75 + Math.sin(t * 6) * .08) + Math.sin(t * 1.1 * v) * .04 * (1 - B);
+        Z.cabeza.rotation.y = B * .35 + (B < .5 && H < .5 ? Math.sin(t * .6) * .35 * a : Math.sin(t * 1.7) * .15 * H);
+        Z.cabeza.rotation.z = animo === "normal" ? Math.sin(t * .45) * .12 * (1 - H) : 0;
+        Z.cabeza.position.y = Z.cabezaY - B * (Z.legLen - .3) - H * 2.2 + B * Math.sin(t * 1.4) * .08;
+        Z.cabeza.position.z = Z.cabezaZ + B * 1.6 + H * 1.2;
+        Z.orejas.forEach((o, i) => {
+          const tic = (t + i * .7) % 3.4 < .25 ? Math.sin(t * 40) * .25 : 0;
+          o.g.rotation.x = corre ? -.5 : -(A.caida * .8 * (1 - B) + B * .75);
+          o.g.rotation.z = o.s * A.caida * .35 + tic;
+        });
+        const wag = animo === "contento" ? 8 : 2.6 * v, amp = (animo === "contento" ? .55 : .3) * a, quieta = Math.max(S, B), meneo = 1 - quieta * .75;
+        Z.cola[0].rotation.x = (-.35 + A.caida * .65 + (corre ? .35 : 0)) * (1 - quieta) + S * (INCL + .45) + B * .35;
+        Z.cola[0].rotation.y = Math.sin(t * wag) * amp * meneo + S * .9 + B * 1.25;
+        Z.cola[1].rotation.x = (.15 + A.caida * .2) * (1 - quieta) + quieta * .05; Z.cola[1].rotation.y = Math.sin(t * wag - .6) * amp * .8 * meneo + S * .8 + B * 1.05;
+        Z.cola[2].rotation.x = .1 * (1 - quieta); Z.cola[2].rotation.y = Math.sin(t * wag - 1.2) * amp * .7 * meneo + S * .6 + B * .95;
+        const parpadea = (t % 3.9) < .13;
+        Z.ojos.forEach(o => {
+          let m = "abierto";
+          if (st.accion === "duerme" && B > .5) m = "cerrado";
+          else if (parpadea) m = "cerrado";
+          else if (animo === "cansado") m = "medio";
+          else if (animo === "contento" && (t % 5) < 2.2) m = "arco";
+          o.abierto.visible = m === "abierto"; o.arco.visible = m === "arco"; o.medio.visible = m === "medio"; o.cerrado.visible = m === "cerrado";
+        });
+        Z.mofletes.forEach(m => { m.visible = animo === "contento"; });
+        // un gesto de vez en cuando: corazón si está contento, gota si cansado, zetas si duerme
+        const gk = B > .5 ? "zzz" : animo === "cansado" ? "gota" : animo === "contento" ? "corazon" : null;
+        if (gk && !quieto && tt - st.ultimoGesto > (gk === "zzz" ? 3 : 6)) { st.ultimoGesto = tt; lanzaGesto(gk, tt); }
+        if (st.gesto) {
+          const q = Math.max(0, (tt - st.gesto.t0) / 2.2);
+          if (q > 1) { padre.remove(st.gesto.m); st.gesto = null; }
+          else { st.gesto.m.position.set(st.x, Z.raiz.position.y + Z.alto * E + .6 + q * 2.5, st.z); st.gesto.m.scale.setScalar(E * .55 * Math.min(1, q * 6) * (q > .75 ? (1 - q) / .25 : 1)); st.gesto.m.rotation.y = -padre.rotation.y; }
+        }
+      }
+      return {Z, suelo, mueve};
+    }
+    return {haceZorro, acompanante};
+  })();
+  // ==== fin del zorro ====
+
+
+  [["barro", 0x9c7b5a], ["barro2", 0x5a4331], ["hormigon", 0xe4dfd3], ["hormigon2", 0xc9c2b2], ["oro", 0xe9b949], ["oscuro", 0x3a3833], ["ventana", 0x4a5560],
+   ["bronce", 0xb5803f], ["tronco2", 0x5f4630]].forEach(([k, h]) => { COL[k] = new THREE.Color(h).convertSRGBToLinear(); });
+
+  // ---------- el embalse (rejilla fina: el mundo va a escala 0,5) ----------
+  const ESC = .5, CRESTA = 3, FONDO = -4, LX = -3, LRX = 9, LRZ = 8;
+  let noche = 0;
+  const dLago = (x, z) => Math.hypot((x - LX) / LRX, z / LRZ);
+  const dIsla = (x, z) => { const a = Math.atan2(z, x); return Math.hypot(x / 18.5, z / 14.5) / (1 + Math.sin(a * 3 + 1) * .04 + Math.sin(a * 5) * .03); };
+  const canon = (x, z) => x > 8 && Math.abs(z) < 4 + (x - 8) * .2;
+  const colina = (x, z) => 3 + Math.round(hash(x >> 2, z >> 2, 4) * 1.6 + Math.max(0, -x - 7) * .2);
+  function suelo(x, z) {
+    const dl = dLago(x, z);
+    if (x <= 4 && dl < 1) return {y: FONDO + Math.round(3 * dl * dl * (1 - Math.min(1, Math.max(0, x / 4)))), t: "lago"};
+    if (x > 4 && x <= 8 && Math.abs(z) <= 6) return Math.abs(z) <= 1 ? {y: FONDO - 1, t: "rio"} : {y: FONDO, t: "pie"};
+    if (canon(x, z)) return Math.abs(z) <= 1 ? {y: FONDO - 1, t: "rio"} : {y: FONDO, t: "canon"};
+    let y = colina(x, z);
+    if (x <= 4 && dl < 1.2) y = Math.min(y, Math.round(-1 + (dl - 1) / .2 * (y + 1)));
+    else y = Math.min(y, Math.round((1 - dIsla(x, z)) * 30));   // los hombros: el borde baja redondeado
+    return {y, t: dl < 1.2 && x <= 4 ? "orilla" : "colina"};
+  }
+  const grieta = (x, z) => {
+    let d1 = 99, d2 = 99; const cx = Math.floor(x / 4), cz = Math.floor(z / 4);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const sx = (cx + i) * 4 + hash(cx + i, cz + j, 31) * 4, sz = (cz + j) * 4 + hash(cx + i, cz + j, 32) * 4, d = Math.hypot(x + .5 - sx, z + .5 - sz);
+      if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d;
+    }
+    return d2 - d1 < .75;
+  };
+  // la cara de la presa según su época: de terraplén a arco de hormigón que se curva hacia el lago
+  const arco = z => Math.round(z * z / 18) - 2;
+  const forma = horm => horm
+    ? {arriba: (y, z) => 5 + arco(z) - (y < -1 ? 1 : 0), abajo: (y, z) => 6 + arco(z)}
+    : {arriba: y => Math.round(5 - (CRESTA - y) * .22), abajo: y => Math.round(6 + (CRESTA - y) * .22)};
+  const topes = new Map();   // la cota del terreno por columna
+  const cota = (x, z) => topes.get(x * 1000 + z) ?? -99;
+
+  function isla(P) {
+    const M = marchitaF(), q = nivel(), yw = FONDO + Math.round(q * (CRESTA - 1 - FONDO)), vacio = q <= 0, corre = q > 0;
+    const sec = (c, x, y, z) => M > 0 && /cesped|hoja/.test(c) && hash(x, y, z, 93) < M * 1.1 ? (hash(x, y, z, 94) < .5 ? "seco" : "seco2") : c;
+    const horm = tiene("presa de hormigón claro"), F = forma(horm);
+    const centros = ZONAS.map(() => null), dirs = ZONAS.map(() => null);
+    topes.clear();
+    // la roca, las colinas, el vaso del lago y el cañón
+    for (let x = -20; x <= 20; x++) for (let z = -16; z <= 16; z++) {
+      const d = dIsla(x, z); if (d > 1) continue;
+      const {y: top, t} = suelo(x, z); topes.set(x * 1000 + z, top);
+      const bot = Math.min(top - 3, -6 - Math.round(19 * Math.pow(1 - d, 1.15) + hash(x >> 1, z >> 1, 2) * 2));
+      const piedra = (y) => hash(x >> 1, y >> 1, z >> 1) < .35 ? "piedra2" : "piedra";
+      for (let y = bot; y <= top; y++) {
+        let c;
+        if (t === "lago" || t === "rio" || t === "pie" || t === "canon") c = y >= top - 1 ? (t === "canon" || t === "pie" ? (y === top ? "cesped2" : "tierra") : "tierra2") : piedra(y);
+        else if (y === top) c = t === "orilla" && top < yw + 1 ? "tierra2" : t === "orilla" && top <= CRESTA - 1 ? "barro" : (hash(x >> 1, z >> 1, 3) < .8 ? "cesped" : "cesped2");
+        else c = y > top - 2 ? "tierra" : piedra(y);
+        P.put(x, y, z, sec(c, x, y, z));
+      }
+      if (t === "colina" && hash(x, z, 51) < .05) P.put(x, top + 1, z, sec(hash(x, z, 52) < .5 ? "flor" : "rosa", x, top + 1, z));
+    }
+    // el lago: el agua hasta su nivel; lo que queda al aire es barro, y si se vacía, se agrieta
+    P.mod = "lago";
+    for (let x = -14; x <= 6; x++) for (let z = -13; z <= 13; z++) {
+      const dl = dLago(x, z); if (x > 4 || dl >= 1.2) continue;
+      const top = cota(x, z); if (top === -99) continue;
+      if (top < yw) for (let y = top + 1; y <= yw; y++) P.put(x, y, z, y === yw && hash(x, z, 61) < .18 ? "agua2" : "agua");
+      else if (dl < 1) {
+        P.put(x, top, z, "barro");
+        if (vacio && grieta(x, z)) { P.m.delete(K(x, top, z)); P.put(x, top - 1, z, "barro2"); }
+      }
+    }
+    centros[1] = [LX, Math.max(yw, FONDO), 0]; dirs[1] = [-1, 0];
+    // la presa
+    P.mod = "presa";
+    const piedraM = tiene("muro de piedra");
+    for (let z = -7; z <= 7; z++) for (let y = FONDO - 1; y <= CRESTA; y++) for (let x = F.arriba(y, z); x <= F.abajo(y, z); x++) {
+      let c;
+      if (horm) c = (y % 4 === 0 || z % 5 === 0) ? "hormigon2" : "hormigon";
+      else if (!piedraM) c = y === CRESTA ? ((z & 1) ? "madera" : "madera2") : (x === F.abajo(y, z) && hash(x, y, z, 5) < .7 ? sec("cesped", x, y, z) : "tierra");
+      else c = y === CRESTA ? "piedra2" : (Math.floor((z + 8 + (y & 1) * 1.5) / 3) & 1) ? "piedra" : "piedra2";
+      P.put(x, y, z, c);
+    }
+    if (horm) for (const z of [-6, -3, 3, 6]) for (let y = FONDO; y < CRESTA; y++) { const x0 = F.abajo(y, z) + 1, ext = Math.round((CRESTA - y) * .3); for (let x = x0; x <= x0 + ext; x++) P.put(x, y, z, "hormigon2"); }
+    centros[0] = [6, 1, 0]; dirs[0] = [1, 0];
+    // la compuerta, el río y la cascada por el borde
+    let xr = F.abajo(FONDO, 0) + 1;
+    if (tiene("compuerta de madera")) {
+      for (let z = -1; z <= 1; z++) for (let y = FONDO; y <= FONDO + 1; y++) P.put(F.abajo(y, z), y, z, "oscuro");
+      for (const z of [-2, 2]) for (let y = FONDO; y <= FONDO + 3; y++) P.put(F.abajo(y, z) + 1, y, z, horm ? "metal2" : "madera2");
+      for (let z = -2; z <= 2; z++) P.put(F.abajo(FONDO + 3, z) + 1, FONDO + 3, z, horm ? "metal2" : "madera2");
+      if (corre) {
+        for (let x = xr; x <= 22; x++) {
+          if (cota(x, 0) === -99) { for (let z = -1; z <= 1; z++) cascada(P, x, FONDO, z, 16); break; }
+          for (let z = -1; z <= 1; z++) if (P.vacio(x, FONDO, z)) P.put(x, FONDO, z, hash(x, z, 62) < .2 ? "agua2" : "agua");
+        }
+      }
+    }
+    // la escala de nivel, en la cara del lago
+    if (tiene("escala de nivel")) for (let y = FONDO; y <= CRESTA + 1; y++) P.put(F.arriba(y, -4) - 1, y, -4, y > CRESTA ? "terracota2" : (y & 1) ? "cal" : "terracota");
+    // la pasarela por la coronación
+    if (tiene("pasarela")) for (let z = -7; z <= 7; z++) for (const x of [F.arriba(CRESTA, z), F.abajo(CRESTA, z)]) {
+      if (z % 2 === 0) P.put(x, CRESTA + 1, z, horm ? "metal2" : "madera2");
+      P.put(x, CRESTA + 2, z, horm ? "metal" : "madera");
+    }
+    // el aliviadero: una muesca en la coronación y escalones por la cara de abajo; corre si te queda más del 85 %
+    if (tiene("aliviadero")) {
+      const rebosa = estado.queda > 85 && estado.f === 0;
+      for (const z of [4, 5]) {
+        for (let x = F.arriba(CRESTA, z); x <= F.abajo(CRESTA, z); x++) for (let y = CRESTA; y <= CRESTA + 2; y++) P.m.delete(K(x, y, z));
+        if (horm) { if (rebosa) cascada(P, F.abajo(CRESTA, z) + 1, CRESTA - 1, z, CRESTA - FONDO); }
+        else for (let y = CRESTA - 1; y >= FONDO; y--) { const x = F.abajo(y, z); P.put(x, y, z, "piedra2"); if (rebosa) P.put(x + 1, y + 1, z, "agua"); }
+      }
+      if (rebosa) { for (const z of [4, 5]) P.put(F.arriba(CRESTA, z), CRESTA, z, "agua"); for (let z = 1; z <= 5; z++) P.put(F.abajo(FONDO, 0) + 3, FONDO, z, "agua"); }
+    }
+    // la noria, en el río
+    const NX = 12;
+    if (tiene("noria")) {
+      P.mod = "noria";
+      for (const z of [-2, 2]) { for (let y = FONDO; y <= FONDO + 3; y++) P.put(NX, y, z, "piedra2"); P.put(NX, FONDO + 4, z, "metal2"); }
+      P.extra({tipo: "noria", x: NX, y: FONDO + 3.5, z: 0, r: 3.2, vel: corre && M < .5 ? .9 : 0, oro: tiene("noria dorada")});
+      centros[2] = [NX, FONDO + 3, 0]; dirs[2] = [1, 0];
+    }
+    // la caseta del guarda, en la colina junto a la presa
+    if (tiene("caseta del guarda")) {
+      P.mod = "caseta";
+      const cx = 7, cz = -10, y0 = cota(cx, cz) + 1;
+      casita(P, cx, y0, cz, true, "cal");
+      if (noche > .3) P.extra({tipo: "luz", x: cx + 1.6, y: y0 + 1, z: cz, s: .8}); else P.put(cx + 2, y0 + 1, cz, "ventana", true);
+      P.put(cx - 2, y0, cz + 2, sec("hoja", cx, y0, cz), true); P.put(cx - 2, y0 + 1, cz + 2, sec("flor", cx, y0, cz), true);
+      centros[3] = [cx, y0 + 2, cz]; dirs[3] = [.3, -1];
+    }
+    // el acueducto: cruza el cañón sobre arcos y suelta el agua por el borde
+    if (tiene("acueducto")) {
+      P.mod = "acueducto";
+      const AX = 15;
+      for (let z = -8; z <= 12; z++) {
+        if (cota(AX, z) === -99) { if (z > 0) { if (corre) cascada(P, AX + 1, CRESTA, z, 20); break; } continue; }
+        const suelo0 = Math.min(cota(AX, z), CRESTA);
+        for (let x = AX; x <= AX + 2; x++) {
+          for (let y = suelo0 + 1; y <= CRESTA - 1; y++) {
+            const abierto = (Math.abs(z) <= 2 && y <= FONDO + 2 + Math.round(Math.sqrt(Math.max(0, 9 - z * z)) * .9)) || (Math.abs(Math.abs(z) - 4.5) < 1 && y <= FONDO + 3);
+            if (!abierto) P.put(x, y, z, (y + (z & 1)) % 3 ? "piedra" : "piedra2");
+          }
+          P.put(x, CRESTA, z, x === AX + 1 ? (corre ? "agua" : "piedra2") : "piedra");
+          if (x !== AX + 1) P.put(x, CRESTA + 1, z, "piedra2");
+        }
+      }
+      centros[4] = [AX + 1, 0, 0]; dirs[4] = [1, 0];
+    }
+    // la central, al pie de la presa, con sus tuberías
+    if (tiene("central")) {
+      P.mod = "central";
+      const x0 = 8, x1 = 11, z0 = -4, z1 = -2, techo = FONDO + 5;
+      for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) for (let y = FONDO; y <= techo; y++) {
+        const borde = x === x0 || x === x1 || z === z0 || z === z1; if (!borde && y < techo) continue;
+        const ventana = z === z1 && y >= FONDO + 2 && y <= FONDO + 3 && x > x0 && x < x1;
+        P.put(x, y, z, y === techo ? sec(hash(x, z, 7) < .3 ? "panel" : "cesped", x, y, z) : ventana ? (noche > .3 ? "amarillo" : "ventana") : (y === FONDO ? "piedra2" : (x === x0 || x === x1) && (z === z0 || z === z1) ? "terracota2" : "cal"), true);
+      }
+      if (noche > .3) P.extra({tipo: "luz", x: (x0 + x1) / 2, y: FONDO + 2.5, z: z1 + .7, s: 1.2});
+      for (const z of [-4, -3]) P.linea([F.abajo(2, z) + 1, 2, z], [x0, techo - 1, z], "metal2");
+      if (tiene("turbinas")) {
+        for (const x of [9, 10]) { P.put(x, FONDO + 1, z1 + 1, "oscuro", true); if (corre && M < .5) P.extra({tipo: "aspas", x: x - .1, y: FONDO + 1, z: z1 + 1.1, r: .8, n: 3, c: "metal", vel: 3}); }
+        if (corre) P.extra({tipo: "gotas", x: 9.5, y: FONDO + 1, z: -1, largo: 2});
+      }
+      centros[5] = [9.5, FONDO + 3, -3]; dirs[5] = [.45, 1];
+    }
+    // las placas solares flotantes: suben y bajan con el agua; si se vacía, se quedan en el barro
+    if (tiene("placas solares flotantes")) {
+      P.mod = "lago";
+      for (let x = -10; x <= -3; x++) for (let z = -5; z <= 5; z++) {
+        if ((x + 11) % 4 === 0 || (z + 6) % 4 === 0) continue;
+        const base = Math.max(yw, cota(x, z)) + 1;
+        P.put(x, base, z, "panel");
+      }
+      for (let x = -11; x <= -2; x += 4) for (let z = -6; z <= 6; z++) P.put(x, Math.max(yw, cota(x, z)) + 1, z, "metal");
+    }
+    // el aerogenerador, en lo alto
+    if (tiene("aerogenerador")) {
+      P.mod = "molino";
+      const mx = -13, mz = -7, y0 = cota(mx, mz) + 1, alto = 11;
+      for (let y = y0; y <= y0 + alto; y++) P.put(mx, y, mz, "metal");
+      P.caja(mx - 1, y0 + alto, mz, mx + 1, y0 + alto + 1, mz, "metal2", true);
+      P.extra({tipo: "aspas", x: mx, y: y0 + alto + .5, z: mz + 1.2, r: 4.6, n: 3, c: "metal", vel: M < .5 ? 1.1 : .15, ancho: .7});
+      centros[6] = [mx, y0 + alto, mz]; dirs[6] = [-.8, -.6];
+    }
+    // el jardín vertical: enredaderas que cuelgan por la cara de abajo de la presa
+    if (tiene("jardín vertical")) {
+      P.mod = "presa";
+      for (let z = -7; z <= 7; z++) {
+        if (Math.abs(z) <= 2 || z === 4 || z === 5 || hash(z, 3, 81) < .2) continue;
+        const largo = 3 + Math.round(hash(z, 4, 81) * 7);
+        for (let k = 0; k < largo; k++) { const y = CRESTA - k; P.put(F.abajo(y, z) + 1, y, z, sec(k === largo - 1 && hash(z, k) < .5 ? "flor2" : hash(z, k, 2) < .4 ? "hoja2" : "hoja", z, y, k)); }
+      }
+    }
+    // las farolas de la coronación
+    if (tiene("farolas")) {
+      P.mod = "presa";
+      for (const z of [-6, -2, 2, 6]) {
+        const x = F.abajo(CRESTA, z); for (let y = CRESTA + 1; y <= CRESTA + 4; y++) P.put(x, y, z, "metal2");
+        if (noche > .3 && M < .5) P.extra({tipo: "luz", x, y: CRESTA + 5, z, s: .75}); else P.put(x, CRESTA + 5, z, "amarillo", true);
+      }
+    }
+    // la barca del guarda: flota con el agua o se queda varada
+    if (tiene("barca del guarda")) {
+      P.mod = "lago";
+      const bz = 7, by = Math.max(yw, cota(-6, bz)) + 1;
+      for (let x = -8; x <= -4; x++) { P.put(x, by, bz, "madera2", true); P.put(x, by, bz + 1, "madera2", true); if (x === -8 || x === -4) { P.put(x, by + 1, bz, "madera", true); P.put(x, by + 1, bz + 1, "madera", true); } }
+      P.put(-6, by + 1, bz, "lona", true);
+    }
+    // el mirador, con pérgola
+    if (tiene("mirador")) {
+      P.mod = "mirador";
+      const mx = -6, mz = -12, y0 = cota(mx, mz) + 1;
+      P.caja(mx - 2, y0, mz - 1, mx + 2, y0, mz + 1, "madera", true);
+      for (const [dx, dz] of [[-2, -1], [2, -1], [-2, 1], [2, 1]]) P.caja(mx + dx, y0 + 1, mz + dz, mx + dx, y0 + 3, mz + dz, "madera2", true);
+      for (let x = mx - 2; x <= mx + 2; x++) for (let z = mz - 1; z <= mz + 1; z++) if (hash(x, z, 9) < .75) P.put(x, y0 + 4, z, sec(hash(x, z, 10) < .25 ? "flor" : "hoja", x, y0, z), true);
+      P.caja(mx - 1, y0 + 1, mz + 1, mx + 1, y0 + 1, mz + 1, "madera2", true);
+      centros[7] = [mx, y0 + 2, mz]; dirs[7] = [-.3, -1];
+    }
+    // los vecinos: más gente con más meses; si te pasas se van yendo
+    {
+      const dia = noche <= .3, V = [];
+      if (tiene("pasarela")) {
+        const zs = tiene("aliviadero") ? [-6, -2, 2] : [-6, -2, 2, 6];
+        V.push({accion: "paseo", pausa: 2, pts: zs.map(z => [(F.arriba(CRESTA, z) + F.abajo(CRESTA, z)) / 2, CRESTA + .5, z])});
+      }
+      if (tiene("caseta del guarda")) V.push({accion: "quieto", pts: [[7, cota(7, -10) + .5, -7.6]], mira: [7, -4]});
+      if (tiene("central") && dia) V.push({accion: "paseo", pausa: 2.5, pts: [[8, FONDO + .5, -1.6], [11.3, FONDO + .5, -1.6]]});
+      if (tiene("barca del guarda")) V.push({accion: "sentado", flota: q > 0, pts: [[-6, Math.max(yw, cota(-6, 7)) + 1.5, 7.5]], mira: [-2, 7.5]});
+      if (tiene("mirador") && dia) V.push({accion: "quieto", pts: [[-6, cota(-6, -12) + 1.5, -12]], mira: [LX, 0]});
+      if (dia && q > .5) [[-11, 0], [0, -6], [0, 6]].slice(0, Math.min(3, 1 + Math.floor(estado.meses / 12))).forEach(([x, z]) => V.push({accion: "baño", pts: [[x, yw - .9, z]]}));
+      if (dia && vacio) [[LX, -9.5], [-12.5, 3]].forEach(([x, z]) => V.push({accion: "quieto", pts: [[x, cota(x, z) + .5, z]], mira: [LX, 0]}));
+      V.slice(0, Math.round(V.length * (1 - M))).forEach((v, k) => P.extra({tipo: "vecino", semilla: 700 + k, ...v}));
+    }
+    // árboles por las colinas
+    P.mod = null;
+    for (const [x, z] of [[-15, -2], [-12, 7], [-8, 11], [1, 11], [11, 9], [12, -9], [-1, -12], [17, 5], [3, -11], [-15, 3]]) {
+      if (suelo(x, z).t !== "colina" || cota(x, z) === -99 || dLago(x, z) < 1.55) continue;
+      const y0 = cota(x, z) + 1, h = 2 + Math.round(hash(x, z, 12) * 2);
+      P.caja(x, y0, z, x, y0 + h, z, "tronco");
+      P.bola(x, y0 + h + 2, z, 2.4, 2, 2.4, (a, b, c) => sec(hash(a, b, c, 13) < .4 ? "hoja2" : "hoja", a, b, c), false, .3);
+    }
+    return {centros, dirs};
+  }
+
+  // ---------- render ----------
+  const ISO = Math.atan(1 / Math.SQRT2);
+  const lienzo = document.createElement("canvas"); el.prepend(lienzo);
+  const r = new THREE.WebGLRenderer({canvas: lienzo, antialias: true, alpha: true});
+  r.setPixelRatio(Math.min(devicePixelRatio, 2));
+  r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping;
+  r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+  const escena = new THREE.Scene();
+  const hemi = new THREE.HemisphereLight(0xfff6ea, 0x5a3e26, .5); escena.add(hemi);
+  const sol = new THREE.DirectionalLight(0xffe9cc, 1.4);
+  sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -.0005;
+  escena.add(sol); escena.add(sol.target);
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, .1, 400);
+  const mundo = new THREE.Group(); mundo.scale.setScalar(ESC); escena.add(mundo);
+  const medida = {y0: -12, y1: 9, r: 10};
+  const centroY = (medida.y0 + medida.y1) / 2;
+  Object.assign(sol.shadow.camera, {left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 200});
+  sol.target.position.set(0, -2, 0);
+  const CAPS = [40000, 6000, 14000];
+  const mallas = [GEO_DURO, GEO_SUAVE, GEO_DURO].map((geo, j) => {
+    const fantasma = j === 2;
+    const im = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial(fantasma ? {color: 0xffffff, roughness: 1, transparent: true, opacity: 1, depthWrite: false} : {color: 0xffffff, roughness: 1, metalness: 0}), CAPS[j]);
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.setColorAt(0, new THREE.Color(1, 1, 1)); im.instanceColor.setUsage(THREE.DynamicDrawUsage);
+    im.count = 0; im.castShadow = im.receiveShadow = !fantasma; im.frustumCulled = false; if (fantasma) im.renderOrder = 3; mundo.add(im); return im;
+  });
+  const extras = new THREE.Group(); mundo.add(extras);
+  // el zorro te acompaña: en esta isla, su sitio, lo que hace y de qué depende su ánimo
+  const ZCFG = {modo: "bebe", cerca: [-5.8, 2.6, 0.3], fallo: () => estado.f, alegre: () => estado.queda >= 30};
+  const zorro = ZORRO.acompanante({padre: mundo, ...ZCFG, noche: () => noche});
+  const GLOW = new THREE.MeshBasicMaterial({color: 0xffd27a});
+  const vox = new Map();
+  let animando = false, centros = [], dirs = [];
+  function regenera(grande) {
+    const P = Constructor(); ({centros, dirs} = isla(P)); fantasmaClave = "";
+    zorro.suelo(P);
+    const tapa = q => P.m.has(q), ahora = performance.now(), nuevas = new Set();
+    for (const [q, v] of P.m) {
+      if (tapa(q + 65536) && tapa(q - 65536) && tapa(q + 256) && tapa(q - 256) && tapa(q + 1) && tapa(q - 1)) continue;
+      const capa = v.ent ? 1 : 0, id = q * 2 + capa; nuevas.add(id);
+      const a = vox.get(id);
+      if (a && !a.sale) { a.c = v.c; a.mod = v.mod; continue; }
+      vox.set(id, {x: v.x, y: v.y, z: v.z, c: v.c, mod: v.mod, capa, sale: false, col: [COL[v.c].r, COL[v.c].g, COL[v.c].b], t0: ahora + (grande && !quieto ? (v.y + 28) / 50 * 450 : 0)});
+    }
+    for (const [k, a] of vox) if (!nuevas.has(k) && !a.sale) { a.sale = true; a.t0 = ahora; }
+    animando = true;
+    extras.children.slice().forEach(o => extras.remove(o));
+    P.extras.forEach(e => {
+      if (e.tipo === "luz") { const m = new THREE.Mesh(GEO_SUAVE, GLOW); m.position.set(e.x, e.y, e.z); m.scale.setScalar(e.s); extras.add(m); }
+      else if (e.tipo === "vecino") extras.add(vecino(e));
+      else if (e.tipo === "gotas") {
+        const grp = new THREE.Group(), k = Math.max(3, Math.round(e.largo / 1.6));
+        for (let i = 0; i < k; i++) { const m = new THREE.Mesh(GEO_SUAVE, mat("agua2")); m.scale.setScalar(.5); m.userData.f = i / k; grp.add(m); }
+        grp.userData = {gotas: e}; extras.add(grp);
+      } else if (e.tipo === "aspas") {
+        const grp = new THREE.Group(), rueda = new THREE.Group(); grp.position.set(e.x, e.y, e.z); grp.add(rueda);
+        for (let k = 0; k < e.n; k++) { const b = new THREE.Group(); b.rotation.z = k * Math.PI * 2 / e.n; const m = new THREE.Mesh(GEO_SUAVE, mat(e.c)); m.scale.set(e.ancho || .5, e.r, .22); m.position.y = e.r / 2 + .3; m.castShadow = true; b.add(m); rueda.add(b); }
+        const c = new THREE.Mesh(GEO_SUAVE, mat("metal2")); c.scale.setScalar(.7); rueda.add(c);
+        grp.userData = {gira: rueda, vel: e.vel}; extras.add(grp);
+      } else if (e.tipo === "noria") {
+        // la rueda: llanta de cubos y paletas, todo en una malla que gira sobre el eje z
+        const lista = [], n = 12;
+        for (let k = 0; k < 40; k++) { const a = k / 40 * Math.PI * 2; for (const dz of [-1, 1]) lista.push([Math.cos(a) * e.r, Math.sin(a) * e.r, dz, e.oro ? "oro" : "madera2"]); }
+        for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; for (let s = 0; s <= 1.2; s += .6) for (const dz of [-1, 0, 1]) lista.push([Math.cos(a) * (e.r + s), Math.sin(a) * (e.r + s), dz, e.oro ? "oro" : "madera"]); for (let s = .6; s < e.r; s += .8) lista.push([Math.cos(a) * s, Math.sin(a) * s, 0, "madera2"]); }
+        lista.push([0, 0, -1, "metal2"], [0, 0, 0, "metal2"], [0, 0, 1, "metal2"]);
+        const grp = new THREE.Group(), rueda = mallaVox(lista, false); grp.position.set(e.x, e.y, e.z); grp.add(rueda);
+        grp.userData = {gira: rueda, vel: -e.vel}; extras.add(grp);
+      }
+    });
+  }
+  function escribe(ahora, dt) {
+    const cnt = [0, 0, 0]; let sigue = false;
+    const k = quieto ? 1 : Math.min(1, dt * 4);
+    for (const [key, a] of vox) {
+      let s;
+      if (quieto) s = a.sale ? 0 : 1;
+      else { const t = (ahora - a.t0) / (a.sale ? 300 : 520); s = a.sale ? 1 - suave(t) : suave(t); if (t < 1) sigue = true; }
+      if (a.sale && s <= 0) { vox.delete(key); continue; }
+      const capa = a.fantasma ? 2 : a.capa, im = mallas[capa], i = cnt[capa];
+      if (i >= CAPS[capa]) continue;
+      const M = im.instanceMatrix.array, C = im.instanceColor.array, o = i * 16;
+      M[o] = s; M[o + 1] = 0; M[o + 2] = 0; M[o + 3] = 0; M[o + 4] = 0; M[o + 5] = s; M[o + 6] = 0; M[o + 7] = 0;
+      M[o + 8] = 0; M[o + 9] = 0; M[o + 10] = s; M[o + 11] = 0; M[o + 12] = a.x; M[o + 13] = a.y; M[o + 14] = a.z; M[o + 15] = 1;
+      const c = COL[a.c], cc = a.col;
+      cc[0] += (c.r - cc[0]) * k; cc[1] += (c.g - cc[1]) * k; cc[2] += (c.b - cc[2]) * k;
+      if (Math.abs(c.r - cc[0]) + Math.abs(c.g - cc[1]) + Math.abs(c.b - cc[2]) > .004) sigue = true;
+      C[i * 3] = cc[0]; C[i * 3 + 1] = cc[1]; C[i * 3 + 2] = cc[2];
+      cnt[capa]++;
+    }
+    mallas.forEach((im, j) => { im.count = cnt[j]; im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; });
+    return sigue;
+  }
+
+  const LUCES = {dia: ["#fff6ea", .5, "#ffe9cc", 1.4, 0, [14, 30, 18]], tarde: ["#d9a99a", .6, "#ff9a66", .75, .5, [30, 10, 6]], noche: ["#2a3456", .36, "#9fb3e0", .24, 1, [-12, 30, 14]]};
+  const FONDOS = {dia: "linear-gradient(180deg, #e3cfa9 0%, #f5ecdb 100%)", tarde: "linear-gradient(180deg, #3d3660, #ee9478)", noche: "radial-gradient(1px 1.5px at 15% 52%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(1px 1px at 10% 4%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(1.5px 1px at 30% 68%, rgba(255,255,255,.5) 60%, transparent 100%), radial-gradient(1.5px 1.5px at 24% 15%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(1px 1px at 84% 35%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(1px 1px at 41% 39%, rgba(255,255,255,.5) 60%, transparent 100%), radial-gradient(1.5px 1px at 79% 45%, rgba(255,255,255,.5) 60%, transparent 100%), radial-gradient(2px 1px at 24% 33%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(1.5px 1px at 72% 40%, rgba(255,255,255,.9) 60%, transparent 100%), radial-gradient(1.5px 1.5px at 67% 26%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(2px 1.5px at 57% 59%, rgba(255,255,255,.9) 60%, transparent 100%), radial-gradient(1px 1.5px at 35% 7%, rgba(255,255,255,.9) 60%, transparent 100%), radial-gradient(1px 2px at 82% 37%, rgba(255,255,255,.5) 60%, transparent 100%), radial-gradient(2px 1.5px at 20% 27%, rgba(255,255,255,.9) 60%, transparent 100%), radial-gradient(2px 1px at 83% 58%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(1px 1.5px at 57% 43%, rgba(255,255,255,.5) 60%, transparent 100%), radial-gradient(1px 1.5px at 14% 9%, rgba(255,255,255,.5) 60%, transparent 100%), radial-gradient(1px 1.5px at 76% 32%, rgba(255,255,255,.9) 60%, transparent 100%), radial-gradient(1.5px 1px at 39% 60%, rgba(255,255,255,.9) 60%, transparent 100%), radial-gradient(1px 1.5px at 91% 12%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(1.5px 1px at 43% 38%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(1px 2px at 81% 11%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(1px 2px at 39% 19%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(2px 1px at 44% 3%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(1px 2px at 23% 48%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(1.5px 1px at 58% 28%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(1px 1px at 9% 9%, rgba(255,255,255,.9) 60%, transparent 100%), radial-gradient(1px 1px at 79% 7%, rgba(255,255,255,.5) 60%, transparent 100%), radial-gradient(2px 1px at 43% 6%, rgba(255,255,255,.9) 60%, transparent 100%), radial-gradient(1.5px 2px at 85% 27%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(1px 1px at 58% 54%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(1px 1px at 55% 58%, rgba(255,255,255,.9) 60%, transparent 100%), radial-gradient(2px 1px at 65% 26%, rgba(255,255,255,.9) 60%, transparent 100%), radial-gradient(1px 1.5px at 34% 33%, rgba(255,255,255,.5) 60%, transparent 100%), radial-gradient(1px 1px at 55% 35%, rgba(255,255,255,.9) 60%, transparent 100%), radial-gradient(1.5px 1px at 42% 16%, rgba(255,255,255,.5) 60%, transparent 100%), radial-gradient(2px 1px at 65% 51%, rgba(255,255,255,.9) 60%, transparent 100%), radial-gradient(2px 1px at 75% 23%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(1.5px 2px at 84% 42%, rgba(255,255,255,.7) 60%, transparent 100%), radial-gradient(1px 1.5px at 45% 52%, rgba(255,255,255,.7) 60%, transparent 100%), linear-gradient(180deg, #0b1020, #1b2236)"};
+  function luz() {
+    const [hc, hi, sc, si, n, p] = LUCES[estado.hora];
+    hemi.color.set(hc); hemi.intensity = hi; sol.color.set(sc); sol.intensity = si; noche = n;
+    hemi.groundColor.set(n > .5 ? "#10121a" : "#5a3e26");
+    sol.position.set(p[0], p[1] - 2, p[2]);
+    el.style.background = FONDOS[estado.hora]; el.classList.toggle("oscura", n > .4);
+  }
+  alHora = luz;
+
+  // cámara, toque, giro y lo que tapa
+  const vista = {zoom: 1, mira: new THREE.Vector3(0, centroY, 0)};
+  function ajusta() {
+    const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
+    r.setSize(w, h, false);
+    const mitadAlto = (medida.y1 - medida.y0) * Math.cos(ISO) / 2 + medida.r * Math.sin(ISO);
+    const Hh = Math.max(mitadAlto * .8, medida.r * 1.05 / (w / h));
+    Object.assign(cam, {left: -Hh * w / h, right: Hh * w / h, top: Hh, bottom: -Hh}); cam.updateProjectionMatrix();
+  }
+  const g = {ang: Math.PI / 4, arrastra: false, x: 0, x0: 0, y0: 0, encaje: null};
+  const cuarto = a => Math.round((a - Math.PI / 4) / (Math.PI / 2)) * (Math.PI / 2) + Math.PI / 4;
+  const girado = p => { const c = Math.cos(g.ang), s = Math.sin(g.ang); return new THREE.Vector3((p[0] * c + p[2] * s) * ESC, p[1] * ESC, (-p[0] * s + p[2] * c) * ESC); };
+  let acercar = false;
+  const detalle = i => {
+    const z = ZONAS[i], q = estado.queda;
+    if (z.k === "presa") return `${tiene("presa de hormigón claro") ? "de hormigón claro" : tiene("muro de piedra") ? "de piedra" : "de tierra"} · ${estado.meses} meses sin pasarte`;
+    if (z.k === "lago") return q > 0 ? `${eur(PRESUPUESTO * q / 100)} de ${eur(PRESUPUESTO)} · ${q} %` : "vacío: el fondo se agrieta";
+    if (z.k === "noria") return nivel() > 0 && marchitaF() < .5 ? "gira con el agua de la compuerta" : "parada: no baja agua";
+    if (z.k === "central") return tiene("turbinas") ? (nivel() > 0 ? "las turbinas giran con el agua de la presa" : "turbinas paradas") : "a la espera de sus turbinas";
+    if (z.k === "acueducto") return nivel() > 0 ? "lleva el agua hasta el borde y la deja caer" : "seco";
+    if (z.k === "caseta") return "aquí vive quien vigila el nivel";
+    if (z.k === "molino") return "lo más alto de la isla";
+    return "para mirar el lago desde arriba";
+  };
+  enfoca = (i, solo) => {
+    foco = i;
+    focoEl.classList.toggle("si", i != null);
+    if (i != null) { focoEl.querySelector("b").textContent = ZONAS[i].n; focoEl.querySelector("span").textContent = detalle(i); }
+    segZonas.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.i === i));
+    acercar = !solo && i != null;
+    if (acercar && dirs[i]) {
+      const [ux, uz] = dirs[i]; let mejor = g.ang, zmax = -9;
+      for (let k = -4; k <= 4; k++) { const a = cuarto(g.ang) + k * Math.PI / 2, zz = -ux * Math.sin(a) + uz * Math.cos(a) - Math.abs(a - g.ang) * .01; if (zz > zmax) { zmax = zz; mejor = a; } }
+      g.encaje = {a: g.ang, b: mejor, t0: performance.now()};
+    }
+  };
+  el.addEventListener("pointerdown", e => { g.arrastra = true; g.encaje = null; g.x = g.x0 = e.clientX; g.y0 = e.clientY; el.setPointerCapture(e.pointerId); });
+  el.addEventListener("pointermove", e => { if (!g.arrastra) return; g.ang += (e.clientX - g.x) * .012; g.x = e.clientX; });
+  el.addEventListener("pointerup", e => {
+    if (!g.arrastra) return;
+    g.arrastra = false; g.encaje = {a: g.ang, b: cuarto(g.ang), t0: performance.now()};
+    if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) > 6) return;
+    const b = el.getBoundingClientRect(), px = (e.clientX - b.left) / b.width * 2 - 1, py = -((e.clientY - b.top) / b.height) * 2 + 1;
+    let mejor = null, dmin = .16 / vista.zoom;
+    centros.forEach((p, i) => { if (!p) return; const q = girado(p); q.project(cam); const d = Math.hypot(q.x - px, q.y - py); if (d < dmin) { dmin = d; mejor = i; } });
+    enfoca(mejor === foco && acercar ? null : mejor);
+  });
+  el.addEventListener("pointercancel", () => { g.arrastra = false; g.encaje = {a: g.ang, b: cuarto(g.ang), t0: performance.now()}; });
+  el.addEventListener("keydown", e => {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); g.encaje = {a: g.ang, b: cuarto((g.encaje ? g.encaje.b : g.ang) + (e.key === "ArrowLeft" ? -1 : 1) * Math.PI / 2), t0: performance.now()}; }
+    if (e.key === "Escape") enfoca(null);
+  });
+  let fantasmaClave = "", opacidad = 1;
+  const SI = Math.sin(ISO), CI = Math.cos(ISO);
+  const pantalla = (x, y, z) => { const c = Math.cos(g.ang), s = Math.sin(g.ang), wx = x * c + z * s, wz = -x * s + z * c; return [wx, y * CI - wz * SI, y * SI + wz * CI]; };
+  function marcaFantasmas() {
+    const clave = `${foco}|${g.ang.toFixed(3)}`; if (clave === fantasmaClave) return; fantasmaClave = clave;
+    const [hx, hy, hd] = pantalla(...centros[foco]), dueno = ZONAS[foco].k;
+    for (const a of vox.values()) { const [x, y, d] = pantalla(a.x, a.y, a.z); const tapa = a.mod !== dueno && d - hd > 2.4 && Math.abs(x - hx) < 8 && Math.abs(y - hy) < 9; if (tapa !== !!a.fantasma) { a.fantasma = tapa; animando = true; } }
+  }
+  function limpiaFantasmas() { if (!fantasmaClave) return; fantasmaClave = ""; for (const a of vox.values()) if (a.fantasma) { a.fantasma = false; animando = true; } }
+
+  let sucio = false, grandeP = false;
+  ensucia = gr => { sucio = true; grandeP = grandeP || !!gr; };
+  // ---------- los vecinos: figuritas sin cara, de dos cubos y medio de alto ----------
+  // e = {accion, pts: [[x, y, z]…] (los pies), mira: [x, z], pausa, lento, rapido, flota, semilla}
+  // acciones: paseo (ida y vuelta por pts), quieto, sentado, tumbado, riega, cabizbajo, entrena, baño
+  const ROPA = ["terracota", "puerta", "hoja2", "ocre", "lona2", "rojizo", "panel", "flor2"], TEZ = ["concha", "arena", "madera", "madera2"], PANTALON = ["oscuro", "madera2", "panel", "tierra2"];
+  const elige = (lista, s, k) => lista[Math.floor(hash(s, k, 71) * lista.length)];
+  function vecino(e) {
+    const g = new THREE.Group(), s = e.semilla, torso = new THREE.Group();
+    const cubo = (padre, c, sx, sy, sz, x, y, z) => { const m = new THREE.Mesh(GEO_SUAVE, mat(c)); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.castShadow = true; padre.add(m); return m; };
+    const sentado = e.accion === "sentado";
+    const piernas = sentado ? cubo(g, elige(PANTALON, s, 3), .6, .34, .72, 0, .17, .3) : cubo(g, elige(PANTALON, s, 3), .58, .7, .42, 0, .35, 0);
+    torso.position.y = sentado ? .3 : .7; g.add(torso);
+    cubo(torso, elige(ROPA, s, 1), .72, .76, .5, 0, .38, 0);
+    cubo(torso, elige(TEZ, s, 2), .58, .58, .56, 0, 1.06, 0);
+    if (hash(s, 4) < .45) cubo(torso, hash(s, 5) < .5 ? "oscuro" : hash(s, 6) < .5 ? "lona" : "madera2", .64, .18, .62, 0, 1.42, 0);
+    const seq = e.pts.length > 1 ? [...e.pts, ...e.pts.slice(1, -1).reverse()] : e.pts;
+    const tramos = []; let T = 0; const vel = e.rapido ? 3.4 : e.lento ? .7 : 1.5, pausa = e.pausa ?? 1.6;
+    if (seq.length > 1) for (let k = 0; k < seq.length; k++) {
+      const a = seq[k], b = seq[(k + 1) % seq.length], anda = Math.max(.2, Math.hypot(b[0] - a[0], (b[1] - a[1]) * 1.6, b[2] - a[2]) / vel);
+      tramos.push({a, b, t0: T, pausa, anda}); T += pausa + anda;
+    }
+    if (e.accion === "tumbado") g.rotation.order = "YXZ";
+    g.position.set(...e.pts[0]); g.scale.setScalar(1.25);
+    g.userData = {vecino: e, torso, piernas, tramos, T, off: hash(s, 9) * 50};
+    return g;
+  }
+  function mueveVecino(o, tt) {
+    const u = o.userData, e = u.vecino, t = quieto ? 0 : tt + u.off;
+    let [x, y, z] = e.pts[0], dx = 0, dz = 1, anda = 0;
+    if (e.mira) { dx = e.mira[0] - x; dz = e.mira[1] - z; }
+    if (u.tramos.length) {
+      const tl = quieto ? 0 : t % u.T, tr = u.tramos.find(q => tl < q.t0 + q.pausa + q.anda) || u.tramos[0], local = tl - tr.t0;
+      const hx = tr.b[0] - tr.a[0], hz = tr.b[2] - tr.a[2];
+      if (Math.hypot(hx, hz) > .1) { dx = hx; dz = hz; }
+      if (local < tr.pausa) [x, y, z] = tr.a;
+      else { const f = (local - tr.pausa) / tr.anda; x = tr.a[0] + hx * f; y = tr.a[1] + (tr.b[1] - tr.a[1]) * f; z = tr.a[2] + hz * f; anda = 1; }
+    }
+    const paso = Math.abs(Math.sin(t * (e.rapido ? 13 : 8)));
+    o.position.set(x, y + anda * paso * (e.rapido ? .2 : .12), z);
+    o.rotation.y = Math.atan2(dx, dz) + (e.accion === "quieto" ? Math.sin(t * .6) * .35 : 0);
+    if (anda) u.piernas.scale.y = .7 - paso * .1; else if (e.accion !== "sentado") u.piernas.scale.y = .7;
+    u.torso.rotation.x = e.accion === "riega" ? .45 + Math.sin(t * 2.2) * .12 : e.accion === "cabizbajo" ? .32 : 0;
+    if (e.accion === "baño") { o.position.y = y + Math.sin(t * 1.6) * .12; o.rotation.y = t * .35; }
+    if (e.accion === "sentado") { u.torso.rotation.z = Math.sin(t * .8) * .06; if (e.flota) o.position.y = y + Math.sin(t * 1.3) * .08; }
+    if (e.accion === "tumbado") { o.rotation.x = -Math.PI / 2; o.position.y = y + .3 + Math.sin(t * 1.1) * .05; }
+    if (e.accion === "entrena") {
+      if (e.semilla & 1) { const b = (Math.sin(t * 4) + 1) / 2; u.piernas.scale.y = .7 - b * .3; u.piernas.position.y = .35 - b * .15; u.torso.position.y = .7 - b * .3; }
+      else o.position.y = y + Math.max(0, Math.sin(t * 6)) * .5;
+    }
+  }
+
+  luz(); regenera(true); ajusta(); addEventListener("resize", ajusta);
+  let visible = true;
+  new IntersectionObserver(es => es.forEach(x => { visible = x.isIntersecting; }), {rootMargin: "100px"}).observe(el);
+  let antes = performance.now(), ultimo = 0, debe = false;
+  function bucle(ahora) {
+    requestAnimationFrame(bucle);
+    const dt = Math.max(0, Math.min(.05, (ahora - antes) / 1000)); antes = ahora;
+    if (document.hidden) return;
+    if (estado.f !== estado.obj) { estado.f = estado.obj > estado.f ? Math.min(1, estado.f + dt / 6) : Math.max(0, estado.f - dt / 3); debe = true; }
+    if (debe && ahora - ultimo > 140) { ultimo = ahora; debe = false; pinta(); ensucia(); }
+    if (!visible) return;
+    if (sucio) { sucio = false; regenera(grandeP); grandeP = false; if (foco != null) focoEl.querySelector("span").textContent = detalle(foco); }
+    const quiere = acercar && foco != null && centros[foco];
+    if (quiere) marcaFantasmas();
+    opacidad += ((quiere ? .14 : 1) - opacidad) * (quieto ? 1 : Math.min(1, dt * 5));
+    mallas[2].material.opacity = opacidad;
+    if (!quiere && opacidad > .97) limpiaFantasmas();
+    if (animando) animando = escribe(ahora, dt);
+    if (g.encaje) { const t = (ahora - g.encaje.t0) / 700; g.ang = g.encaje.a + (g.encaje.b - g.encaje.a) * suave(quieto ? 1 : t); if (t >= 1 || quieto) g.encaje = null; }
+    mundo.rotation.y = g.ang;
+    const tt = ahora / 1000;
+    zorro.mueve(tt, dt);
+    mundo.position.y = quieto ? 0 : Math.sin(tt * .5) * .25;
+    const objZoom = quiere ? 2 : 1, objMira = quiere ? girado(centros[foco]) : new THREE.Vector3(0, centroY, 0);
+    const f = quieto ? 1 : Math.min(1, dt * 3.2);
+    vista.zoom += (objZoom - vista.zoom) * f; vista.mira.lerp(objMira, f);
+    cam.zoom = vista.zoom; cam.updateProjectionMatrix();
+    cam.position.set(vista.mira.x, vista.mira.y + Math.sin(ISO) * 150, vista.mira.z + Math.cos(ISO) * 150); cam.lookAt(vista.mira);
+    extras.children.forEach(o => {
+      const u = o.userData;
+      if (u.vecino) { mueveVecino(o, tt); return; }
+      if (u.gira && !quieto) u.gira.rotation.z += dt * u.vel;
+      if (u.gotas) o.children.forEach((m, i) => { const ff = (m.userData.f + (quieto ? 0 : tt * .55)) % 1, e = u.gotas; m.position.set(e.x + (hash(i, 1) - .5) * .7, e.y - ff * e.largo, e.z + (hash(i, 2) - .5) * .7); m.scale.setScalar(.5 * Math.sin(ff * Math.PI) + .06); });
+    });
+    r.render(escena, cam);
+  }
+  requestAnimationFrame(bucle);
+})();
+</script>
