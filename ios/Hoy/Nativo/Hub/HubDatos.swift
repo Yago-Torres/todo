@@ -52,14 +52,34 @@ struct WidgetHub: Codable, Identifiable, Hashable {
     var y: Int
     var w: Int
     var h: Int
+    // a tu manera (14/12): todo opcional, los widgets de antes se leen igual
+    var titulo: String? = nil      // si no, el nombre del dato
+    var color: String? = nil       // musgo, tinta, teja, cielo, ocre (sin él, el de siempre)
+    var suave: Bool? = nil         // línea, área y puntos: curva en vez de rectas
+    var grosor: String? = nil      // barras: fina, media, gruesa
+    var objetivo: Double? = nil    // línea de referencia, en la unidad del dato (el sueño, en minutos)
+    var media: Bool? = nil         // línea con la media del periodo
 }
 
 /// Los widgets del hub (guardados en este iPhone), el catálogo de datos y sus series. Mismas reglas que static/hub.html.
 @MainActor @Observable
 final class HubDatos {
     static let shared = HubDatos()
-    static let graficas: [OpcionHub] = [OpcionHub(id: "cifra", n: "Cifra"), OpcionHub(id: "linea", n: "Línea"), OpcionHub(id: "barras", n: "Barras"),
-                                        OpcionHub(id: "anillo", n: "Anillo"), OpcionHub(id: "calor", n: "Calor"), OpcionHub(id: "lista", n: "Lista")]
+    static let graficas: [OpcionHub] = [OpcionHub(id: "cifra", n: "Cifra"), OpcionHub(id: "linea", n: "Línea"), OpcionHub(id: "area", n: "Área"),
+                                        OpcionHub(id: "puntos", n: "Puntos"), OpcionHub(id: "barras", n: "Barras"), OpcionHub(id: "anillo", n: "Anillo"),
+                                        OpcionHub(id: "calor", n: "Calor"), OpcionHub(id: "lista", n: "Lista")]
+    static let colores: [OpcionHub] = [OpcionHub(id: "", n: "El de siempre"), OpcionHub(id: "musgo", n: "Musgo"), OpcionHub(id: "tinta", n: "Tinta"),
+                                       OpcionHub(id: "teja", n: "Teja"), OpcionHub(id: "cielo", n: "Cielo"), OpcionHub(id: "ocre", n: "Ocre")]
+    static let grosores: [OpcionHub] = [OpcionHub(id: "fina", n: "Finas"), OpcionHub(id: "media", n: "Medias"), OpcionHub(id: "gruesa", n: "Gruesas")]
+    /// Las gráficas de las series (línea, barras…): área y puntos también, que son la misma serie pintada de otra forma.
+    static let deSerie: Set<String> = ["linea", "area", "puntos", "barras"]
+
+    /// Las gráficas que admite un dato: las del catálogo, y donde hay línea, también área y puntos.
+    func graficasDe(_ dato: String) -> [OpcionHub] {
+        var ids = info(dato).graficas
+        if let i = ids.firstIndex(of: "linea") { ids.insert(contentsOf: ["area", "puntos"], at: i + 1) }
+        return ids.compactMap { id in Self.graficas.first { $0.id == id } }
+    }
     static let periodos: [OpcionHub] = [OpcionHub(id: "hoy", n: "Hoy"), OpcionHub(id: "semana", n: "Semana"), OpcionHub(id: "mes", n: "Mes"), OpcionHub(id: "anio", n: "Año")]
     private static let clave = "hubWidgets"
     static let iniciales: [WidgetHub] = [
@@ -112,6 +132,16 @@ final class HubDatos {
         guard !pide.isEmpty else { return }
         let lista = pide.joined(separator: ",").addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
         if let r = try? await API.leeOCopia("/api/series?datos=" + lista),
+           let x = try? JSONDecoder().decode(RespuestaSeries.self, from: r.datos) {
+            for (k, v) in x.datos { series[k] = v }
+        }
+    }
+
+    /// La serie de un dato suelto (la vista previa del creador), si aún no está.
+    func traeDato(_ dato: String) async {
+        guard series[dato] == nil else { return }
+        let d = dato.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? dato
+        if let r = try? await API.leeOCopia("/api/series?datos=" + d),
            let x = try? JSONDecoder().decode(RespuestaSeries.self, from: r.datos) {
             for (k, v) in x.datos { series[k] = v }
         }

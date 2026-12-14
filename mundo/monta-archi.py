@@ -60,6 +60,7 @@ t = rep(t, "<script>\n(() => {\n", """<script>
     if (e.pausa != null) window.__pausa = !!e.pausa;
     if (e.alegre != null) animoZorro.alegre = !!e.alegre;
     if (e.fallo != null) animoZorro.fallo = +e.fallo || 0;
+    if (e.angulo != null) { g.ang = +e.angulo; g.encaje = null; }   // las fotos del widget «Tu mundo», desde 8 ángulos
     // en grande dentro del hub (Tom): deja de girar solo y vuelven las tarjetas de las islas
     if (e.escenario != null) { ESCENARIO = !!e.escenario; document.documentElement.classList.toggle("escenario", ESCENARIO); if (ESCENARIO) enfoca(null); }
     // el faro apunta a la isla que te necesita hoy (/api/mundo: apunta) y el cielo, el tiempo de hoy

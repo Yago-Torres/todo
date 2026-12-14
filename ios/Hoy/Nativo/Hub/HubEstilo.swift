@@ -27,6 +27,17 @@ enum Hub {
     static let musgo = dinamico(0x5F7F35, 0x93B65E)
     static let aviso = dinamico(0xB4432F, 0xE07A62)
 
+    /// El color de un widget a tu manera (sin elegir, el musgo de siempre).
+    static func acento(_ nombre: String?) -> Color {
+        switch nombre {
+        case "tinta": return texto
+        case "teja": return dinamico(0xC8734A, 0xE0895E)
+        case "cielo": return dinamico(0x3B6E9C, 0x7EB0DB)
+        case "ocre": return dinamico(0xB7862F, 0xE2B45A)
+        default: return musgo
+        }
+    }
+
     /// Las cifras grandes (y el saludo): Big Shoulders Display gruesa; sin ella, la del sistema estrecha y gruesa.
     static func letraCifra(_ tam: CGFloat) -> Font {
         Letras.lista("Big Shoulders Display")

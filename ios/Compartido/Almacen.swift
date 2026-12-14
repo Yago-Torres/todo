@@ -67,6 +67,13 @@ enum Almacen {
     static func guardaFotoMundo(_ datos: Data) { escribe(datos, en: ficheroMundo) }
     static func leeFotoMundo() -> Data? { try? Data(contentsOf: ficheroMundo) }
 
+    /// Las fotos del archipiélago desde 8 ángulos (14/12): el widget pasa de una a otra y parece que gira.
+    static let fotosMundo = 8
+    static func guardaFotoMundo(_ datos: Data, angulo: Int) { escribe(datos, en: carpeta.appendingPathComponent("mundo-\(angulo).jpg")) }
+    static func leeFotosMundo() -> [Data] {
+        (0..<fotosMundo).compactMap { try? Data(contentsOf: carpeta.appendingPathComponent("mundo-\($0).jpg")) }
+    }
+
     private static func escribe(_ datos: Data, en url: URL) {
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         // hasta el primer desbloqueo tras reiniciar: el widget y las tareas de fondo leen con la pantalla bloqueada

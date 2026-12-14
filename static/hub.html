@@ -27,16 +27,18 @@
     unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF; }
   :root {
     --pantalla: #FFFFFF; --widget: #F6F6F4; --texto: #0B0B0B; --suave: #6F6F6B; --linea: #E6E6E2;
-    --musgo: #5F7F35; --aviso: #B4432F;
+    --musgo: #5F7F35; --aviso: #B4432F; --teja: #C8734A; --cielo: #3B6E9C; --ocre: #B7862F;
     --hueco: 10px; --relleno: 14px; --margen: 22px; --r-widget: 16px; --r-escena: 26px; --fila: 40px;
     --f-cifra: "Big Shoulders Display", "Arial Narrow", sans-serif;
     --f-texto: "Work Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
     --curva: cubic-bezier(.65, 0, .35, 1);
   }
   @media (prefers-color-scheme: dark) {
-    :root { --pantalla: #0E0E0E; --widget: #161615; --texto: #F2F2EF; --suave: #8E8E89; --linea: #222220; --musgo: #93B65E; --aviso: #E07A62; }
+    :root { --pantalla: #0E0E0E; --widget: #161615; --texto: #F2F2EF; --suave: #8E8E89; --linea: #222220; --musgo: #93B65E; --aviso: #E07A62;
+      --teja: #E0895E; --cielo: #7EB0DB; --ocre: #E2B45A; }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }   /* que el display de una clase (.seccion, .rejilla…) no gane a hidden */
   body { margin: 0; background: var(--pantalla); color: var(--texto); font-family: var(--f-texto); font-size: 15px; line-height: 1.4;
     -webkit-font-smoothing: antialiased; }
   .hub { max-width: 620px; margin: 0 auto; display: grid; gap: calc(var(--hueco) + 6px);
@@ -78,11 +80,19 @@
   .barra.aviso i { background: var(--aviso); }
   .anillo { display: flex; align-items: center; gap: 12px; flex: 1; min-height: 0; }
   .anillo svg { height: 100%; max-height: 120px; aspect-ratio: 1; flex: none; }
-  .anillo circle { fill: none; stroke-width: 10; } .anillo .fondo { stroke: var(--linea); } .anillo .lleno { stroke: var(--musgo); stroke-linecap: round; transition: stroke-dashoffset .8s var(--curva); }
+  .w { --acento: var(--musgo); }
+  .w.color .cifra b { color: var(--acento); }
+  .serie .ref { stroke: var(--suave); stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .grafica .etiq { position: absolute; right: 0; font-size: 10px; color: var(--suave); transform: translateY(-100%); }
+  .creador-ref { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .creador-ref input, .paso > input { font: 500 15px var(--f-texto); color: var(--texto); background: var(--widget); border: 0; border-radius: 12px; min-height: 40px; padding: 0 12px; }
+  .creador-ref input { width: 110px; }
+  #c-previa { margin: 6px 0 14px; }
+  .anillo circle { fill: none; stroke-width: 10; } .anillo .fondo { stroke: var(--linea); } .anillo .lleno { stroke: var(--acento); stroke-linecap: round; transition: stroke-dashoffset .8s var(--curva); }
   .calor { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 2px; }
   .calor i { border-radius: 2px; background: var(--linea); min-width: 0; }
-  .calor i[data-n="1"] { background: color-mix(in srgb, var(--musgo) 35%, var(--linea)); } .calor i[data-n="2"] { background: color-mix(in srgb, var(--musgo) 60%, var(--linea)); }
-  .calor i[data-n="3"] { background: color-mix(in srgb, var(--musgo) 80%, var(--linea)); } .calor i[data-n="4"] { background: var(--musgo); }
+  .calor i[data-n="1"] { background: color-mix(in srgb, var(--acento) 35%, var(--linea)); } .calor i[data-n="2"] { background: color-mix(in srgb, var(--acento) 60%, var(--linea)); }
+  .calor i[data-n="3"] { background: color-mix(in srgb, var(--acento) 80%, var(--linea)); } .calor i[data-n="4"] { background: var(--acento); }
   .lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; flex: 1; min-height: 0; overflow: hidden; align-content: start; }
   .lista li { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; }
   .lista li span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .lista li small { flex: none; color: var(--suave); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -139,12 +149,22 @@
   <div class="paso"><span>Dato</span><div class="chips" id="c-dato"></div></div>
   <div class="paso"><span>Gráfica</span><div class="chips" id="c-graf"></div></div>
   <div class="paso" id="p-periodo"><span>Periodo</span><div class="chips" id="c-per"></div></div>
+  <div class="paso" id="p-estilo"><span>Estilo</span><div class="chips" id="c-estilo"></div></div>
+  <div class="paso"><span>Color</span><div class="chips" id="c-color"></div></div>
+  <div class="paso"><span>Nombre</span><input id="c-nombre" type="text" maxlength="40" autocomplete="off"></div>
+  <div class="paso" id="p-ref"><span>Líneas de referencia</span><div class="creador-ref"><input id="c-obj" inputmode="decimal" placeholder="tu objetivo" aria-label="Tu objetivo"><span id="c-obj-u" class="et"></span><div class="chips" id="c-media"></div></div></div>
+  <div class="paso"><span>Así se verá</span><div class="rejilla" id="c-previa" style="grid-auto-rows: 36px"></div></div>
   <div class="pie-dialogo"><button class="btn" id="c-quitar" type="button">Quitar</button><span style="flex:1"></span><button class="btn" id="c-cancelar" type="button">Cancelar</button><button class="btn pri" id="c-ok" type="button">Añadir</button></div>
 </dialog>
 <script>
 (() => {
   const COLS = 8, CLAVE = "hubWidgets";
-  const GRAFICAS = {cifra: "Cifra", linea: "Línea", barras: "Barras", anillo: "Anillo", calor: "Calor", lista: "Lista"};
+  const GRAFICAS = {cifra: "Cifra", linea: "Línea", area: "Área", puntos: "Puntos", barras: "Barras", anillo: "Anillo", calor: "Calor", lista: "Lista"};
+  const COLORES = [["", "El de siempre"], ["musgo", "Musgo"], ["tinta", "Tinta"], ["teja", "Teja"], ["cielo", "Cielo"], ["ocre", "Ocre"]];
+  const varColor = c => c === "tinta" ? "var(--texto)" : c ? `var(--${c})` : "var(--musgo)";
+  const DE_SERIE = ["linea", "area", "puntos", "barras"];
+  // las gráficas de un dato: las del catálogo y, donde hay línea, también área y puntos
+  const graficasDe = c => c.graficas.flatMap(g => g === "linea" ? ["linea", "area", "puntos"] : [g]);
   const PERIODOS = {hoy: "Hoy", semana: "Semana", mes: "Mes", anio: "Año"};
   const INICIALES = [
     {dato: "habitos.dia", grafica: "anillo", periodo: "hoy", x: 0, y: 0, w: 4, h: 3},
@@ -218,9 +238,21 @@
   const unidad = dato => { const u = info(dato).u; return u === "min" ? "" : u === "%" ? "%" : u; };
   const nombrePeriodo = p => ({hoy: "hoy", semana: "7 días", mes: "30 días", anio: "1 año"})[p];
 
+  // el trazo por los puntos: rectas o una curva suave (Catmull-Rom → Bézier)
+  function camino(pts, suave) {
+    if (!pts.length) return "";
+    let d = `M${pts[0][0].toFixed(2)},${pts[0][1].toFixed(2)}`;
+    for (let i = 1; i < pts.length; i++) {
+      const [bx, by] = pts[i];
+      if (!suave) { d += ` L${bx.toFixed(2)},${by.toFixed(2)}`; continue; }
+      const [ax, ay] = pts[i - 1], [px, py] = pts[Math.max(0, i - 2)], [nx, ny] = pts[Math.min(pts.length - 1, i + 1)];
+      d += ` C${(ax + (bx - px) / 6).toFixed(2)},${(ay + (by - py) / 6).toFixed(2)} ${(bx - (nx - ax) / 6).toFixed(2)},${(by - (ny - ay) / 6).toFixed(2)} ${bx.toFixed(2)},${by.toFixed(2)}`;
+    }
+    return d;
+  }
   function grafica(w) {
     const c = info(w.dato), s = series[w.dato] || {}, val = valor(w.dato, w.periodo), ps = puntos(w.dato, w.periodo);
-    const cab = `<div class="fila"><span class="et">${esc(c.n)}</span><span class="et">${esc(c.tipo === "reparto" ? "" : nombrePeriodo(w.periodo))}</span></div>`;
+    const cab = `<div class="fila"><span class="et">${esc(w.titulo || c.n)}</span><span class="et">${esc(c.tipo === "reparto" ? "" : nombrePeriodo(w.periodo))}</span></div>`;
     const cifra = (peq) => `<span class="cifra${peq ? " peq" : ""}"><b>${esc(texto(w.dato, val))}</b><small>${esc(unidad(w.dato))}</small></span>`;
     if (w.grafica === "lista") {
       const partes = s.partes || [], max = Math.max(1, ...partes.map(p => p.v || 0));
@@ -241,18 +273,31 @@
       const max = Math.max(1, ...v.map(x => x || 0));
       return `${cab}<div class="calor">${v.map(x => `<i data-n="${x ? Math.min(4, Math.ceil(x / max * 4)) : 0}"></i>`).join("")}</div>`;
     }
-    if (w.grafica === "linea" || w.grafica === "barras") {
+    if (DE_SERIE.includes(w.grafica)) {
       const n = ps.map(x => x ?? null), vals = n.filter(x => x != null);
-      let svg = "";
-      if (vals.length > 1 && w.grafica === "linea") {
-        const lo = Math.min(...vals), hi = Math.max(...vals), r = hi - lo || 1;
-        const pts = n.map((x, i) => x == null ? null : `${(i / (n.length - 1) * 100).toFixed(2)},${(96 - (x - lo) / r * 92).toFixed(2)}`).filter(Boolean).join(" ");
-        svg = `<svg class="linea" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="${pts}"/></svg>`;
-      } else if (vals.length && w.grafica === "barras") {
-        const hi = Math.max(...vals) || 1, bw = 100 / n.length;
-        svg = `<svg class="barras" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${n.map((x, i) => x ? `<rect class="${i === n.length - 1 ? "hoy" : ""}" x="${(i * bw + bw * .15).toFixed(2)}" width="${(bw * .7).toFixed(2)}" y="${(100 - x / hi * 100).toFixed(2)}" height="${(x / hi * 100).toFixed(2)}" rx="1"/>` : "").join("")}</svg>`;
+      const media = w.media && vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
+      const refs = [w.objetivo, media].filter(x => x != null);
+      let svg = "", etiq = "";
+      if (vals.length) {
+        const barras = w.grafica === "barras", lo = barras ? 0 : Math.min(...vals, ...refs), hi = Math.max(...vals, ...refs) * (barras ? 1.05 : 1) || 1;
+        const Y = v => 96 - (v - lo) / ((hi - lo) || 1) * 92, X = i => n.length < 2 ? 50 : i / (n.length - 1) * 100;
+        let cuerpo = "";
+        if (barras) {
+          const bw = 100 / n.length, f = {fina: .32, gruesa: .86}[w.grosor] || .6;
+          cuerpo = n.map((x, i) => x ? `<rect x="${(i * bw + bw * (1 - f) / 2).toFixed(2)}" width="${(bw * f).toFixed(2)}" y="${Y(x).toFixed(2)}" height="${(100 - Y(x)).toFixed(2)}" rx="1" fill="var(--acento)" opacity="${i === n.length - 1 ? 1 : .55}"/>` : "").join("");
+        } else {
+          const pts = n.map((x, i) => x == null ? null : [X(i), Y(x)]).filter(Boolean), d = camino(pts, w.suave);
+          if (w.grafica === "area" && pts.length > 1) cuerpo += `<path d="${d} L${pts.at(-1)[0].toFixed(2)},100 L${pts[0][0].toFixed(2)},100 Z" fill="var(--acento)" opacity=".18"/>`;
+          if (w.grafica !== "puntos" && pts.length > 1) cuerpo += `<path d="${d}" fill="none" stroke="var(--acento)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+          if (w.grafica === "puntos" || n.length <= 31) cuerpo += pts.map(([x, y]) => `<path d="M${x.toFixed(2)} ${y.toFixed(2)}h0" stroke="var(--acento)" stroke-width="${w.grafica === "puntos" ? 7 : 4}" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`).join("");
+        }
+        const linea = (v, nombre, raya) => { etiq += `<span class="etiq" style="top:${Y(v).toFixed(1)}%">${nombre}</span>`;
+          return `<line class="ref" x1="0" x2="100" y1="${Y(v).toFixed(2)}" y2="${Y(v).toFixed(2)}" stroke-dasharray="${raya}"/>`; };
+        if (w.objetivo != null) cuerpo += linea(w.objetivo, "objetivo", "6 4");
+        if (media != null) cuerpo += linea(media, "media", "2 3");
+        svg = `<svg class="serie" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${cuerpo}</svg>`;
       }
-      return `${cab}${cifra(true)}<div class="grafica">${svg || `<span class="et">sin datos en ${nombrePeriodo(w.periodo)}</span>`}</div>`;
+      return `${cab}${cifra(true)}<div class="grafica">${svg ? svg + etiq : `<span class="et">sin datos en ${nombrePeriodo(w.periodo)}</span>`}</div>`;
     }
     // cifra: con su barra si hay meta (el presupuesto, los 10.000 pasos…)
     const meta = s.meta && (w.periodo === "hoy" || c.agg !== "suma" || c.tipo === "reparto" || w.dato === "gastos.dia") ? s.meta : null;
@@ -266,7 +311,7 @@
   // ---------- pintar ----------
   const rej = document.getElementById("rejilla");
   const htmlWidget = (w, asa) => { const c = info(w.dato);
-    return `<a class="w" href="${esc(c.ruta)}" data-id="${w.id}" style="grid-column:${w.x + 1} / span ${w.w};grid-row:${w.y + 1} / span ${w.h}" aria-label="${esc(c.n)}, ${esc(GRAFICAS[w.grafica])}">${grafica(w)}${asa ? `<span class="asa" aria-hidden="true"></span>` : ""}</a>`; };
+    return `<a class="w${w.color ? " color" : ""}" href="${esc(c.ruta)}" data-id="${w.id}" style="grid-column:${w.x + 1} / span ${w.w};grid-row:${w.y + 1} / span ${w.h};--acento:${varColor(w.color)}" aria-label="${esc(w.titulo || c.n)}, ${esc(GRAFICAS[w.grafica])}">${grafica(w)}${asa ? `<span class="asa" aria-hidden="true"></span>` : ""}</a>`; };
   function pinta() {
     rej.innerHTML = widgets.length ? widgets.map(w => htmlWidget(w, true)).join("") + `<div class="sombra" id="sombra"></div>` : `<p class="vacia">Sin widgets. Toca «Editar» y luego «Añadir».</p>`;
     pintaSeccion();
@@ -385,11 +430,35 @@
     const secs = [...new Set(catalogo.map(c => c.sec))], c = info(borrador.dato);
     chips(document.getElementById("c-sec"), secs.map(s => [s, s]), borrador.sec, s => { borrador.sec = s; const p = catalogo.find(x => x.sec === s); borrador.dato = p.id; arregla(); pintaCreador(); });
     chips(document.getElementById("c-dato"), catalogo.filter(x => x.sec === borrador.sec).map(x => [x.id, x.n]), borrador.dato, d => { borrador.dato = d; arregla(); pintaCreador(); });
-    chips(document.getElementById("c-graf"), c.graficas.map(g => [g, GRAFICAS[g]]), borrador.grafica, g => { borrador.grafica = g; pintaCreador(); });
+    chips(document.getElementById("c-graf"), graficasDe(c).map(g => [g, GRAFICAS[g]]), borrador.grafica, g => { borrador.grafica = g; pintaCreador(); });
     document.getElementById("p-periodo").hidden = c.tipo === "reparto";
     chips(document.getElementById("c-per"), Object.entries(PERIODOS), borrador.periodo, p => { borrador.periodo = p; pintaCreador(); });
+    const estilos = ["linea", "area", "puntos"].includes(borrador.grafica) ? [["recta", "Recta"], ["suave", "Suave"]] : borrador.grafica === "barras" ? [["fina", "Finas"], ["media", "Medias"], ["gruesa", "Gruesas"]] : [];
+    document.getElementById("p-estilo").hidden = !estilos.length;
+    chips(document.getElementById("c-estilo"), estilos, borrador.grafica === "barras" ? (borrador.grosor || "media") : (borrador.suave ? "suave" : "recta"),
+      v => { if (borrador.grafica === "barras") borrador.grosor = v === "media" ? undefined : v; else borrador.suave = v === "suave" || undefined; pintaCreador(); });
+    chips(document.getElementById("c-color"), COLORES, borrador.color || "", v => { borrador.color = v || undefined; pintaCreador(); });
+    document.querySelectorAll("#c-color button").forEach(b => { b.style.boxShadow = `inset 0 0 0 2px ${varColor(b.dataset.v)}`; });
+    const nombre = document.getElementById("c-nombre"); nombre.placeholder = c.n;
+    if (document.activeElement !== nombre) nombre.value = borrador.titulo || "";
+    document.getElementById("p-ref").hidden = !DE_SERIE.includes(borrador.grafica);
+    const obj = document.getElementById("c-obj"), u = c.u === "min" ? "horas" : c.u;
+    document.getElementById("c-obj-u").textContent = u;
+    if (document.activeElement !== obj) obj.value = borrador.objetivo == null ? "" : String(c.u === "min" ? +(borrador.objetivo / 60).toFixed(2) : borrador.objetivo).replace(".", ",");
+    chips(document.getElementById("c-media"), [["si", "Línea de tu media"]], borrador.media ? "si" : "", () => { borrador.media = !borrador.media || undefined; pintaCreador(); });
+    // la vista previa, con los datos de verdad (si aún no están, se piden)
+    const previa = {...borrador, id: "previa", x: 0, y: 0, w: 8, h: 4};
+    document.getElementById("c-previa").innerHTML = htmlWidget(previa, false);
+    if (!series[borrador.dato]) fetch(`/api/series?datos=${encodeURIComponent(borrador.dato)}`, {credentials: "same-origin"}).then(r => r.ok ? r.json() : null)
+      .then(x => { if (x) { Object.assign(series, x.datos); if (dlg.open) pintaCreador(); } }).catch(() => {});
   }
-  function arregla() { const c = info(borrador.dato); if (!c.graficas.includes(borrador.grafica)) borrador.grafica = c.graficas[0]; }
+  document.getElementById("c-nombre").addEventListener("input", e => { borrador.titulo = e.target.value.trim() || undefined; pintaCreador(); });
+  document.getElementById("c-obj").addEventListener("input", e => {
+    const c = info(borrador.dato), x = parseFloat(e.target.value.replace(",", "."));
+    borrador.objetivo = isNaN(x) ? undefined : c.u === "min" ? x * 60 : x; pintaCreador();
+  });
+  document.getElementById("c-previa").addEventListener("click", e => e.preventDefault());
+  function arregla() { const c = info(borrador.dato), gs = graficasDe(c); if (!gs.includes(borrador.grafica)) borrador.grafica = gs[0]; borrador.objetivo = undefined; }
   function abreCreador(w) {
     if (!catalogo.length) return;
     editandoW = w || null;
@@ -403,9 +472,10 @@
   document.getElementById("c-cancelar").onclick = () => dlg.close();
   document.getElementById("c-quitar").onclick = () => { widgets = widgets.filter(x => x !== editandoW); asienta(null); guarda(); pinta(); dlg.close(); };
   document.getElementById("c-ok").onclick = async () => {
-    const {dato, grafica, periodo} = borrador;
-    if (editandoW) Object.assign(editandoW, {dato, grafica, periodo});
-    else { const y = widgets.reduce((m, w) => Math.max(m, w.y + w.h), 0); widgets.push({id: id(), dato, grafica, periodo, x: 0, y, w: 4, h: 3}); }
+    const {dato, grafica, periodo, titulo, color, suave, grosor, objetivo, media} = borrador, a_tu_manera = {titulo, color, suave, grosor, objetivo, media};
+    for (const k of Object.keys(a_tu_manera)) if (a_tu_manera[k] === undefined || a_tu_manera[k] === "") delete a_tu_manera[k];
+    if (editandoW) { for (const k of ["titulo", "color", "suave", "grosor", "objetivo", "media"]) delete editandoW[k]; Object.assign(editandoW, {dato, grafica, periodo, ...a_tu_manera}); }
+    else { const y = widgets.reduce((m, w) => Math.max(m, w.y + w.h), 0); widgets.push({id: id(), dato, grafica, periodo, ...a_tu_manera, x: 0, y, w: 4, h: 3}); }
     guarda(); dlg.close(); await trae(); pinta();
   };
   document.getElementById("nuevo").onclick = () => abreCreador(null);

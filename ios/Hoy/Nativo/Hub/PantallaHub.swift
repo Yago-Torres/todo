@@ -144,7 +144,8 @@ struct PantallaHub: View {
         let activo = gesto?.id == w.id
         let desliz = activo && gesto?.ensancha == false ? (gesto?.desliz ?? .zero) : .zero
         return WidgetHubVista(hub: hub, widget: w, alto: alto)
-            .frame(width: ancho, height: alto)
+            .frame(width: ancho, height: alto, alignment: .top)
+            .clipped()   // nada se sale de su sitio (una lista larga se montaba sobre los vecinos)
             .overlay(alignment: .bottomTrailing) {
                 if editando { asa(w, celda: celda) }
             }

@@ -64,14 +64,24 @@ final class Mundo: NSObject, WKScriptMessageHandler {
         envia()
     }
 
-    /// Una foto pequeña del escenario para el widget «Tu mundo» (al estar listo y al salir del hub).
+    private var haciendoFotos = false
+
+    /// Las fotos del escenario para el widget «Tu mundo»: el archipiélago desde 8 ángulos (el widget pasa de una a otra
+    /// cada 5 minutos y parece que gira). Solo con el escenario en pequeño y a la vista.
     func foto() {
-        guard listo, vista.window != nil, vista.bounds.width > 0 else { return }
-        let c = WKSnapshotConfiguration()
-        c.snapshotWidth = 400
-        vista.takeSnapshot(with: c) { imagen, _ in
-            guard let png = imagen?.pngData() else { return }
-            Almacen.guardaFotoMundo(png)
+        guard listo, !haciendoFotos, vista.window != nil, vista.bounds.width > 0, !vista.isUserInteractionEnabled else { return }
+        haciendoFotos = true
+        Task { @MainActor in
+            defer { haciendoFotos = false }
+            let c = WKSnapshotConfiguration()
+            c.snapshotWidth = 360
+            for k in 0..<Almacen.fotosMundo {
+                _ = try? await vista.evaluateJavaScript("window.mundo && window.mundo.estado({angulo: \(Double.pi / 4 + Double(k) * 2 * Double.pi / Double(Almacen.fotosMundo))})")
+                try? await Task.sleep(for: .milliseconds(350))
+                guard vista.window != nil, let imagen = try? await vista.takeSnapshot(configuration: c),
+                      let jpg = imagen.jpegData(compressionQuality: 0.8) else { return }
+                Almacen.guardaFotoMundo(jpg, angulo: k)
+            }
             WidgetCenter.shared.reloadTimelines(ofKind: "TomMundo")
         }
     }

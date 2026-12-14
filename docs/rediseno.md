@@ -106,3 +106,17 @@ Eligió las cuatro ideas y una quinta:
 - **El archipiélago en grande**: en Tom, tocar el escenario lo agranda en su sitio (70 % de la pantalla), deja de girar
   solo y se puede tocar (`Mundo.grande`, `estado({escenario})`); tocar una isla dos veces abre su sección.
 
+## 14/12 — Widgets a tu manera y «Tu mundo» que gira
+
+- **A tu manera** (Yago: «quiero ver sueño la gráfica que sea así»): cada widget guarda, además de dato, gráfica y
+  periodo, `titulo`, `color` (musgo, tinta, teja, cielo, ocre), `suave` (línea, área y puntos en curva), `grosor`
+  (barras finas, medias o gruesas), `objetivo` (línea fija, en la unidad del dato; el sueño se escribe en horas) y
+  `media` (línea con la media del periodo). Gráficas nuevas: área y puntos, donde el dato admite línea. El creador
+  enseña una vista previa con los datos de verdad. Todo opcional: los widgets de antes se leen igual.
+- **Los huecos** (captura de Yago): en Tom, una lista con más filas de las que cabían hacía crecer el widget y se
+  montaba sobre los de al lado. Ahora solo enseña las que caben y cada widget va recortado a su sitio.
+- **Web**: `[hidden]` ganaba al `display` de `.seccion` y `.rejilla`; asomaba la cabecera vacía «Isla / Sección».
+- **«Tu mundo» gira**: iOS no deja animar un widget sin parar. Tom hace 8 fotos del archipiélago desde ángulos
+  distintos al abrir el hub (`estado({angulo})`, `Almacen.guardaFotoMundo(_:angulo:)`) y el widget pasa a la siguiente
+  cada 5 minutos con un fundido: una vuelta cada 40 minutos.
+
