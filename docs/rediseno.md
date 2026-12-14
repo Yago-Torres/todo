@@ -130,4 +130,9 @@ Eligió las cuatro ideas y una quinta:
 - **Menú de secciones en el hub web** (Yago: «la navegación no puede ser solo la isla»): `nav.lado`, a la izquierda y
   fijo desde 1000 px (Hoy, Hábitos, Pendientes, Entreno, Carrera, Salud, Gastos, Inversión, Calendario, Docs y Ajustes
   abajo); en el móvil, una fila de botones que se desliza bajo el saludo.
+- **Todas las secciones de la web, como el hub** (Yago: «en el resto aparece la barra de abajo… no sale la isla»): el
+  menú lateral y la isla arriba los pone calma.js en cada página (ver «Menú lateral e isla de cada sección» en
+  `~/estilo/README.md`). El hub tiene el suyo (`nav.lado`) con las mismas secciones. El resto de cada página sigue con
+  su diseño Calma.
+- **Tom, calendario de calor como el de la web** (`CalorHub` en `HubWidgets.swift`; `SerieDato.libre`).
 

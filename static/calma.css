@@ -256,6 +256,42 @@ nav.c-dock { position: fixed; z-index: 150; left: 50%; transform: translateX(-50
 /* hueco para la barra dentro de .app: también vale en las páginas de una pantalla (comida, hábitos) */
 body:has(nav.c-dock) .app { padding-bottom: calc(100px + env(safe-area-inset-bottom, 0px)) !important; }
 body:has(nav.c-dock):not(:has(.app)) { padding-bottom: calc(108px + env(safe-area-inset-bottom, 0px)) !important; }
+.c-solo-lado { display: none !important; }
+/* En el PC la barra de abajo es un menú lateral fijo, el mismo que el del hub (static/hub.html, nav.lado). :root:root
+   gana a las carcasas (html[data-aparato] nav.c-dock), que solo visten la barra del móvil */
+@media (min-width: 1000px) {
+  body:has(nav.c-dock) { padding-left: 232px !important; }
+  body:has(nav.c-dock) .app, body:has(nav.c-dock):not(:has(.app)) { padding-bottom: 32px !important; }
+  :root:root nav.c-dock { left: 0; right: auto; top: 0; bottom: 0; transform: none; width: 232px; height: auto; margin: 0; padding: 22px 14px;
+    display: flex; flex-direction: column; gap: 2px; overflow-y: auto; border: 0; outline: 0; border-radius: 0; box-shadow: none;
+    border-right: 1px solid var(--linea); background: var(--fondo); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  :root:root nav.c-dock .c-goo { display: none; }
+  :root:root nav.c-dock a { height: 42px; flex: none; display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 0 12px;
+    border-radius: 12px; border: 0; background: none; box-shadow: none; color: var(--texto); font-size: 15px; font-weight: 500; line-height: 1; letter-spacing: 0;
+    text-transform: none; white-space: nowrap; }
+  :root:root nav.c-dock a::before, :root:root nav.c-dock a::after { display: none; }
+  :root:root nav.c-dock a:hover { background: var(--carta); }
+  :root:root nav.c-dock a[aria-current="page"] { background: var(--carta); font-weight: 600; color: var(--texto); }
+  :root:root nav.c-dock svg { width: 20px; height: 20px; transform: none; color: var(--suave); }
+  :root:root nav.c-dock a[aria-current="page"] svg { color: var(--acento); transform: none; }
+  :root:root nav.c-dock .c-solo-lado { display: flex !important; }
+  :root:root nav.c-dock .c-marca { margin-bottom: 14px; font-size: 22px; font-weight: 800; }
+  :root:root nav.c-dock .c-marca:hover { background: none; }
+  :root:root nav.c-dock .c-marca img { width: 28px; height: 28px; }
+  :root:root nav.c-dock .c-ajustes { margin-top: auto; }
+}
+/* la isla de la sección, arriba (calma.js → islaArriba) y, al tocarla, a pantalla completa */
+.c-isla { position: relative; height: clamp(170px, 26vh, 260px); margin: 12px 12px 0; max-width: 1400px; border-radius: 22px; overflow: hidden; cursor: pointer;
+  background: color-mix(in srgb, var(--carta) 70%, transparent); }
+.c-isla iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; pointer-events: none; }
+.c-isla::after { content: ""; position: absolute; inset: 0; }   /* el toque es de la caja: la isla en franja no los recibe */
+.c-isla:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.c-isla-grande { position: fixed; inset: 0; z-index: 400; background: var(--fondo); animation: c-isla-entra .35s ease; }
+.c-isla-grande iframe { width: 100%; height: 100%; border: 0; }
+.c-isla-grande button { position: absolute; top: calc(14px + env(safe-area-inset-top, 0px)); right: 14px; width: 44px; height: 44px; border-radius: 50%;
+  border: 0; background: var(--carta); color: var(--texto); font-size: 18px; cursor: pointer; }
+@keyframes c-isla-entra { from { opacity: 0; transform: scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .c-isla-grande { animation: none; } }
 
 /* borde que sigue al dedo: class="c-foco" en una tarjeta (calma.js pone --x/--y) */
 .c-foco { position: relative; }

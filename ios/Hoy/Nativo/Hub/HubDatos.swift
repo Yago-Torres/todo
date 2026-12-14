@@ -28,6 +28,7 @@ struct SerieDato: Codable {
     var atrasadas: Int?
     var partes: [ParteSerie]?
     var error: Bool?
+    var libre: [Int]?   // hábitos: 1 el día que no le tocaba (ya hecho en su semana o su mes, descanso, comodín…)
 }
 
 struct RespuestaSeries: Codable {

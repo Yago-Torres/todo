@@ -120,25 +120,7 @@ struct WidgetHubVista: View {
     }
 
     private var calor: some View {
-        let v = Array((serie?.v ?? []).suffix(widget.periodo == "anio" ? 364 : widget.periodo == "mes" ? 35 : 7))
-        let maximo = max(1, v.compactMap { $0 }.max() ?? 1)
-        let semanas = max(1, Int((Double(v.count) / 7).rounded(.up)))
-        return GeometryReader { geo in
-            let lado = max(2, min((geo.size.width - CGFloat(semanas - 1) * 2) / CGFloat(semanas), (geo.size.height - 12) / 7))
-            HStack(alignment: .top, spacing: 2) {
-                ForEach(0..<semanas, id: \.self) { s in
-                    VStack(spacing: 2) {
-                        ForEach(0..<7, id: \.self) { d in
-                            let i = s * 7 + d
-                            let x = i < v.count ? (v[i] ?? 0) : 0
-                            RoundedRectangle(cornerRadius: 2)
-                                .fill(x > 0 ? acento.opacity(0.3 + 0.7 * min(1, x / maximo)) : Hub.linea)
-                                .frame(width: lado, height: lado)
-                        }
-                    }
-                }
-            }
-        }
+        CalorHub(serie: serie, periodo: widget.periodo, color: acento, alto: alto)
     }
 
     private var lista: some View {
@@ -530,5 +512,136 @@ struct GraficaHub: View {
             p.closeSubpath()
         }
         return p
+    }
+}
+
+
+/// El calendario de calor, como en la web (static/hub.html, calor()): llena su widget. 7 y 30 días, un calendario
+/// (columnas de lunes a domingo, una fila por semana, con el número del día si cabe); un año, como GitHub (una columna
+/// por semana, filas de lunes a domingo). Hecho en su color, en claro lo que no tocaba, en gris lo que faltó; hoy con
+/// borde; muy tenue, antes de que existiera el hábito.
+struct CalorHub: View {
+    let serie: SerieDato?
+    let periodo: String
+    let color: Color
+    let alto: CGFloat
+
+    private static let dias = ["L", "M", "X", "J", "V", "S", "D"]
+    private static let meses = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+    private struct Casilla { let fila: Int; let col: Int; let v: Double; let libre: Bool; let antes: Bool; let hoy: Bool; let fecha: Date }
+
+    var body: some View {
+        let n = periodo == "anio" ? 365 : periodo == "mes" ? 30 : 7
+        let v = Array((serie?.v ?? []).suffix(n)).map { $0 ?? 0 }
+        let lib = Array((serie?.libre ?? []).suffix(n))
+        let maximo = max(1, v.max() ?? 1)
+        let cal = Calendar(identifier: .gregorian)
+        let hoy = cal.startOfDay(for: .now)
+        let fecha = { (i: Int) in cal.date(byAdding: .day, value: i - (v.count - 1), to: hoy) ?? hoy }
+        let filaDe = { (d: Date) in (cal.component(.weekday, from: d) + 5) % 7 }   // lunes = 0
+        let ini = v.isEmpty ? 0 : filaDe(fecha(0))
+        let semanas = max(1, (ini + v.count + 6) / 7)
+        let primero = v.indices.first { v[$0] > 0 || (lib.indices.contains($0) && lib[$0] == 1) } ?? 0
+        let empieza = serie?.libre != nil ? primero : 0
+        let casillas: [Casilla] = v.indices.map { i in
+            let k = ini + i
+            let l = lib.indices.contains(i) && lib[i] == 1
+            return Casilla(fila: k % 7, col: k / 7, v: v[i], libre: v[i] == 0 && l, antes: v[i] == 0 && !l && i < empieza,
+                           hoy: i == v.count - 1, fecha: fecha(i))
+        }
+        let anio = periodo == "anio"
+        VStack(alignment: .leading, spacing: 6) {
+            GeometryReader { geo in
+                let cab: CGFloat = 12, hueco: CGFloat = anio ? 2 : 3, izq: CGFloat = anio ? 12 : 0
+                let columnas = anio ? semanas : 7, filas = anio ? 7 : semanas
+                let ancho = (geo.size.width - izq - CGFloat(columnas - 1) * hueco) / CGFloat(columnas)
+                let altoC = (geo.size.height - cab - hueco - CGFloat(filas - 1) * hueco) / CGFloat(filas)
+                let conNumero = !anio && altoC >= 15 && ancho >= 18
+                ZStack(alignment: .topLeading) {
+                    if anio {
+                        ForEach([0, 2, 4, 6], id: \.self) { f in
+                            let yf: CGFloat = cab + hueco + CGFloat(f) * (altoC + hueco) + altoC / 2
+                            Text(Self.dias[f]).font(Hub.letra(9, relativo: .caption2)).foregroundStyle(Hub.suave)
+                                .position(x: 4, y: yf)
+                        }
+                        ForEach(Self.inicioDeMes(casillas, semanas: semanas), id: \.col) { c in
+                            let xm: CGFloat = izq + CGFloat(c.col) * (ancho + hueco)
+                            Text(Self.meses[cal.component(.month, from: c.fecha) - 1]).font(Hub.letra(9, relativo: .caption2)).foregroundStyle(Hub.suave)
+                                .fixedSize()
+                                .offset(x: xm)
+                        }
+                    } else {
+                        ForEach(0..<7, id: \.self) { f in
+                            let xd: CGFloat = CGFloat(f) * (ancho + hueco)
+                            Text(Self.dias[f]).font(Hub.letra(10, relativo: .caption2)).foregroundStyle(Hub.suave)
+                                .frame(width: max(1, ancho)).offset(x: xd)
+                        }
+                    }
+                    ForEach(casillas.indices, id: \.self) { i in
+                        let c: Casilla = casillas[i]
+                        let a: Int = anio ? c.col : c.fila
+                        let b: Int = anio ? c.fila : c.col
+                        let x: CGFloat = izq + CGFloat(a) * (ancho + hueco)
+                        let y: CGFloat = cab + hueco + CGFloat(b) * (altoC + hueco)
+                        casillaVista(c, anio: anio, conNumero: conNumero, maximo: maximo)
+                            .frame(width: max(1, ancho), height: max(1, altoC))
+                            .offset(x: x, y: y)
+                    }
+                }
+            }
+            if serie?.libre != nil && alto >= 150 {
+                HStack(spacing: 10) {
+                    leyenda(color, "hecho"); leyenda(color.opacity(0.25), "no tocaba"); leyenda(Hub.linea, "sin hacer")
+                }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(resumen(casillas))
+    }
+
+    private func casillaVista(_ c: Casilla, anio: Bool, conNumero: Bool, maximo: Double) -> some View {
+        let radio: CGFloat = anio ? 2 : 4
+        let fuerza: Double = 0.35 + 0.65 * min(1, c.v / maximo)
+        let fondo: Color = c.v > 0 ? color.opacity(fuerza) : (c.libre ? color.opacity(0.25) : Hub.linea)
+        let cal = Calendar(identifier: .gregorian)
+        let dia: Int = cal.component(.day, from: c.fecha)
+        let mes: String = Self.meses[cal.component(.month, from: c.fecha) - 1]
+        let texto: String = dia == 1 ? "1 " + mes : String(dia)
+        let lleno: Bool = c.v > 0 && c.v >= maximo
+        return RoundedRectangle(cornerRadius: radio, style: .continuous)
+            .fill(fondo)
+            .opacity(c.antes ? 0.35 : 1)
+            .overlay {
+                if c.hoy { RoundedRectangle(cornerRadius: radio, style: .continuous).strokeBorder(Hub.texto, lineWidth: 1.5) }
+            }
+            .overlay(alignment: .topLeading) {
+                if conNumero {
+                    Text(texto)
+                        .font(Hub.letra(10, relativo: .caption2))
+                        .foregroundStyle(lleno ? Hub.widget : Hub.suave)
+                        .lineLimit(1)
+                        .padding(.leading, 4)
+                        .padding(.top, 3)
+                }
+            }
+    }
+
+    private func leyenda(_ c: Color, _ t: String) -> some View {
+        HStack(spacing: 4) {
+            RoundedRectangle(cornerRadius: 2).fill(c).frame(width: 9, height: 9)
+            Text(t).font(Hub.letra(11, relativo: .caption2)).foregroundStyle(Hub.suave).lineLimit(1)
+        }
+    }
+
+    /// Las columnas (lunes) donde empieza un mes: ahí va su nombre, arriba.
+    private static func inicioDeMes(_ cs: [Casilla], semanas: Int) -> [Casilla] {
+        let cal = Calendar(identifier: .gregorian)
+        return cs.filter { c in c.fila == 0 && c.col < semanas - 1 && cal.component(.day, from: c.fecha) <= 7 }
+    }
+
+    private func resumen(_ cs: [Casilla]) -> String {
+        let hechos = cs.filter { $0.v > 0 }.count, libres = cs.filter(\.libre).count
+        return "\(hechos) días hechos de \(cs.count)" + (libres > 0 ? ", \(libres) que no tocaban" : "")
     }
 }
