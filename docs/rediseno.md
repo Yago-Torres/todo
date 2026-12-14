@@ -142,4 +142,7 @@ Eligió las cuatro ideas y una quinta:
   todas las páginas (paleta, letras, tarjetas lisas, botones en cápsula). Es el aparato de Yago (su `ajustes.json`;
   copia del de antes en `~/backups/ajustes.json.antes-tierra-*`, era Oficina). Aitana sigue con el suyo.
 - **Tom, calendario de calor como el de la web** (`CalorHub` en `HubWidgets.swift`; `SerieDato.libre`).
+- **Páginas abiertas** (Yago: «la estética de Hoy es mucho mejor… quita el fantasma, que no salgan contenidas»): en el
+  aparato Tierra las secciones pierden la caja, los títulos y las cifras van grandes y Hábitos ya no es una pantalla fija
+  (detalle en «Aparato Tierra» de `~/estilo/README.md`).
 

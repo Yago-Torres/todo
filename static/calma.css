@@ -970,7 +970,7 @@ html[data-aparato="oficina"] .of-gato .of-globo { right: calc(100% + 8px); left:
 
 html[data-aparato="tierra"] {
   --ti-cifra: "Big Shoulders Display", "Arial Narrow", sans-serif;
-  --fondo: #FFFFFF !important; --carta: #F6F6F4 !important; --carta-luz: #F6F6F4 !important; --carta-2: #ECECE8 !important;
+  --fondo: #FFFFFF !important; --carta: #FFFFFF !important; --carta-luz: #FFFFFF !important; --carta-2: #F4F4F1 !important;
   --texto: #0B0B0B !important; --suave: #6F6F6B !important; --tenue: #A3A39E !important; --linea: #E3E3DE !important;
   --acento: #5F7F35 !important; --acento-texto: #FFFFFF !important; --acento-suave: #E8EEDD !important;
   --peligro: #B4432F !important; --peligro-suave: #F6E2DC !important; --aviso: #B7862F !important; --aviso-suave: #F5ECD9 !important;
@@ -984,7 +984,7 @@ html[data-aparato="tierra"] {
   --serie-5: #B4567A !important; --serie-6: #2F7D6B !important; --serie-7: #6A5BB8 !important; --serie-8: #B4432F !important;
 }
 html[data-aparato="tierra"][data-modo="oscuro"] {
-  --fondo: #0E0E0E !important; --carta: #161615 !important; --carta-luz: #161615 !important; --carta-2: #1F1F1D !important;
+  --fondo: #0E0E0E !important; --carta: #0E0E0E !important; --carta-luz: #0E0E0E !important; --carta-2: #191918 !important;
   --texto: #F2F2EF !important; --suave: #8E8E89 !important; --tenue: #5E5E5A !important; --linea: #262624 !important;
   --acento: #93B65E !important; --acento-texto: #14200A !important; --acento-suave: #253019 !important;
   --peligro: #E07A62 !important; --peligro-suave: #3A221C !important; --aviso: #E2B45A !important; --aviso-suave: #382C16 !important;
@@ -1005,13 +1005,11 @@ html[data-aparato="tierra"] .c-carta { background: var(--carta); border: 0; box-
 
 /* ---------- botones en cápsula; el principal, en tinta ---------- */
 html[data-aparato="tierra"] .c-btn { border: 0; border-radius: 999px; background: var(--carta-2); font-weight: 600; }
-html[data-aparato="tierra"] .c-carta .c-btn:not(.pri) { background: var(--fondo); }
 html[data-aparato="tierra"] .c-btn:hover:not(:disabled) { background: var(--linea); }
 html[data-aparato="tierra"] .c-btn.pri { background: var(--texto); border-color: var(--texto); color: var(--fondo); }
 html[data-aparato="tierra"] .c-btn.pri:hover:not(:disabled) { background: var(--texto); filter: none; opacity: .88; }
-html[data-aparato="tierra"] .c-campo { border: 1px solid transparent; background: var(--fondo); border-radius: 12px; }
+html[data-aparato="tierra"] .c-campo { border: 1px solid transparent; background: var(--carta-2); border-radius: 12px; }
 html[data-aparato="tierra"] .c-campo:focus { border-color: var(--acento); }
-html[data-aparato="tierra"] :not(.c-carta) > .c-campo { background: var(--carta); }
 html[data-aparato="tierra"] .c-seg { background: var(--carta-2); border-radius: 999px; }
 html[data-aparato="tierra"] .c-seg button { border-radius: 999px; }
 html[data-aparato="tierra"] .c-seg button[aria-selected="true"], html[data-aparato="tierra"] .c-seg button[aria-current="true"] {
@@ -1020,3 +1018,29 @@ html[data-aparato="tierra"] .c-chip.ok { background: var(--acento-suave); color:
 
 /* ---------- cifras grandes: la letra de las cifras del hub ---------- */
 html[data-aparato="tierra"] .c-gigante, html[data-aparato="tierra"] .c-cifra { font-family: var(--ti-cifra); font-weight: 800; letter-spacing: 0; }
+
+/* =========================== las páginas, abiertas como el hub (Yago, 14/12: «que no salgan como en una
+   pantalla, contenidas», y sin el fantasma) =========================== */
+html[data-aparato="tierra"] #fantasma { display: none !important; }
+/* cada sección deja de ser una caja: su título grande encima y sus piezas (las de --carta-2) como tarjetas */
+html[data-aparato="tierra"] .app .carta.c-carta, html[data-aparato="tierra"] .app .panel {
+  background: none; border: 0; box-shadow: none; border-radius: 0; padding: 0 0 4px; }
+html[data-aparato="tierra"] .app .carta.c-carta > h2, html[data-aparato="tierra"] .app .panel > h2 {
+  font-family: var(--ti-cifra); font-weight: 800; font-size: 28px; line-height: 1; letter-spacing: 0; margin: 0 0 14px; }
+html[data-aparato="tierra"] .app .carta.c-carta > h2 :is(.der, .c-chip, a, em, small, span, button, b),
+html[data-aparato="tierra"] .app .panel > h2 :is(.der, .c-chip, a, em, small, span, button, b) {
+  font-family: var(--fuente); font-size: 13px; font-weight: 500; letter-spacing: 0; line-height: 1.3; }
+html[data-aparato="tierra"] .app .carta.c-carta > h2 .der, html[data-aparato="tierra"] .app .panel > h2 .der { color: var(--suave); }
+html[data-aparato="tierra"] .app { column-gap: 32px; row-gap: 26px; }
+html[data-aparato="tierra"] .app .col { gap: 30px; }
+html[data-aparato="tierra"] .app > header.top { padding-top: 10px; }
+/* las cifras grandes, en la letra de las cifras del hub */
+html[data-aparato="tierra"] :is(.cifra, .total) { font-family: var(--ti-cifra); font-weight: 800; font-size: 56px; letter-spacing: 0; line-height: .95; }
+html[data-aparato="tierra"] .kpi b, html[data-aparato="tierra"] .peso em { font-family: var(--ti-cifra); font-weight: 800; letter-spacing: 0; }
+html[data-aparato="tierra"] .kpi.grande b { font-size: 34px; }
+/* Hábitos era una sola pantalla con paneles que hacían scroll por dentro: ahora la página corre entera */
+html[data-aparato="tierra"] .app:has(#p-habitos) { height: auto; min-height: 0; grid-template-rows: auto auto auto; }
+html[data-aparato="tierra"] .app:has(#p-habitos) .cuerpo { overflow: visible; padding-left: 0; padding-right: 0; }
+
+html[data-aparato="tierra"] #p-mes { min-height: 560px; }   /* el mes tomaba el alto de la pantalla fija; sin ella se aplastaba */
+@media (max-width: 760px) { html[data-aparato="tierra"] #p-mes { min-height: 460px; } }

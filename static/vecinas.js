@@ -59,6 +59,7 @@
     .v-nav { grid-template-columns: 30px minmax(0, 1fr) 30px; gap: 8px; margin: 10px 0 0; }
     .v-lado span { display: none; }
     .v-ant { border-radius: 0 16px 16px 0; } .v-sig { border-radius: 16px 0 0 16px; }
+    .v-puntos { gap: 2px; flex-wrap: nowrap; } .v-puntos a { min-width: 18px; } .v-otra { padding: 0 6px; font-size: 12px; } .v-sep { margin: 0 3px; }
   }
   @media (prefers-reduced-motion: reduce) { .v-lado, .v-punto i { transition: none; } .v-grande { animation: none; } }`;
 
