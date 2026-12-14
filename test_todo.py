@@ -1823,6 +1823,11 @@ def test_series():
     vacio = series.islas(clean({}), hoy, {"todas": lambda: [], "ciclo": lambda: (_d(2026, 11, 30), _d(2026, 12, 20))})
     assert vacio["ruina"]["f"] == 0 and vacio["arbol"]["f"] == 0 and vacio["pendientes"]["f"] == 0
     # el faro: primero una racha en juego; si no, el presupuesto, las atrasadas…
+    # los días que no le tocaban a un hábito salen en «libre» (el calendario de calor los pinta en verde claro)
+    hoy_ = date.today().isoformat()
+    x = series.calcula({"habits": [{"id": "h1", "n": "Aportar"}], "log": {hoy_: ["h1"]}}, ["habito.h1"], hoy_,
+                       libres={"h1": {(date.today() - timedelta(days=1)).isoformat(), hoy_}})["datos"]["habito.h1"]
+    assert x["libre"][-1] == 0 and x["libre"][-2] == 1 and x["v"][-1] == 1, x["libre"][-3:]
     assert series.te_necesita({"pueblo": {}, "pendientes": {"atr": 2}}, [{"n": "Leer", "juego": True, "hecho": False, "racha": 5}])["id"] == "pueblo"
     assert series.te_necesita({"pendientes": {"atr": 2}, "embalse": {"queda": 40}}, [])["motivo"] == "2 tareas atrasadas"
     assert series.te_necesita({"embalse": {"queda": 0}}, [])["id"] == "embalse" and series.te_necesita({}, []) is None

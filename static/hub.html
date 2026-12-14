@@ -89,10 +89,16 @@
   .creador-ref input { width: 110px; }
   #c-previa { margin: 6px 0 14px; }
   .anillo circle { fill: none; stroke-width: 10; } .anillo .fondo { stroke: var(--linea); } .anillo .lleno { stroke: var(--acento); stroke-linecap: round; transition: stroke-dashoffset .8s var(--curva); }
-  .calor { flex: 1; min-height: 0; display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 1fr); gap: 2px; }
-  .calor i { border-radius: 2px; background: var(--linea); min-width: 0; }
-  .calor i[data-n="1"] { background: color-mix(in srgb, var(--acento) 35%, var(--linea)); } .calor i[data-n="2"] { background: color-mix(in srgb, var(--acento) 60%, var(--linea)); }
-  .calor i[data-n="3"] { background: color-mix(in srgb, var(--acento) 80%, var(--linea)); } .calor i[data-n="4"] { background: var(--acento); }
+  /* el calendario de calor, como el de GitHub: una columna por semana, de lunes (arriba) a domingo, casillas cuadradas */
+  .calor { flex: 1; min-height: 0; width: 100%; display: block; }
+  .calor text { font: 500 7px var(--f-texto); fill: var(--suave); }
+  .calor .c { fill: var(--linea); } .calor .hoy { stroke: var(--texto); stroke-width: 1; }
+  .calor .n1 { fill: color-mix(in srgb, var(--acento) 35%, var(--linea)); } .calor .n2 { fill: color-mix(in srgb, var(--acento) 60%, var(--linea)); }
+  .calor .n3 { fill: color-mix(in srgb, var(--acento) 80%, var(--linea)); } .calor .n4 { fill: var(--acento); }
+  .calor .libre { fill: color-mix(in srgb, var(--acento) 28%, var(--widget)); }
+  .calor .antes { opacity: .35; }   /* antes de que existiera el hábito: ni hecho ni fallo */
+  .ley { display: flex; flex-wrap: wrap; column-gap: 10px; font-size: 11px; color: var(--suave); } .ley span { white-space: nowrap; }
+  .ley i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
   .lista { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; flex: 1; min-height: 0; overflow: hidden; align-content: start; }
   .lista li { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; }
   .lista li span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .lista li small { flex: none; color: var(--suave); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -250,6 +256,35 @@
     }
     return d;
   }
+  // el calendario de calor (como GitHub): columnas = semanas, filas = lunes a domingo. Hecho en su color; en claro, los
+  // días que no tocaban (ya hecho en su semana o su mes, descanso, vacaciones, comodín: `libre` de /api/series)
+  const DIAS_SEM = ["L", "M", "X", "J", "V", "S", "D"], MESES_C = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+  function calor(s, periodo) {
+    const n = periodo === "anio" ? 365 : periodo === "mes" ? 30 : 7;
+    const v = (s.v || []).slice(-n), lib = (s.libre || []).slice(-n), max = Math.max(1, ...v.map(x => x || 0));
+    const hoy = new Date(); hoy.setHours(12, 0, 0, 0);
+    const dia = i => new Date(hoy.getTime() - (v.length - 1 - i) * 864e5);
+    const fila = d => (d.getDay() + 6) % 7, ini = fila(dia(0));
+    const anio = periodo === "anio", P = 12, L = 2, izq = 10, arriba = periodo === "semana" ? 0 : 10;
+    const cols = Math.ceil((ini + v.length) / 7);
+    let x = "", meses = "";
+    DIAS_SEM.forEach((d, f) => { if (!anio || f % 2 === 0) x += `<text x="0" y="${arriba + f * P + 7.5}">${d}</text>`; });
+    let mesAntes = -1;
+    const primero = v.findIndex((val, i) => val || lib[i]), empieza = s.libre && primero > 0 ? primero : 0;
+    v.forEach((val, i) => {
+      const d = dia(i), k = ini + i, c = Math.floor(k / 7), f = k % 7;
+      if (arriba && d.getMonth() !== mesAntes && (f === 0 || i === 0) && c < cols - (anio ? 1 : 0)) {
+        meses += `<text x="${izq + c * P}" y="7">${MESES_C[d.getMonth()]}</text>`; mesAntes = d.getMonth();
+      }
+      const estado = val ? "hecho" : lib[i] ? "no tocaba" : i < empieza ? "aún no existía" : i === v.length - 1 ? "aún no" : "sin hacer";
+      const clase = val ? `n${Math.min(4, Math.ceil(val / max * 4))}` : lib[i] ? "libre" : i < empieza ? "antes" : "";
+      const fecha = d.toLocaleDateString("es-ES", {weekday: "short", day: "numeric", month: "short"});
+      x += `<rect class="c ${clase}${i === v.length - 1 ? " hoy" : ""}" x="${izq + c * P}" y="${arriba + f * P}" width="${P - L}" height="${P - L}" rx="2"><title>${fecha}: ${estado}${val > 1 ? ` (${val})` : ""}</title></rect>`;
+    });
+    const ancho = izq + cols * P - L, alto = arriba + 7 * P - L;
+    const ley = s.libre ? `<div class="ley"><span><i style="background:var(--acento)"></i>hecho</span><span><i style="background:color-mix(in srgb, var(--acento) 28%, var(--widget))"></i>no tocaba</span><span><i style="background:var(--linea)"></i>sin hacer</span></div>` : "";
+    return `<svg class="calor" viewBox="0 0 ${ancho} ${alto}" preserveAspectRatio="xMinYMid meet" role="img" aria-label="Calendario de ${n} días">${meses}${x}</svg>${ley}`;
+  }
   function grafica(w) {
     const c = info(w.dato), s = series[w.dato] || {}, val = valor(w.dato, w.periodo), ps = puntos(w.dato, w.periodo);
     const cab = `<div class="fila"><span class="et">${esc(w.titulo || c.n)}</span><span class="et">${esc(c.tipo === "reparto" ? "" : nombrePeriodo(w.periodo))}</span></div>`;
@@ -268,11 +303,7 @@
       const r = 40, L = 2 * Math.PI * r, lleno = Math.max(0, Math.min(1, f || 0));
       return `${cab}<div class="anillo"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="fondo" cx="50" cy="50" r="${r}"/><circle class="lleno" cx="50" cy="50" r="${r}" stroke-dasharray="${L}" stroke-dashoffset="${L * (1 - lleno)}" transform="rotate(-90 50 50)"/></svg>${cifra(true)}</div>`;
     }
-    if (w.grafica === "calor") {
-      const v = (s.v || []).slice(w.periodo === "anio" ? -364 : w.periodo === "mes" ? -35 : -7);
-      const max = Math.max(1, ...v.map(x => x || 0));
-      return `${cab}<div class="calor">${v.map(x => `<i data-n="${x ? Math.min(4, Math.ceil(x / max * 4)) : 0}"></i>`).join("")}</div>`;
-    }
+    if (w.grafica === "calor") return cab + calor(s, w.periodo);
     if (DE_SERIE.includes(w.grafica)) {
       const n = ps.map(x => x ?? null), vals = n.filter(x => x != null);
       const media = w.media && vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;

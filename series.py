@@ -61,17 +61,22 @@ def entreno_ids(s):
     return {r["hab"] for r in s["rutinas"] if r.get("hab")}
 
 
-def calcula(s, ids, hoy, otras=None, racha=None):
+def calcula(s, ids, hoy, otras=None, racha=None, libres=None):
     """{id: {v, ahora, meta?, partes?}} de lo pedido. `otras` trae lo de fuera, perezoso y opcional:
     {"gastos": () -> estado de gastos, "resumen": () -> resumen del ciclo, "cartera": () -> [(dia, valor)],
      "hechas": (desde, hasta) -> tareas hechas, "abiertas": () -> tareas abiertas, "proximos": () -> eventos}.
-    `racha(id)` da la racha de un hábito. Un id desconocido no sale."""
+    `racha(id)` da la racha de un hábito y `libres` {id: días que no le tocaban} (rachas(con_libres) de main.py): un
+    hábito los trae en `libre`, 1 o 0 por día, al lado de `v`. Un id desconocido no sale."""
+    libres = libres or {}
     otras = otras or {}
     ds = dias(hoy)
     out = {}
     for i in ids:
         try:
             r = uno(s, i, ds, hoy, otras, racha)
+            if r is not None and i.startswith("habito.") and i.split(".", 1)[1] in libres:
+                fuera = libres[i.split(".", 1)[1]]
+                r["libre"] = [0 if x else int(d in fuera) for d, x in zip(ds, r["v"])]
         except Exception:   # un dato que falla (otra app caída, un formato raro) sale vacío; el resto sigue
             r = {"v": [None] * len(ds), "ahora": None, "error": True}
         if r is not None:

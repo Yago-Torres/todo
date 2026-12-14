@@ -2135,15 +2135,17 @@ def nombres(xs):
     return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " y " + xs[-1] if xs else ""
 
 
-def rachas(s, hoy):
+def rachas(s, hoy, con_libres=False):
     """Juega los días desde el primero con algo (como mucho HISTORIA atrás) hasta ayer y mira cómo está hoy. Los comodines
-    se gastan solos, por orden, el primer día del mes en que una racha viva se rompería (uno cubre todo ese día)."""
+    se gastan solos, por orden, el primer día del mes en que una racha viva se rompería (uno cubre todo ese día).
+    Con `con_libres`, cada hábito trae `libres`: los días que no le tocaban (ya hecho en su semana o su mes, fuera del
+    plan, descanso, vacaciones o comodín); el calendario de calor del hub los pinta en verde claro."""
     planificadas = {(hid, lunes_de(d)) for d, ids in s["plan"].items() for hid in ids}
     manual, al_mes = set(s["comodines"]["usados"]), s["comodines"]["al_mes"]
     h0 = date.fromisoformat(hoy)
     con_algo = [d for d in (*s["log"], *s["descansos"], *manual) if d < hoy]
     d = date.fromisoformat(max(min(con_algo, default=hoy), (h0 - timedelta(days=HISTORIA)).isoformat()))
-    est = {h["id"]: {"n": 0, "hueco": 0, "dias": {}, "rompio": None} for h in s["habits"]}
+    est = {h["id"]: {"n": 0, "hueco": 0, "dias": {}, "rompio": None, "libres": set()} for h in s["habits"]}
     faltas = []   # (día, hábito, racha que tenía): lo que tocaba y no se hizo; lo usan las multas (multas())
     gastados = {}   # mes -> días con comodín (a mano o solo)
 
@@ -2164,8 +2166,10 @@ def rachas(s, hoy):
                 e["n"], e["hueco"], e["dias"][k] = e["n"] + 1, 0, "hecho"
             elif m := libre(s, h["id"], k, a_mano):
                 e["dias"][k] = m
+                e["libres"].add(k)
             elif not exige(h, k, e["hueco"]):
                 e["hueco"] += 1
+                e["libres"].add(k)
             elif e["n"]:
                 caen.append(e)
             else:
@@ -2211,6 +2215,9 @@ def rachas(s, hoy):
             # mañana la pide (para los avisos de mañana; si hoy está en juego, eso va antes)
             "manana": not libre(s, hid, manana, manana in manual) and exige(h, manana, hueco),
             "dias": dict(sorted(dias_h.items())),
+            # un comodín que salvó la racha también cuenta como día que no tocaba
+            **({"libres": e["libres"] | {k for k, v in e["dias"].items() if v == "comodin"}
+                          | ({hoy} if not hecho and (m or not exigido) else set())} if con_libres else {}),
         })
     usados = gastados.get(hoy[:7], []) + ([hoy] if hoy in manual else [])
     juego = sorted((x for x in habitos if x["en_juego"]), key=lambda x: -x["base"])
@@ -2597,12 +2604,13 @@ def series_datos(datos: str = "", todo_sesion: str = Cookie(None), authorization
             resumen_ciclo.update(de_otra("gastos", "resumen"))
         return resumen_ciclo
 
-    rs = {x["id"]: x["racha"] for x in rachas(s, hoy)["habitos"]}
+    hs = rachas(s, hoy, con_libres=True)["habitos"]
+    rs = {x["id"]: x["racha"] for x in hs}
     fuera = (date.today() + timedelta(days=60)).isoformat()
     otras = {"gastos": gastos, "resumen": resumen, "cartera": serie_cartera_cacheada,
              "hechas": vault.hechas, "abiertas": vault.tareas,
              "proximos": lambda: [e for e in agenda.rango(hoy, fuera) if (e.get("fin_dia") or e["dia"]) >= hoy]}
-    return series.calcula(s, ids, hoy, otras, racha=rs.get)
+    return series.calcula(s, ids, hoy, otras, racha=rs.get, libres={x["id"]: x["libres"] for x in hs})
 
 
 _mundo_cache = {"t": 0.0, "datos": None}

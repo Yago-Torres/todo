@@ -119,4 +119,8 @@ Eligió las cuatro ideas y una quinta:
 - **«Tu mundo» gira**: iOS no deja animar un widget sin parar. Tom hace 8 fotos del archipiélago desde ángulos
   distintos al abrir el hub (`estado({angulo})`, `Almacen.guardaFotoMundo(_:angulo:)`) y el widget pasa a la siguiente
   cada 5 minutos con un fundido: una vuelta cada 40 minutos.
+- **Calendario de calor como GitHub** (web, foto de Yago: barras estiradas y sin saber qué día era cada una): SVG con
+  casillas cuadradas, una columna por semana y filas de lunes a domingo (L…D a la izquierda, meses arriba), hoy con
+  borde y la fecha al pasar el ratón. Verde = hecho; verde claro = no tocaba (`libre` de `/api/series`); gris = sin
+  hacer; muy tenue = antes de que existiera el hábito. Leyenda debajo. Tom sigue con su calor de antes.
 
