@@ -21,6 +21,8 @@ struct Pestanas: View {
                 Tema.fondo.ignoresSafeArea()
                 FondoTema().ignoresSafeArea()   // el fondo de cada tema (Decoracion/)
                 pantalla
+                    // mientras el dedo va de lado, la pantalla no sube ni baja: un solo eje a la vez
+                    .scrollDisabled(eje == .lado)
                     .id(navegador.pestana)
                     // como pasar páginas: la nueva entra por un lado y la vieja sale por el otro
                     .transition(.push(from: haciaDelante ? .trailing : .leading))
@@ -32,7 +34,7 @@ struct Pestanas: View {
                     if eje == nil { eje = puedeArrastrar(g) && hayVecina(g.translation.width) ? .lado : .otro }
                     // solo se mueve si tiene sentido: de lado y hacia una sección que existe (y sin pasarse al volver)
                     guard eje == .lado, hayVecina(g.translation.width) else { arrastre = 0; return }
-                    arrastre = g.translation.width * 0.6
+                    arrastre = g.translation.width * 0.35   // sigue al dedo, pero con freno: que no parezca suelta
                 }
                 .onEnded { g in
                     let dx = g.translation.width, rapido = abs(g.predictedEndTranslation.width) > 260

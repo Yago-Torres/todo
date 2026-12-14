@@ -12,6 +12,8 @@ struct PantallaHub: View {
     @State private var creando = false
     @State private var gesto: Gesto?
     @State private var archipielago = false
+    /// Un widget cogido (para moverlo o ensancharlo): mientras, la pantalla no se desplaza ni pasa de sección.
+    @State private var moviendo = false
     @Environment(\.accessibilityReduceMotion) private var quieto
 
     /// El widget que se está moviendo o ensanchando: cómo estaba al empezar y cuánto se ha desplazado el dedo.
@@ -39,6 +41,7 @@ struct PantallaHub: View {
             .padding(.bottom, 120)
         }
         .scrollIndicators(.hidden)
+        .scrollDisabled(moviendo)
         .background(Hub.pantalla.ignoresSafeArea())
         .refreshable { await hub.carga() }
         .task { await hub.carga() }
@@ -119,6 +122,7 @@ struct PantallaHub: View {
             .frame(width: geo.size.width, height: altoRejilla, alignment: .topLeading)
         }
         .frame(height: altoRejilla)
+        .modifier(SoloEnEdicion(activo: editando))
         .animation(quieto ? nil : .snappy(duration: 0.3), value: hub.widgets)
     }
 
@@ -140,10 +144,12 @@ struct PantallaHub: View {
             .onTapGesture {
                 if editando { editado = w } else { Navegador.shared.abre(hub.info(w.dato).ruta) }
             }
-            .gesture(editando ? nil : LongPressGesture(minimumDuration: 0.45).onEnded { _ in
+            // mantener pulsado entra en edición (como la pantalla de inicio del iPhone)
+            .onLongPressGesture(minimumDuration: 0.4, maximumDistance: 12) {
+                guard !editando else { return }
                 Haptica.shared.toca(.marcar)
                 withAnimation(.snappy) { editando = true }
-            })
+            }
             .simultaneousGesture(editando ? mover(w, celda: celda) : nil)
             .accessibilityElement(children: .combine)
             .accessibilityAction(named: editando ? "Cambiar" : "Abrir") {
@@ -163,7 +169,7 @@ struct PantallaHub: View {
             .highPriorityGesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { v in
-                        if gesto == nil { gesto = Gesto(id: w.id, ensancha: true, original: w) }
+                        if gesto == nil { gesto = Gesto(id: w.id, ensancha: true, original: w); moviendo = true }
                         guard let g = gesto else { return }
                         var n = g.original
                         n.w = max(2, min(Hub.columnas - n.x, g.original.w + Int((v.translation.width / (celda + Hub.hueco)).rounded())))
@@ -180,7 +186,10 @@ struct PantallaHub: View {
         LongPressGesture(minimumDuration: 0.2)
             .sequenced(before: DragGesture(minimumDistance: 0))
             .onChanged { valor in
-                guard case .second(true, let arrastre?) = valor else { return }
+                // ya mantenido: se coge (la pantalla deja de desplazarse) aunque el dedo aún no se mueva
+                guard case .second(true, let quizas) = valor else { return }
+                if !moviendo { moviendo = true }
+                guard let arrastre = quizas else { return }
                 if gesto == nil { gesto = Gesto(id: w.id, ensancha: false, original: w); Haptica.shared.toca(.marcar) }
                 guard var g = gesto, !g.ensancha else { return }
                 var n = g.original
@@ -210,6 +219,7 @@ struct PantallaHub: View {
             gesto = nil
             hub.widgets = HubDatos.asienta(hub.widgets, fijo: id)
         }
+        moviendo = false
         hub.guarda()
     }
 
@@ -237,6 +247,14 @@ struct PantallaHub: View {
     private func quita(_ w: WidgetHub) {
         hub.widgets = HubDatos.asienta(hub.widgets.filter { $0.id != w.id }, fijo: nil)
         hub.guarda()
+    }
+}
+
+/// En edición, la rejilla es una zona sin deslizar de sección (Pestanas): arrastrar ahí mueve los widgets.
+private struct SoloEnEdicion: ViewModifier {
+    let activo: Bool
+    @ViewBuilder func body(content: Content) -> some View {
+        if activo { content.sinDeslizarSeccion() } else { content }
     }
 }
 
