@@ -46,6 +46,21 @@ enum PaletaAparato {
             p.acentoSuave = .init(claro: "#F4D8DC", oscuro: "#48223A")
             p.dock = .init(claro: "#6B1E37", oscuro: "#4A1A2C")
             p.dockTexto = .init(claro: "#F6E2B8", oscuro: "#F2D69A")
+        case "tierra":
+            // la paleta Tierra rica del hub (HubEstilo.swift y ~/estilo/tierra.css)
+            p.fondo = .init(claro: "#FFFFFF", oscuro: "#0E0E0E")
+            p.carta = .init(claro: "#F6F6F4", oscuro: "#161615")
+            p.cartaLuz = p.carta
+            p.carta2 = .init(claro: "#ECECE8", oscuro: "#1F1F1D")
+            p.texto = .init(claro: "#0B0B0B", oscuro: "#F2F2EF")
+            p.suave = .init(claro: "#6F6F6B", oscuro: "#8E8E89")
+            p.tenue = .init(claro: "#A3A39E", oscuro: "#5E5E5A")
+            p.linea = .init(claro: "#E3E3DE", oscuro: "#262624")
+            p.acento = .init(claro: "#5F7F35", oscuro: "#93B65E")
+            p.acentoTexto = .init(claro: "#FFFFFF", oscuro: "#14200A")
+            p.acentoSuave = .init(claro: "#E8EEDD", oscuro: "#253019")
+            p.dock = .init(claro: "#0B0B0B", oscuro: "#1F1F1D")
+            p.dockTexto = .init(claro: "#A3A39E", oscuro: "#A3A39E")
         case "oficina":
             // la base de invest: blanco y negro; el acento es el texto (nunca verde ni rojo: son subir y bajar)
             p.fondo = .init(claro: "#FFFFFF", oscuro: "#0B0B0C")

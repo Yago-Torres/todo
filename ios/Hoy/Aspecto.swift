@@ -300,6 +300,14 @@ final class Aspecto {
         t.aparato = eleccion.aparato
         PaletaAparato.aplica(&t.paleta, aparato: t.aparato)
         if t.aparato == "hardware" { Letras.lista("Share Tech Mono"); Letras.lista("VT323") }
+        // Tierra (el aspecto del hub, ~/estilo/tierra.css): Work Sans de texto y Big Shoulders en títulos y cifras, como el
+        // hub y la web; así todo lleva las mismas letras (Yago, 14/12: «haz que todo tenga las fuentes unificadas»)
+        if t.aparato == "tierra" {
+            let texto: String? = Letras.lista("Work Sans") ? "Work Sans" : nil
+            let gorda: String? = Letras.lista("Big Shoulders Display") ? "Big Shoulders Display" : nil
+            t.fuentes = Fuentes(texto: texto, titulo: gorda, cifras: gorda)
+            t.radios = Radios(carta: 16, boton: 12, celda: 8)
+        }
         // Oficina: Inter en todo y esquinas de invest (14 las cartas), como en la web
         if t.aparato == "oficina" {
             if Letras.lista("Inter") { t.fuentes = Fuentes(texto: "Inter", titulo: "Inter", cifras: "Inter") }
