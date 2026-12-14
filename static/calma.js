@@ -274,16 +274,12 @@ const calma = (() => {
     const gota = goo.lastChild;
     nav.className = "c-dock";   // fuera las clases de cada página (.menu-todo): manda calma.css
     nav.setAttribute("aria-label", "Menú");
-    // en el PC la barra es un menú lateral (calma.css, ≥ 1000 px), con la marca arriba y Ajustes abajo, como el del hub
-    const AJUSTES = ["/ajustes.html", "Ajustes", I('<circle cx="12" cy="12" r="3"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/>')];
-    const enlaces = () => [...MENU.filter(([href]) => href === "/" || !perfil().barra || perfil().barra.includes(href)), AJUSTES].map(([href, nombre, icono]) => {
+    const enlaces = () => MENU.filter(([href]) => href === "/" || !perfil().barra || perfil().barra.includes(href)).map(([href, nombre, icono]) => {
       const a = Object.assign(document.createElement("a"), {href, innerHTML: `${icono}<span>${nombre}</span>`});
       if (href === aqui) a.setAttribute("aria-current", "page");
-      if (href === "/ajustes.html") a.className = "c-solo-lado c-ajustes";
       return a;
     });
-    const marca = Object.assign(document.createElement("a"), {href: "/", className: "c-solo-lado c-marca", innerHTML: '<img src="/icon.svg" alt="" width="28" height="28"><span>todo</span>'});
-    const pinta = () => { nav.replaceChildren(goo, marca, ...enlaces()); nav.style.setProperty("--n", nav.querySelectorAll("a:not(.c-solo-lado)").length); };
+    const pinta = () => { nav.replaceChildren(goo, ...enlaces()); nav.style.setProperty("--n", nav.querySelectorAll("a").length); };
     pinta();
     document.body.append(nav);   // fuera de la cabecera: el mismo sitio en todas las páginas
     const actual = () => nav.querySelector('a[aria-current="page"]');
@@ -339,42 +335,12 @@ const calma = (() => {
     nav.addEventListener("pointercancel", () => { arrastre = null; coloca(); });
     nav.style.touchAction = "none";
   }
-  /* La isla de cada sección, arriba (rediseño, como en Tom): una franja con su isla (isla-<id>.html?modo=franja) que
-     recibe sus datos de /api/mundo; tocarla la abre a pantalla completa. Dentro de Tom no: allí la pone la app. */
-  const ISLAS = {"/habitos.html": "pueblo", "/index.html": "pueblo", "/pendientes.html": "pendientes", "/entreno.html": "ruina",
-                 "/carrera.html": "ruina", "/salud.html": "arbol", "/sueno.html": "arbol", "/gastos.html": "embalse",
-                 "/gastos-aitana.html": "embalse", "/inversiones.html": "inversion"};
-  function islaArriba() {
-    const id = ISLAS[location.pathname];
-    if (!id || window.webkit?.messageHandlers?.hoy || document.querySelector(".c-isla")) return;
-    const caja = Object.assign(document.createElement("div"), {className: "c-isla", role: "button", tabIndex: 0, ariaLabel: "Abrir la isla"});
-    caja.innerHTML = `<iframe src="/isla-${id}.html?modo=franja" loading="lazy" title="Tu isla" tabindex="-1"></iframe>`;
-    // antes de .app y fuera de ella: hay páginas con su rejilla a medida (Hábitos) que no esperan a nadie más dentro
-    const app = document.querySelector("body > .app");
-    if (app) app.before(caja); else document.body.prepend(caja);
-    let datos = null;
-    const manda = (f, d) => { try { f.contentWindow.postMessage({mundoEstado: d}, location.origin); f.contentWindow.mundo?.estado(d); } catch {} };
-    const trae = () => datos || (datos = fetch("/api/mundo", {credentials: "same-origin"}).then(r => r.ok ? r.json() : null).catch(() => null));
-    addEventListener("message", async e => {
-      const m = e.data?.mundo;
-      if (!m || e.origin !== location.origin) return;
-      const f = [...document.querySelectorAll(".c-isla iframe, .c-isla-grande iframe")].find(x => x.contentWindow === e.source);
-      if (!f) return;
-      if (m.listo) { const d = await trae(); if (d?.islas?.[id]) manda(f, {isla: d.islas[id]}); }
-      if (m.toque) abre();
-    });
-    const abre = () => {
-      if (document.querySelector(".c-isla-grande")) return;
-      const capa = Object.assign(document.createElement("div"), {className: "c-isla-grande"});
-      capa.innerHTML = `<iframe src="/isla-${id}.html" title="Tu isla"></iframe><button type="button" aria-label="Cerrar">✕</button>`;
-      const cierra = () => { capa.remove(); removeEventListener("keydown", esc); };
-      const esc = e => { if (e.key === "Escape") cierra(); };
-      capa.querySelector("button").onclick = cierra;
-      addEventListener("keydown", esc);
-      document.body.append(capa);
-    };
-    caja.addEventListener("click", abre);
-    caja.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); abre(); } });
+  /* Islas vecinas (rediseño, 14/12): la navegación de la web es la isla de la sección arriba, con la anterior y la
+     siguiente a los lados. Vive en todo (static/vecinas.js), que es quien tiene las islas; gastos.html también la carga
+     porque se sirve desde el mismo dominio. Dentro de Tom no: allí todo es nativo. Sin ella, queda la barra de siempre. */
+  function vecinas() {
+    if (window.webkit?.messageHandlers?.hoy || document.getElementById("v-js")) return;
+    document.head.append(Object.assign(document.createElement("script"), {id: "v-js", src: "/vecinas.js?v=1", defer: true}));
   }
   /* App instalada en un iPhone con isla dinámica (barra de estado de 51 px o más): los avisos salen de ella */
   function islaReal() {
@@ -713,7 +679,7 @@ const calma = (() => {
     cab.append(b);
   }
 
-  const listo = () => { menu(); islaArriba(); islaReal(); fondos(); medidor(); disposicion(); botonVoz(); };
+  const listo = () => { menu(); vecinas(); islaReal(); fondos(); medidor(); disposicion(); botonVoz(); };
   document.readyState === "loading" ? addEventListener("DOMContentLoaded", listo) : listo();
 
   /* Al irse a otra página: el contenido baja un poco mientras se desvanece (.c-saliendo en calma.css)

@@ -130,9 +130,16 @@ Eligió las cuatro ideas y una quinta:
 - **Menú de secciones en el hub web** (Yago: «la navegación no puede ser solo la isla»): `nav.lado`, a la izquierda y
   fijo desde 1000 px (Hoy, Hábitos, Pendientes, Entreno, Carrera, Salud, Gastos, Inversión, Calendario, Docs y Ajustes
   abajo); en el móvil, una fila de botones que se desliza bajo el saludo.
-- **Todas las secciones de la web, como el hub** (Yago: «en el resto aparece la barra de abajo… no sale la isla»): el
-  menú lateral y la isla arriba los pone calma.js en cada página (ver «Menú lateral e isla de cada sección» en
-  `~/estilo/README.md`). El hub tiene el suyo (`nav.lado`) con las mismas secciones. El resto de cada página sigue con
-  su diseño Calma.
+- **Islas vecinas, la navegación de la web** (Yago la eligió frente a un menú lateral, que duró unas horas):
+  `static/vecinas.js`. Arriba de cada sección, su isla (`isla-<id>.html?modo=franja`, con sus datos de `/api/mundo`;
+  tocarla la abre a pantalla completa) y, a los lados, la anterior y la siguiente en foto (`static/islas/<id>.webp`,
+  las saca `mundo/fotos-islas.sh`; repítelo si cambia una isla). Tocar una vecina, ← → o deslizar sobre la isla viaja;
+  con View Transitions la foto se convierte en la isla de la página nueva (mismo `view-transition-name`). Debajo, un
+  punto por sección y Calendario, Docs y Ajustes. Orden: Hoy (el archipiélago), Hábitos, Pendientes, Entreno, Salud,
+  Gastos, Inversión, en anillo. La cargan calma.js (`vecinas()`) y `hub.html` (con su archipiélago en el centro).
+  Dentro de Tom no sale. La barra de abajo de calma se oculta (`html.v-con`).
+- **Aparato Tierra** (Yago: «pasa todas las páginas al nuevo formato»): `~/estilo/tierra.css`, el aspecto del hub en
+  todas las páginas (paleta, letras, tarjetas lisas, botones en cápsula). Es el aparato de Yago (su `ajustes.json`;
+  copia del de antes en `~/backups/ajustes.json.antes-tierra-*`, era Oficina). Aitana sigue con el suyo.
 - **Tom, calendario de calor como el de la web** (`CalorHub` en `HubWidgets.swift`; `SerieDato.libre`).
 
