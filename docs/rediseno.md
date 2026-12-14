@@ -88,3 +88,21 @@ vuelve a montar todas las páginas.
        (`.conFilasDeslizables()`) se pasa en cualquier sitio, y sobre ella desde un borde de 44 pt. Gastos sale de la
        lista (sus filas no se deslizan). El escenario del hub y las franjas de las islas no reciben toques (eran
        WebViews que se quedaban el gesto); tocarlos abre el archipiélago o la isla a pantalla completa.
+
+## 14/12 — Lo que pidió Yago después de probarlo
+
+Eligió las cuatro ideas y una quinta:
+- **El faro te avisa**: `/api/mundo` trae `apunta` (`series.te_necesita`: una racha en juego sin hacer, el presupuesto al
+  10 % o menos, tareas atrasadas, una semana sin entrenar, por ese orden) y el haz se para y late sobre esa isla. Ahora
+  también de día.
+- **El tiempo de verdad**: `/api/mundo` trae `tiempo` (Open-Meteo de `diario.py` → `series.cielo`: sol, nubes, lluvia,
+  nieve) y el archipiélago lo pinta (nubes, lluvia; con nieve, todo nevado).
+- **Tocar al zorro**: salta y le sale un corazón; dormido, abre un ojo y le sale una exclamación. Quieto, mira hacia la
+  cámara. Va en `ZORRO.acompanante` (`toca`, `donde`); el motor sale de `mundo/bloque-vox.js` y `monta-archi.py` y
+  `monta-islas.py` meten siempre ese zorro (`zorro_al_dia`).
+- **Widget en detalle**: tocar un widget (fuera de edición) abre su gráfica en grande con el periodo a elegir y el
+  resumen (total, media, máximo, mínimo), y un botón a su sección. En Tom, `DetalleWidget`; en la web, el diálogo
+  `#detalle` (también en los datos de una isla).
+- **El archipiélago en grande**: en Tom, tocar el escenario lo agranda en su sitio (70 % de la pantalla), deja de girar
+  solo y se puede tocar (`Mundo.grande`, `estado({escenario})`); tocar una isla dos veces abre su sección.
+

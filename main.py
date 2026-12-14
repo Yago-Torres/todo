@@ -2620,9 +2620,21 @@ def mundo_islas(todo_sesion: str = Cookie(None), authorization: str = Header(Non
     rs = {x["id"]: {"racha": x["racha"], "hecho": x["hecho"]} for x in rachas(s, hoy)["habitos"]}
     otras = {"resumen_de": lambda dia: de_otra("gastos", f"resumen?dia={dia}" if dia else "resumen"),
              "inversiones": inversiones.informe, "todas": vault.todas, "ciclo": vault.ciclo}
-    datos = {"hoy": hoy, "islas": series.islas(s, hoy, otras, rachas=rs)}
+    islas = series.islas(s, hoy, otras, rachas=rs)
+    datos = {"hoy": hoy, "islas": islas, "apunta": series.te_necesita(islas, hoy_habitos(s, hoy)["habitos"]),
+             "tiempo": tiempo_mundo(hoy)}
     _mundo_cache.update(t=time.time(), datos=datos)
     return datos
+
+
+def tiempo_mundo(hoy):
+    """El tiempo de hoy para el archipiélago: sol, nubes, lluvia o nieve (Open-Meteo, el mismo de diario.py)."""
+    try:
+        diario.tiempo(hoy)
+        codigo = diario._TIEMPO["d"].get(hoy, (None, None, None, None))[3]
+    except Exception:
+        return None
+    return series.cielo(codigo)
 
 
 # ---------- Claude con todo tu contexto (charla.py, la sección «Claude» de Tom) ----------

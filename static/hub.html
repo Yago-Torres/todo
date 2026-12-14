@@ -107,6 +107,10 @@
   .chips button { font: 500 14px var(--f-texto); color: var(--texto); background: var(--widget); border: 0; border-radius: 999px; min-height: 40px; padding: 0 14px; cursor: pointer; }
   .chips button[aria-pressed="true"] { background: var(--texto); color: var(--pantalla); }
   .pie-dialogo { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; }
+  .resumen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--hueco); margin: 14px 0 8px; }
+  .resumen div { background: var(--widget); border-radius: var(--r-widget); padding: var(--relleno); display: grid; gap: 2px; }
+  .resumen b { font-family: var(--f-cifra); font-weight: 800; font-size: 30px; line-height: .95; }
+  .resumen small { font-size: 12.5px; color: var(--suave); }
   @media (prefers-reduced-motion: reduce) { .editando .w { animation: none; } .w { transition: none; } }
 </style>
 <main class="hub" id="hub">
@@ -122,6 +126,13 @@
   </section>
   <section class="rejilla" id="rejilla" aria-label="Tus widgets"></section>
 </main>
+<dialog id="detalle" aria-labelledby="t-detalle">
+  <h2 id="t-detalle">Detalle</h2>
+  <div class="paso" id="d-per-paso"><div class="chips" id="d-per"></div></div>
+  <div class="rejilla" id="d-grafica" style="grid-auto-rows: 36px"></div>
+  <div class="resumen" id="d-resumen"></div>
+  <div class="pie-dialogo"><button class="btn" id="d-cerrar" type="button">Cerrar</button><a class="btn pri" id="d-abrir" href="/">Abrir</a></div>
+</dialog>
 <dialog id="creador" aria-labelledby="t-creador">
   <h2 id="t-creador">Nuevo widget</h2>
   <div class="paso"><span>Sección</span><div class="chips" id="c-sec"></div></div>
@@ -329,7 +340,39 @@
     if (!g.movido) abreCreador(g.w);
   };
   rej.addEventListener("pointerup", suelta); rej.addEventListener("pointercancel", suelta);
-  rej.addEventListener("click", e => { if (editando) e.preventDefault(); });
+  rej.addEventListener("click", e => {
+    if (editando) { e.preventDefault(); return; }
+    const el = e.target.closest(".w"), w = el && widgets.find(x => x.id === el.dataset.id);
+    if (w) { e.preventDefault(); abreDetalle(w); }
+  });
+  document.getElementById("sec-rejilla").addEventListener("click", e => {
+    const el = e.target.closest(".w"), w = el && delaSeccion.find(x => x.id === el.dataset.id);
+    if (w) { e.preventDefault(); abreDetalle(w); }
+  });
+
+  // ---------- un widget en grande: su gráfica con el periodo a elegir, el resumen y un enlace a su sección ----------
+  const dDlg = document.getElementById("detalle");
+  let enDetalle = null;
+  function abreDetalle(w) {
+    const c = info(w.dato);
+    enDetalle = {...w, periodo: w.periodo === "hoy" ? "semana" : w.periodo, x: 0, y: 0, w: 8, h: 8,
+      grafica: ["cifra", "anillo"].includes(w.grafica) && c.graficas.includes("barras") ? "barras" : w.grafica};
+    document.getElementById("t-detalle").textContent = c.n;
+    const abrir = document.getElementById("d-abrir"); abrir.href = c.ruta; abrir.textContent = `Abrir ${c.sec}`;
+    pintaDetalle(); dDlg.showModal();
+  }
+  function pintaDetalle() {
+    const w = enDetalle, c = info(w.dato);
+    document.getElementById("d-per-paso").hidden = c.tipo === "reparto";
+    chips(document.getElementById("d-per"), Object.entries(PERIODOS).filter(([k]) => k !== "hoy"), w.periodo, p => { w.periodo = p; pintaDetalle(); });
+    document.getElementById("d-grafica").innerHTML = htmlWidget(w, false);
+    const xs = puntos(w.dato, w.periodo).filter(x => x != null), u = unidad(w.dato);
+    const filas = c.tipo === "reparto" || !xs.length ? [] : [["Total", c.agg === "suma" ? xs.reduce((a, b) => a + b, 0) : null], ["Media", xs.reduce((a, b) => a + b, 0) / xs.length],
+      ["Máximo", Math.max(...xs)], ["Mínimo", Math.min(...xs)]].filter(f => f[1] != null);
+    document.getElementById("d-resumen").innerHTML = filas.map(([n, v]) => `<div><small>${n}</small><b>${esc(texto(w.dato, v))} <small>${esc(u)}</small></b></div>`).join("");
+  }
+  document.getElementById("d-cerrar").onclick = () => dDlg.close();
+  document.getElementById("d-grafica").addEventListener("click", e => e.preventDefault());
 
   // ---------- el creador de widgets ----------
   const dlg = document.getElementById("creador");
@@ -402,7 +445,7 @@
     const m = e.data.mundo;
     // el archipiélago listo: se le pasan los datos de verdad de cada isla (/api/mundo)
     if (m.listo) fetch("/api/mundo", {credentials: "same-origin"}).then(r => r.ok ? r.json() : null)
-      .then(d => d && marco.contentWindow.postMessage({mundoEstado: {islas: d.islas}}, location.origin)).catch(() => {});
+      .then(d => d && marco.contentWindow.postMessage({mundoEstado: {islas: d.islas, apunta: d.apunta || null, tiempo: d.tiempo}}, location.origin)).catch(() => {});
     if ("foco" in m) verIsla(m.foco);   // una isla tocada: sus datos debajo; ninguna: Hoy
     if (m.abrir && /^\/[a-z]+\.html$/.test(m.abrir)) location.href = m.abrir;
   });

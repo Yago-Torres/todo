@@ -302,3 +302,36 @@ def _mes_antes(m):
 
 def _meses_entre(a, b):
     return (int(b[:4]) - int(a[:4])) * 12 + int(b[5:7]) - int(a[5:7])
+
+
+def cielo(codigo):
+    """Código WMO de Open-Meteo → lo que sabe pintar el archipiélago: sol, nubes, lluvia o nieve (None sin dato)."""
+    if codigo is None:
+        return None
+    if codigo in (71, 73, 75, 77, 85, 86):
+        return "nieve"
+    if codigo >= 51:
+        return "lluvia"
+    if codigo >= 3:
+        return "nubes"
+    return "sol"
+
+
+def te_necesita(islas, habitos):
+    """{id, motivo} de la isla a la que apunta el faro hoy, o None. Por orden: una racha en juego sin hacer, el
+    presupuesto casi agotado, tareas atrasadas, una semana sin entrenar."""
+    en_juego = [h for h in habitos if h.get("juego") and not h.get("hecho") and not h.get("cubierto") and h.get("racha", 0) > 0]
+    if en_juego and "pueblo" in islas:
+        h = max(en_juego, key=lambda h: h["racha"])
+        return {"id": "pueblo", "motivo": f"{h['n']}: racha de {h['racha']} en juego"}
+    e = islas.get("embalse")
+    if e and e.get("queda", 100) <= 10:
+        return {"id": "embalse", "motivo": "el presupuesto está casi agotado" if e["queda"] > 0 else "te has pasado del presupuesto"}
+    p = islas.get("pendientes")
+    if p and p.get("atr"):
+        return {"id": "pendientes", "motivo": f"{p['atr']} tarea{'s' if p['atr'] != 1 else ''} atrasada{'s' if p['atr'] != 1 else ''}"}
+    r = islas.get("ruina")
+    if r and r.get("f", 0) > .3:
+        return {"id": "ruina", "motivo": "llevas días sin entrenar"}
+    return None
+

@@ -1822,6 +1822,11 @@ def test_series():
     # una sección sin ningún dato (la copia de Aitana) queda neutra, no marchita
     vacio = series.islas(clean({}), hoy, {"todas": lambda: [], "ciclo": lambda: (_d(2026, 11, 30), _d(2026, 12, 20))})
     assert vacio["ruina"]["f"] == 0 and vacio["arbol"]["f"] == 0 and vacio["pendientes"]["f"] == 0
+    # el faro: primero una racha en juego; si no, el presupuesto, las atrasadas…
+    assert series.te_necesita({"pueblo": {}, "pendientes": {"atr": 2}}, [{"n": "Leer", "juego": True, "hecho": False, "racha": 5}])["id"] == "pueblo"
+    assert series.te_necesita({"pendientes": {"atr": 2}, "embalse": {"queda": 40}}, [])["motivo"] == "2 tareas atrasadas"
+    assert series.te_necesita({"embalse": {"queda": 0}}, [])["id"] == "embalse" and series.te_necesita({}, []) is None
+    assert series.cielo(0) == "sol" and series.cielo(3) == "nubes" and series.cielo(61) == "lluvia" and series.cielo(73) == "nieve"
 
 
 if __name__ == "__main__":

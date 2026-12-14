@@ -29,8 +29,16 @@ def rep(t, viejo, nuevo):
     return t.replace(viejo, nuevo)
 
 
+def zorro_al_dia(t):
+    """Las páginas llevan dentro el motor de cuando se montaron: el zorro se cambia por el de mundo/bloque-vox.js."""
+    b = (AQUI / "bloque-vox.js").read_text("utf-8")
+    ini, fin = "  // ==== el zorro (generado por monta-zorro-mod.py: no editar aquí) ====\n", "  // ==== fin del zorro ====\n"
+    i, j = t.index(ini), t.index(fin, t.index(ini)) + len(fin)
+    return t[:i] + b[b.index(ini):b.index(fin) + len(fin)] + t[j:]
+
+
 for pagina, (id_, pon) in ISLAS.items():
-    t = (AQUI / "islas-base" / f"isla-{pagina}.html").read_text("utf-8")
+    t = zorro_al_dia((AQUI / "islas-base" / f"isla-{pagina}.html").read_text("utf-8"))
     t = rep(t, '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>', '<script src="three-0.128.0.min.js"></script>')
     t = re.sub(r'<link rel="preconnect" href="https://fonts\.googleapis\.com">\n<link rel="preconnect" href="https://fonts\.gstatic\.com" crossorigin>\n<link rel="stylesheet" href="https://fonts\.googleapis\.com/[^"]*">\n', "", t, count=1)
     assert "fonts.googleapis" not in t, pagina
@@ -63,7 +71,14 @@ for pagina, (id_, pon) in ISLAS.items():
   if (FRANJA) document.documentElement.classList.add("franja");
   let toque0 = null;
   addEventListener("pointerdown", e => {{ toque0 = [e.clientX, e.clientY]; }}, true);
-  addEventListener("pointerup", e => {{ if (FRANJA && toque0 && Math.hypot(e.clientX - toque0[0], e.clientY - toque0[1]) < 6) avisa({{toque: "isla"}}); }}, true);
+  addEventListener("pointerup", e => {{
+    if (!toque0 || Math.hypot(e.clientX - toque0[0], e.clientY - toque0[1]) >= 6) return;
+    if (FRANJA) {{ avisa({{toque: "isla"}}); return; }}
+    // a pantalla completa, tocar al zorro lo hace reaccionar
+    try {{ const z = zorro.donde(new THREE.Vector3()); z.y += .8; z.project(cam); const b = document.getElementById("esc").getBoundingClientRect();
+      const px = (e.clientX - b.left) / b.width * 2 - 1, py = -((e.clientY - b.top) / b.height) * 2 + 1;
+      if (Math.hypot(z.x - px, (z.y - py) * .8) < .07) zorro.toca(); }} catch (err) {{}}
+  }}, true);
   // los datos de verdad de esta isla ({id_} en /api/mundo) y la pausa cuando no se ve
   window.mundo = {{estado(e) {{
     if (!e) return;

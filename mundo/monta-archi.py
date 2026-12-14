@@ -13,7 +13,15 @@ def rep(t, viejo, nuevo):
     return t.replace(viejo, nuevo)
 
 
-t = (AQUI / "archipielago-base.html").read_text("utf-8")
+def zorro_al_dia(t):
+    """Las páginas llevan dentro el motor de cuando se montaron: el zorro se cambia por el de mundo/bloque-vox.js."""
+    b = (AQUI / "bloque-vox.js").read_text("utf-8")
+    ini, fin = "  // ==== el zorro (generado por monta-zorro-mod.py: no editar aquí) ====\n", "  // ==== fin del zorro ====\n"
+    i, j = t.index(ini), t.index(fin, t.index(ini)) + len(fin)
+    return t[:i] + b[b.index(ini):b.index(fin) + len(fin)] + t[j:]
+
+
+t = zorro_al_dia((AQUI / "archipielago-base.html").read_text("utf-8"))
 t = rep(t, '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>', '<script src="three-0.128.0.min.js"></script>')
 # página de verdad: con su codificación y sin letras de fuera (en Tom va sin red); avisa «listo» al acabar de montarse
 import re as _re
@@ -44,7 +52,7 @@ t = rep(t, "<script>\n(() => {\n", """<script>
   const RUTAS = {pueblo: "/habitos.html", ruina: "/entreno.html", arbol: "/salud.html", embalse: "/gastos.html", inversion: "/inversiones.html", pendientes: "/pendientes.html"};
   // los datos de verdad de cada isla: {islas: {pueblo: {...}, ...}} (lo manda el hub o Tom tras «listo»)
   // modo escenario (?modo=escenario, el hub de Tom): gira solo y despacio, sin tarjetas; los toques los lleva la app
-  const ESCENARIO = new URLSearchParams(location.search).get("modo") === "escenario";
+  let ESCENARIO = new URLSearchParams(location.search).get("modo") === "escenario";
   if (ESCENARIO) document.documentElement.classList.add("escenario");
   const animoZorro = {alegre: false, fallo: 0};
   window.mundo = {estado(e) {
@@ -52,6 +60,11 @@ t = rep(t, "<script>\n(() => {\n", """<script>
     if (e.pausa != null) window.__pausa = !!e.pausa;
     if (e.alegre != null) animoZorro.alegre = !!e.alegre;
     if (e.fallo != null) animoZorro.fallo = +e.fallo || 0;
+    // en grande dentro del hub (Tom): deja de girar solo y vuelven las tarjetas de las islas
+    if (e.escenario != null) { ESCENARIO = !!e.escenario; document.documentElement.classList.toggle("escenario", ESCENARIO); if (ESCENARIO) enfoca(null); }
+    // el faro apunta a la isla que te necesita hoy (/api/mundo: apunta) y el cielo, el tiempo de hoy
+    if (e.apunta !== undefined) estado.apunta = e.apunta ? ISLAS.findIndex(I => I.id === e.apunta.id) : -1;
+    if (e.tiempo && e.tiempo !== estado.tiempo) { estado.tiempo = e.tiempo; alTiempo(); }
     if (!e.islas) return;
     for (const [id, d] of Object.entries(e.islas)) { try { MODS[id] && MODS[id].pon && MODS[id].pon(d); } catch (err) {} }
     ensucia(true);
@@ -68,6 +81,10 @@ t = rep(t, "    const mapas = componer(), ahora = performance.now();\n", "    co
 t = rep(t, "    const tt = ahora / 1000;\n", "    const tt = ahora / 1000;\n    zorroHoy.mueve(tt, dt);\n    if (ESCENARIO && !g.arrastra && !g.encaje) g.ang += dt * .05;   // en el hub gira solo, despacio\n")
 t = rep(t, "    if (document.hidden || !visible) return;", "    if (document.hidden || !visible || window.__pausa) return;")
 t = rep(t, "const objZoom = foco == null ? 1 : 2.3,", "const objZoom = foco == null ? (ESCENARIO ? 1.6 : 1) : 2.3,")
+# el faro también de día cuando apunta a una isla (antes solo se encendía de noche)
+t = rep(t, "    const encendido = Math.max(0, (noche - .15) / .85);", "    const encendido = Math.max(0, (noche - .15) / .85, estado.apunta > 0 ? .55 : 0);")
+# tocar al zorro: reacciona (antes de mirar si el toque ha dado en una isla)
+t = rep(t, "    let mejor = null, dmin = .26 / vista.zoom;\n", "    { const z = zorroHoy.donde(new THREE.Vector3()); z.y += .8; z.project(cam); if (Math.hypot(z.x - px, (z.y - py) * .8) < .03 + .035 * vista.zoom) { zorroHoy.toca(); return; } }\n    let mejor = null, dmin = .26 / vista.zoom;\n")
 t = rep(t, "</style>\n", "  .escenario .foco { display: none !important; }\n</style>\n")
 # cada isla enfocada se avisa (la web enseña debajo los datos de su sección): {foco: id} o {foco: null}
 t = rep(t, '    botonesIsla.forEach((b, j) => b.setAttribute("aria-pressed", j === i));\n', '    botonesIsla.forEach((b, j) => b.setAttribute("aria-pressed", j === i));\n    avisa({foco: i != null && i > 0 ? ISLAS[i].id : null});\n')

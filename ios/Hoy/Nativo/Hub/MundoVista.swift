@@ -12,6 +12,8 @@ final class Mundo: NSObject, WKScriptMessageHandler {
     static let shared = Mundo()
     let vista: WKWebView
     private var listo = false
+    /// En grande (el escenario crecido en el hub), tocar una isla y luego su tarjeta abre la sección.
+    var alAbrir: ((String) -> Void)?
     private var estadoActual: [String: Any] = [:]
 
     override init() {
@@ -36,16 +38,24 @@ final class Mundo: NSObject, WKScriptMessageHandler {
 
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
         guard let d = m.body as? [String: Any] else { return }
+        if let ruta = d["abrir"] as? String, ruta.hasPrefix("/") { alAbrir?(ruta) }
         if d["listo"] != nil {
             listo = true
             envia()
             Task {
                 await DatosMundo.shared.carga()   // las islas con tus datos (/api/mundo)
-                if !DatosMundo.shared.islas.isEmpty { estado(["islas": DatosMundo.shared.islas]) }
+                let m = DatosMundo.shared
+                if !m.islas.isEmpty { estado(["islas": m.islas, "apunta": m.apunta, "tiempo": m.tiempo]) }
                 try? await Task.sleep(for: .seconds(3))
                 foto()   // ya pintado: la foto para el widget
             }
         }
+    }
+
+    /// En grande se toca (girar, islas, el zorro) y deja de girar solo; en pequeño, solo se mira.
+    func grande(_ si: Bool) {
+        vista.isUserInteractionEnabled = si
+        estado(["escenario": !si])
     }
 
     /// Lo que el mundo tiene que saber (se junta con lo anterior y se reenvía si la página se recarga).
@@ -78,9 +88,11 @@ private struct MundoWeb: UIViewRepresentable {
 }
 
 /// El escenario de Hoy: el cielo según la hora real debajo (mientras carga) y el archipiélago con el zorro encima.
-/// Tocarlo llama a `alTocar` (el hub abre el archipiélago a pantalla completa).
+/// Tocarlo lo pone en grande ahí mismo (`grande`): crece, se gira con el dedo, se tocan las islas y el zorro.
 struct HubEscenario: View {
+    var grande = false
     var alTocar: () -> Void = {}
+    var alCerrar: () -> Void = {}
     var body: some View {
         TimelineView(.everyMinute) { contexto in
             let cielo = Self.cielo(Calendar.current.component(.hour, from: contexto.date))
@@ -88,11 +100,25 @@ struct HubEscenario: View {
                 LinearGradient(colors: [cielo.0, cielo.1], startPoint: .top, endPoint: .bottom)
                 MundoWeb()
             }
-            .frame(height: 270)
+            .frame(height: grande ? min(UIScreen.main.bounds.height * 0.7, 640) : 270)
             .clipShape(RoundedRectangle(cornerRadius: Hub.radioEscena, style: .continuous))
             .contentShape(RoundedRectangle(cornerRadius: Hub.radioEscena, style: .continuous))
-            .onTapGesture { alTocar() }
+            .onTapGesture { if !grande { alTocar() } }
+            .overlay(alignment: .topTrailing) {
+                if grande {
+                    Button(action: alCerrar) {
+                        Image(systemName: "arrow.down.right.and.arrow.up.left")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(Hub.texto)
+                            .frame(width: 44, height: 44)
+                            .background(.ultraThinMaterial, in: Circle())
+                    }
+                    .padding(10)
+                    .accessibilityLabel("Hacer pequeño el archipiélago")
+                }
+            }
         }
+        .onChange(of: grande) { _, si in Mundo.shared.grande(si) }
         .onAppear { Mundo.shared.estado(["pausa": false]) }
         .onDisappear {
             Mundo.shared.foto()
@@ -100,7 +126,7 @@ struct HubEscenario: View {
         }
         .accessibilityElement()
         .accessibilityLabel("El archipiélago, con el zorro en la isla de Hoy")
-        .accessibilityHint("Ábrelo para girarlo y tocar las islas")
+        .accessibilityHint(grande ? "Gíralo y toca una isla dos veces para abrir su sección" : "Tócalo para verlo en grande")
         .accessibilityAddTraits(.isButton)
         .accessibilityAction { alTocar() }
     }

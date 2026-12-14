@@ -145,7 +145,14 @@
   if (FRANJA) document.documentElement.classList.add("franja");
   let toque0 = null;
   addEventListener("pointerdown", e => { toque0 = [e.clientX, e.clientY]; }, true);
-  addEventListener("pointerup", e => { if (FRANJA && toque0 && Math.hypot(e.clientX - toque0[0], e.clientY - toque0[1]) < 6) avisa({toque: "isla"}); }, true);
+  addEventListener("pointerup", e => {
+    if (!toque0 || Math.hypot(e.clientX - toque0[0], e.clientY - toque0[1]) >= 6) return;
+    if (FRANJA) { avisa({toque: "isla"}); return; }
+    // a pantalla completa, tocar al zorro lo hace reaccionar
+    try { const z = zorro.donde(new THREE.Vector3()); z.y += .8; z.project(cam); const b = document.getElementById("esc").getBoundingClientRect();
+      const px = (e.clientX - b.left) / b.width * 2 - 1, py = -((e.clientY - b.top) / b.height) * 2 + 1;
+      if (Math.hypot(z.x - px, (z.y - py) * .8) < .07) zorro.toca(); } catch (err) {}
+  }, true);
   // los datos de verdad de esta isla (pueblo en /api/mundo) y la pausa cuando no se ve
   window.mundo = {estado(e) {
     if (!e) return;
@@ -770,7 +777,9 @@
       const {padre, escala = .32, cerca = [0, 0, 0], modo = "ronda"} = cfg;
       const fallo = cfg.fallo || (() => 0), alegre = cfg.alegre || (() => false), deNoche = cfg.noche || (() => 0);
       const Z = haceZorro(cfg.etapa ?? 2); Z.raiz.scale.setScalar(escala); Z.raiz.visible = false; padre.add(Z.raiz);
-      const st = {mapa: new Map(), celdas: [], agua: [], x: 0, z: 0, y: 0, rumbo: 0, obj: null, accion: "sentado", hasta: 0, S: 0, B: 0, H: 0, puesto: false, gesto: null, ultimoGesto: 0, n: 0};
+      const st = {mapa: new Map(), celdas: [], agua: [], x: 0, z: 0, y: 0, rumbo: 0, obj: null, accion: "sentado", hasta: 0, S: 0, B: 0, H: 0, puesto: false, gesto: null, ultimoGesto: 0, n: 0,
+        toque: -9, ojo: 0};
+      const qTmp = new THREE.Quaternion(), eTmp = new THREE.Euler();
       const clave = (x, z) => Math.round(x) + "," + Math.round(z);
       function suelo(P) {
         const top = new Map();
@@ -819,6 +828,8 @@
       function mueve(tt, dt) {
         if (!Z.raiz.visible) return;
         const quieto = matchMedia("(prefers-reduced-motion: reduce)").matches, t = quieto ? 0 : tt;
+        if (st.toque === -1) st.toque = tt;   // el toque pendiente toma la hora de este fotograma
+        const sr = tt - st.toque, reacciona = sr >= 0 && sr < 1.2;
         const f = fallo(), noche = deNoche(), animo = noche > .6 ? "dormido" : f > .5 ? "cansado" : alegre() ? "contento" : "normal", A = ANIMO[animo];
         if (noche > .6) { st.accion = "duerme"; st.obj = null; st.hasta = tt + 5; }
         else if (tt > st.hasta || (st.accion === "duerme" && modo !== "siesta" && noche < .6)) nuevaAccion(tt);
@@ -845,7 +856,8 @@
         st.H += ((!anda && (st.accion === "husmea" || st.accion === "bebe") ? 1 : 0) - st.H) * k;
         const S = st.S, B = st.B, H = st.H, a = A.amp, v = A.vel;
         const INCL = .6, bajaS = (2 - Z.atras) * Math.sin(INCL), bajaB = Z.legLen - .5, E = escala;
-        const hop = animo === "contento" && !anda && S < .1 && B < .1 && H < .1 ? Math.max(0, Math.sin(t * 2.4)) ** 4 * 1.1 : 0;
+        const hop = (animo === "contento" && !anda && S < .1 && B < .1 && H < .1 ? Math.max(0, Math.sin(t * 2.4)) ** 4 * 1.1 : 0)
+          + (reacciona && B < .5 ? Math.sin(Math.min(1, sr / .6) * Math.PI) * 2.4 : 0);   // tocado: un salto
         const zancada = anda ? Math.abs(Math.sin(t * (corre ? 11 : 7) * v)) * (corre ? .7 : .35) : 0;
         Z.raiz.position.set(st.x, st.y + .5 + (hop + zancada) * E - (S * bajaS + B * bajaB) * E, st.z);
         Z.raiz.rotation.y = st.rumbo;
@@ -859,7 +871,14 @@
         });
         // la cabeza: al husmear o beber baja al suelo y cabecea
         Z.cabeza.rotation.x = S * (INCL - .08) + A.caida * .22 * (1 - B) + B * .1 + H * (.75 + Math.sin(t * 6) * .08) + Math.sin(t * 1.1 * v) * .04 * (1 - B);
-        Z.cabeza.rotation.y = B * .35 + (B < .5 && H < .5 ? Math.sin(t * .6) * .35 * a : Math.sin(t * 1.7) * .15 * H);
+        // quieto y despierto, te mira (hacia la cámara, que mira de frente al mundo); si no, mira alrededor
+        let mira = 0;
+        if (!anda && B < .5 && H < .5) {
+          padre.getWorldQuaternion(qTmp); eTmp.setFromQuaternion(qTmp, "YXZ");
+          let d = -eTmp.y - st.rumbo; d = Math.atan2(Math.sin(d), Math.cos(d));
+          mira = Math.max(-.75, Math.min(.75, d)) * (1 - S * .3);
+        }
+        Z.cabeza.rotation.y = B * .35 + (B < .5 && H < .5 ? mira + Math.sin(t * .6) * .12 * a : Math.sin(t * 1.7) * .15 * H);
         Z.cabeza.rotation.z = animo === "normal" ? Math.sin(t * .45) * .12 * (1 - H) : 0;
         Z.cabeza.position.y = Z.cabezaY - B * (Z.legLen - .3) - H * 2.2 + B * Math.sin(t * 1.4) * .08;
         Z.cabeza.position.z = Z.cabezaZ + B * 1.6 + H * 1.2;
@@ -874,16 +893,18 @@
         Z.cola[1].rotation.x = (.15 + A.caida * .2) * (1 - quieta) + quieta * .05; Z.cola[1].rotation.y = Math.sin(t * wag - .6) * amp * .8 * meneo + S * .8 + B * 1.05;
         Z.cola[2].rotation.x = .1 * (1 - quieta); Z.cola[2].rotation.y = Math.sin(t * wag - 1.2) * amp * .7 * meneo + S * .6 + B * .95;
         const parpadea = (t % 3.9) < .13;
-        Z.ojos.forEach(o => {
+        Z.ojos.forEach((o, i) => {
           let m = "abierto";
-          if (st.accion === "duerme" && B > .5) m = "cerrado";
+          if (st.accion === "duerme" && B > .5) m = reacciona && i === 1 ? "abierto" : "cerrado";   // tocado dormido: abre un ojo
+          else if (reacciona) m = "arco";
           else if (parpadea) m = "cerrado";
           else if (animo === "cansado") m = "medio";
           else if (animo === "contento" && (t % 5) < 2.2) m = "arco";
           o.abierto.visible = m === "abierto"; o.arco.visible = m === "arco"; o.medio.visible = m === "medio"; o.cerrado.visible = m === "cerrado";
         });
-        Z.mofletes.forEach(m => { m.visible = animo === "contento"; });
+        Z.mofletes.forEach(m => { m.visible = animo === "contento" || reacciona; });
         // un gesto de vez en cuando: corazón si está contento, gota si cansado, zetas si duerme
+        if (st.toque === tt) lanzaGesto(B > .5 ? "exclama" : "corazon", tt);   // al tocarlo, en el acto
         const gk = B > .5 ? "zzz" : animo === "cansado" ? "gota" : animo === "contento" ? "corazon" : null;
         if (gk && !quieto && tt - st.ultimoGesto > (gk === "zzz" ? 3 : 6)) { st.ultimoGesto = tt; lanzaGesto(gk, tt); }
         if (st.gesto) {
@@ -892,7 +913,11 @@
           else { st.gesto.m.position.set(st.x, Z.raiz.position.y + Z.alto * E + .6 + q * 2.5, st.z); st.gesto.m.scale.setScalar(E * .55 * Math.min(1, q * 6) * (q > .75 ? (1 - q) / .25 : 1)); st.gesto.m.rotation.y = -padre.rotation.y; }
         }
       }
-      return {Z, suelo, mueve};
+      /// Tocado: salta y le sale un corazón; dormido, abre un ojo y le sale una exclamación.
+      function toca() { st.toque = -1; }
+      /// Dónde está, en el mundo (para saber si un toque le ha dado).
+      function donde(v) { return Z.raiz.getWorldPosition(v); }
+      return {Z, suelo, mueve, toca, donde};
     }
     return {haceZorro, acompanante};
   })();

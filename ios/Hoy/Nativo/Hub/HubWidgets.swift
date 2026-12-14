@@ -308,3 +308,81 @@ struct CreadorWidget: View {
         .presentationDetents([.medium, .large])
     }
 }
+
+/// Un widget en grande: su gráfica con el periodo a elegir (semana, mes, año), el resumen (total, media, máximo, mínimo)
+/// y un botón a su sección. Se abre al tocar un widget del hub fuera de edición.
+struct DetalleWidget: View {
+    let hub: HubDatos
+    @State private var w: WidgetHub
+    @Environment(\.dismiss) private var cerrar
+
+    init(hub: HubDatos, widget: WidgetHub) {
+        self.hub = hub
+        var g = widget
+        if g.periodo == "hoy" { g.periodo = "semana" }
+        // en grande, la historia: las cifras y los anillos se ven como barras (si el dato lo admite)
+        if ["cifra", "anillo"].contains(g.grafica), hub.info(g.dato).graficas.contains("barras") { g.grafica = "barras" }
+        _w = State(initialValue: g)
+    }
+
+    private var info: DatoCatalogo { hub.info(w.dato) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    if info.tipo != "reparto" {
+                        Picker("Periodo", selection: $w.periodo) {
+                            ForEach(HubDatos.periodos.filter { $0.id != "hoy" }) { Text($0.n).tag($0.id) }
+                        }
+                        .pickerStyle(.segmented)
+                    }
+                    WidgetHubVista(hub: hub, widget: w, alto: 320)
+                        .frame(height: 320)
+                    if info.tipo != "reparto" { resumen }
+                    Button {
+                        cerrar()
+                        Navegador.shared.abre(info.ruta)
+                    } label: {
+                        Text("Abrir \(info.sec)")
+                            .font(Hub.letra(16, peso: .semibold))
+                            .foregroundStyle(Hub.pantalla)
+                            .frame(maxWidth: .infinity, minHeight: 50)
+                            .background(Hub.texto, in: Capsule())
+                    }
+                }
+                .padding(Hub.margen)
+            }
+            .background(Hub.pantalla.ignoresSafeArea())
+            .navigationTitle(info.n)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Listo") { cerrar() } } }
+        }
+        .presentationDetents([.large])
+    }
+
+    private var resumen: some View {
+        let xs = hub.puntos(w).compactMap { $0 }
+        let filas: [(String, Double?)] = [
+            ("Total", xs.isEmpty || info.agg != "suma" ? nil : xs.reduce(0, +)),
+            ("Media", xs.isEmpty ? nil : xs.reduce(0, +) / Double(xs.count)),
+            ("Máximo", xs.max()),
+            ("Mínimo", xs.min()),
+        ]
+        return LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: Hub.hueco) {
+            ForEach(Array(filas.filter { $0.1 != nil }.enumerated()), id: \.offset) { _, fila in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(fila.0).font(Hub.letra(12.5, relativo: .caption)).foregroundStyle(Hub.suave)
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        Text(hub.texto(w.dato, fila.1)).font(Hub.letraCifra(30)).foregroundStyle(Hub.texto)
+                        Text(hub.unidad(w.dato)).font(Hub.letra(12, peso: .medium, relativo: .caption)).foregroundStyle(Hub.suave)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(Hub.relleno)
+                .background(Hub.widget, in: RoundedRectangle(cornerRadius: Hub.radioWidget, style: .continuous))
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+}

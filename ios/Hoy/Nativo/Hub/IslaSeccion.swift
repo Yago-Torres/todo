@@ -6,6 +6,9 @@ import WebKit
 final class DatosMundo {
     static let shared = DatosMundo()
     private(set) var islas: [String: Any] = [:]
+    /// La isla a la que apunta el faro hoy ({id, motivo}) y el tiempo (sol, nubes, lluvia, nieve), de /api/mundo.
+    private(set) var apunta: Any = NSNull()
+    private(set) var tiempo: Any = NSNull()
     @ObservationIgnored private var ultima: Date?
 
     func carga() async {
@@ -14,6 +17,8 @@ final class DatosMundo {
               let todo = try? JSONSerialization.jsonObject(with: r.datos) as? [String: Any],
               let islas = todo["islas"] as? [String: Any] else { return }
         self.islas = islas
+        apunta = todo["apunta"] ?? NSNull()
+        tiempo = todo["tiempo"] ?? NSNull()
         ultima = Date()
     }
 }

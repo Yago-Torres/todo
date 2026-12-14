@@ -9,9 +9,11 @@ struct PantallaHub: View {
     @State private var hub = HubDatos.shared
     @State private var editando = false
     @State private var editado: WidgetHub?
+    /// El widget abierto en grande (tocarlo fuera de edición).
+    @State private var detalle: WidgetHub?
     @State private var creando = false
     @State private var gesto: Gesto?
-    @State private var archipielago = false
+    @State private var archipielagoGrande = false
     /// Un widget cogido (para moverlo o ensancharlo): mientras, la pantalla no se desplaza ni pasa de sección.
     @State private var moviendo = false
     @Environment(\.accessibilityReduceMotion) private var quieto
@@ -28,7 +30,9 @@ struct PantallaHub: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Hub.hueco + 6) {
                 cabecera
-                HubEscenario { if !editando { archipielago = true } }
+                HubEscenario(grande: archipielagoGrande,
+                             alTocar: { if !editando { withAnimation(.snappy(duration: 0.45)) { archipielagoGrande = true } } },
+                             alCerrar: { withAnimation(.snappy(duration: 0.45)) { archipielagoGrande = false } })
                 if hub.widgets.isEmpty {
                     Text("Sin widgets. Mantén pulsado aquí o toca «Añadir».")
                         .font(Hub.letra(14)).foregroundStyle(Hub.suave)
@@ -47,10 +51,18 @@ struct PantallaHub: View {
         .task { await hub.carga() }
         .onChange(of: hub.series["habitos.dia"]?.ahora, initial: true) { _, dia in animo(dia) }
         // tocar el escenario abre el archipiélago (no en edición)
-        .fullScreenCover(isPresented: $archipielago) { ArchipielagoVista() }
+        .onAppear {
+            Mundo.shared.alAbrir = { ruta in
+                withAnimation(.snappy) { archipielagoGrande = false }
+                Haptica.shared.toca(.marcar)
+                Navegador.shared.abre(ruta)
+            }
+        }
+        .onDisappear { if archipielagoGrande { archipielagoGrande = false } }
         .sheet(item: $editado) { w in
             CreadorWidget(hub: hub, original: w) { nuevo in guardaWidget(nuevo) } quitar: { quita(w) }
         }
+        .sheet(item: $detalle) { w in DetalleWidget(hub: hub, widget: w) }
         .sheet(isPresented: $creando) {
             CreadorWidget(hub: hub, original: nil) { nuevo in guardaWidget(nuevo) } quitar: {}
         }
@@ -142,7 +154,7 @@ struct PantallaHub: View {
             .zIndex(activo ? 2 : 0)
             .contentShape(RoundedRectangle(cornerRadius: Hub.radioWidget, style: .continuous))
             .onTapGesture {
-                if editando { editado = w } else { Navegador.shared.abre(hub.info(w.dato).ruta) }
+                if editando { editado = w } else { detalle = w }
             }
             // mantener pulsado entra en edición (como la pantalla de inicio del iPhone)
             .onLongPressGesture(minimumDuration: 0.4, maximumDistance: 12) {
@@ -153,7 +165,7 @@ struct PantallaHub: View {
             .simultaneousGesture(editando ? mover(w, celda: celda) : nil)
             .accessibilityElement(children: .combine)
             .accessibilityAction(named: editando ? "Cambiar" : "Abrir") {
-                if editando { editado = w } else { Navegador.shared.abre(hub.info(w.dato).ruta) }
+                if editando { editado = w } else { detalle = w }
             }
     }
 
