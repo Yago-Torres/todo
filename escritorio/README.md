@@ -13,6 +13,8 @@ La web de todo.yagotg.dev dentro de una ventana propia, con lo que el navegador 
 - **Arranque al encender** (en Windows se activa la primera vez y se quita en la bandeja; en Omarchy va por `exec-once`).
 - **Sin red**: enseña lo último que llegó y los hábitos marcados se mandan al volver (eso ya lo hace la web, con `sinred.js`).
 - **Módulo de Waybar** en Omarchy: `todo-escritorio --waybar`.
+- **Ventana propia en Windows** (14/12): sin el marco de Windows, con su barra (el zorro, «todo» y minimizar, maximizar y
+  cerrar a juego con la web) y el fondo translúcido sobre la Mica de Windows 11; las tarjetas y el texto siguen opacos.
 
 Las **notas rápidas** son una sección de la web (`/notas.html`, con un botón en Pendientes) y viven en
 `Notas rápidas.md` del vault. No son tareas: cada una tiene «→ Pendiente» para cuando lo acabe siendo.
@@ -31,8 +33,9 @@ siempre al día, sin pantalla de contraseña, y no hay que tocar nada en Cloudfl
 - El puerto es fijo para que el origen no cambie, porque la cola de `sinred.js` y el perfil viven en localStorage.
 - **Sin red**: cada GET que llega bien se guarda en la carpeta de caché (`%LOCALAPPDATA%` o `~/.cache/todo-escritorio/copia`)
   y se sirve si no hay conexión.
-- La ventana es contenido remoto **sin acceso a Tauri** (no hay capabilities): la web no puede llamar a nada nativo.
-  Lo nativo (bandeja, atajo, avisos) va en Rust y lee `/api/hoy` por su cuenta.
+- La ventana es contenido remoto **casi sin acceso a Tauri**: solo `capabilities/ventana.json`, que deja a la ventana
+  principal moverse, minimizarse, maximizarse y cerrarse (su barra de título, `paginas/barra.js`, inyectada con
+  `initialization_script` solo en Windows). Lo nativo (bandeja, atajo, avisos) va en Rust y lee `/api/hoy` por su cuenta.
 
 | Fichero | Qué |
 |---|---|
@@ -45,7 +48,8 @@ siempre al día, sin pantalla de contraseña, y no hay que tocar nada en Cloudfl
 Todas las ventanas llevan `disable_drag_drop_handler()`: el gestor de Tauri para soltar ficheros se queda el
 arrastre de WebView2 en Windows, y sin eso no se podían arrastrar las tarjetas del board.
 | `omarchy/instalar.sh` | instala o actualiza en Omarchy |
-| `icono.png` | de `static/icon.svg`; los iconos de cada tamaño los saca `tauri icon` en Actions |
+| `icono.png` | el zorro (el icono de Tom, `ios/Hoy/Assets.xcassets/AppIcon.appiconset/icono-1024.png`, con las esquinas redondeadas); los iconos de cada tamaño los saca `tauri icon` en Actions |
+| `src-tauri/paginas/barra.js` y `src-tauri/capabilities/ventana.json` | la barra de título propia en Windows y lo único que puede pedirle a Tauri |
 
 ## Compilar
 

@@ -48,14 +48,32 @@ fn principal(app: &AppHandle, ruta: Option<&str>, mostrar: bool) {
         return;
     }
     let e = estado(app);
-    let _ = WebviewWindowBuilder::new(app, "principal", WebviewUrl::External(url(&e, ruta.unwrap_or("/"))))
+    let b = WebviewWindowBuilder::new(app, "principal", WebviewUrl::External(url(&e, ruta.unwrap_or("/"))))
         .title("todo")
         .inner_size(1280.0, 820.0)
         .min_inner_size(420.0, 560.0)
         .visible(mostrar)
         // el de Tauri para soltar ficheros se queda el arrastre de WebView2 y el board no se podía arrastrar
-        .disable_drag_drop_handler()
-        .build();
+        .disable_drag_drop_handler();
+    let _ = ventana_propia(b).build();
+}
+
+/// En Windows, la ventana principal sin el marco de Windows: su propia barra de título (paginas/barra.js, que solo
+/// puede mover, minimizar, maximizar y cerrar esta ventana: capabilities/ventana.json) y el fondo translúcido sobre
+/// la Mica de Windows 11 (en Windows 10 sale sin Mica). En Omarchy, Hyprland no pone marco: se queda como estaba.
+#[cfg(windows)]
+fn ventana_propia<'a, R: tauri::Runtime, M: Manager<R>>(b: WebviewWindowBuilder<'a, R, M>) -> WebviewWindowBuilder<'a, R, M> {
+    use tauri::window::{Effect, EffectsBuilder};
+    b.decorations(false)
+        .transparent(true)
+        .shadow(true)
+        .effects(EffectsBuilder::new().effect(Effect::Mica).build())
+        .initialization_script(include_str!("../paginas/barra.js"))
+}
+
+#[cfg(not(windows))]
+fn ventana_propia<'a, R: tauri::Runtime, M: Manager<R>>(b: WebviewWindowBuilder<'a, R, M>) -> WebviewWindowBuilder<'a, R, M> {
+    b
 }
 
 /// La caja flotante de apuntar (nota, tarea o gasto). Se esconde sola al guardar o con Escape.
