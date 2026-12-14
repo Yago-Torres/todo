@@ -75,8 +75,11 @@ final class Mundo: NSObject, WKScriptMessageHandler {
             defer { haciendoFotos = false }
             let c = WKSnapshotConfiguration()
             c.snapshotWidth = 360
+            let paso: Double = 2 * Double.pi / Double(Almacen.fotosMundo)
             for k in 0..<Almacen.fotosMundo {
-                _ = try? await vista.evaluateJavaScript("window.mundo && window.mundo.estado({angulo: \(Double.pi / 4 + Double(k) * 2 * Double.pi / Double(Almacen.fotosMundo))})")
+                let angulo: Double = Double.pi / 4 + Double(k) * paso
+                let js = "window.mundo && window.mundo.estado({angulo: " + String(angulo) + "})"
+                _ = try? await vista.evaluateJavaScript(js)
                 try? await Task.sleep(for: .milliseconds(350))
                 guard vista.window != nil, let imagen = try? await vista.takeSnapshot(configuration: c),
                       let jpg = imagen.jpegData(compressionQuality: 0.8) else { return }
