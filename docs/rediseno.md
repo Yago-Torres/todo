@@ -123,4 +123,11 @@ Eligió las cuatro ideas y una quinta:
   casillas cuadradas, una columna por semana y filas de lunes a domingo (L…D a la izquierda, meses arriba), hoy con
   borde y la fecha al pasar el ratón. Verde = hecho; verde claro = no tocaba (`libre` de `/api/series`); gris = sin
   hacer; muy tenue = antes de que existiera el hábito. Leyenda debajo. Tom sigue con su calor de antes.
+- **El calendario llena el widget** (Yago: «sale demasiado pequeño»): 7 y 30 días son un calendario de verdad (columnas
+  L…D, una fila por semana, con el número del día; sin número si el widget es bajo). Un año, como GitHub. Es una rejilla
+  CSS con cada casilla colocada a mano (`grid-area`; colocadas solas se apilaban en la primera columna) y encajada con
+  `position: absolute` en `.calor-caja` para que sus filas `1fr` llenen el alto.
+- **Menú de secciones en el hub web** (Yago: «la navegación no puede ser solo la isla»): `nav.lado`, a la izquierda y
+  fijo desde 1000 px (Hoy, Hábitos, Pendientes, Entreno, Carrera, Salud, Gastos, Inversión, Calendario, Docs y Ajustes
+  abajo); en el móvil, una fila de botones que se desliza bajo el saludo.
 
