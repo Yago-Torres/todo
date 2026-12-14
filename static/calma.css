@@ -1044,3 +1044,10 @@ html[data-aparato="tierra"] .app:has(#p-habitos) .cuerpo { overflow: visible; pa
 
 html[data-aparato="tierra"] #p-mes { min-height: 560px; }   /* el mes tomaba el alto de la pantalla fija; sin ella se aplastaba */
 @media (max-width: 760px) { html[data-aparato="tierra"] #p-mes { min-height: 460px; } }
+
+/* sin scrolls dentro de las secciones (Yago, 14/12: «evita scrolls de secciones»): todo lo que hacía scroll por
+   dentro se despliega y solo baja la página. Las tablas anchas siguen deslizando de lado (si no, no caben). */
+html[data-aparato="tierra"] .app :is(.cuerpo, .tarjetas, details.datos .scroll) { max-height: none; overflow: visible; }
+html[data-aparato="tierra"] .app :is(.paleta, .b-filtros, #pestanas) { flex-wrap: wrap; overflow: visible; }
+html[data-aparato="tierra"] .app .rejilla { height: auto; overflow: visible; }
+@media (min-width: 761px) { html[data-aparato="tierra"] .app .tablero { overflow: visible; } }
