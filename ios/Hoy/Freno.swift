@@ -261,7 +261,7 @@ enum Freno {
         // Con el ladrillo puesto no hay pase que valga: siempre a la pantalla de Ladrillo (Ladrillo.swift)
         if Ladrillo.activo {
             apunta(app) { $0.aperturas += 1 }
-            Ladrillo.apuntaIntento()
+            Ladrillo.apuntaIntento(app.nombre)
             return app.freno
         }
         if pase(app) != nil, enVentana(app) { marcaAbierta(app); return app.enlace }

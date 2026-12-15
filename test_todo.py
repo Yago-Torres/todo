@@ -786,6 +786,10 @@ def test_ladrillo():
     assert (r["hoy"], r["semana"], r["veces_hoy"]) == (3600, 4200, 1), r
     assert r["dias30"][-1] == {"dia": "2026-12-15", "s": 3600} and r["dias30"][-2]["s"] == 600 and len(r["dias30"]) == 30
     assert main.resumen_ladrillo([], "2026-12-15")["ultimo"] is None
+    l = main.junta_ladrillo([], [{"inicio": t0, "fin": t0 + 60, "intentos": 3,
+                                  "apps": {"Instagram": 2, "TikTok": 1, "Raro": "x", "Cero": 0, "Sí": True}}], "2026-12-15")
+    assert l[0]["apps"] == {"Instagram": 2, "TikTok": 1}, l
+    assert "apps" not in main.junta_ladrillo([], [{"inicio": t0, "fin": t0 + 60, "apps": {}}], "2026-12-15")[0]
 
 
 def test_pantalla():

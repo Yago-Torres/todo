@@ -10,7 +10,7 @@ POST /api/logout
 GET  /api/state                       estado limpio
 PUT  /api/state      estado completo  lo valida clean()
 POST /api/entreno    {tipo, km?, min?|seg?, n?, id?, dia?}
-POST /api/ladrillo   {sesiones: [{inicio, fin, intentos}]} (epoch s) → resumen {hoy, semana, veces_hoy, dias30, ultimo}; no duplica por inicio. También va en GET /api/pantalla → ladrillo
+POST /api/ladrillo   {sesiones: [{inicio, fin, intentos, apps?: {app: n}}]} (epoch s) → resumen {hoy, semana, veces_hoy, dias30, ultimo}; no duplica por inicio. También va en GET /api/pantalla → ladrillo
 POST /api/actividad/fit   el .fit en crudo en el cuerpo → {texto, dia, id, habito, nueva} (fit.py)
 GET  /api/actividad/{id}  la actividad con su traza (si vino del reloj)
 GET  /api/actividad/{id}/gpx  la ruta en GPX (para importarla en la app del COROS)

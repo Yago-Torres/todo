@@ -1,21 +1,28 @@
 import SwiftUI
 import AppIntents
+import UserNotifications
 
 /// Ladrillo: el modo «brick phone» con una pegatina NFC (la de Yago se llama «fstvl-b»).
 /// Automatización de Atajos «Al escanear la etiqueta NFC» → acción «Ladrillo» de Tom (alterna). Mientras está puesto,
 /// el Freno no deja entrar en ninguna app frenada (sin pase, sin espera, sin aperturas libres): solo se quita volviendo a
 /// la pegatina (o, en Configurar, con la salida de emergencia). La acción devuelve Sí/No para que el mismo atajo ponga o
 /// quite un modo de concentración «Ladrillo» y los filtros de color (blanco y negro).
+/// Mientras dura: contador subiendo en la isla dinámica y la pantalla de bloqueo (Isla.ladrillo), avisos a los 30 min,
+/// 1 h, 2 h… y, al quitarlo, un aviso con el rato y los intentos por app.
 /// Cada rato (de poner a quitar, con las aperturas que se toparon con él) va al servidor: POST /api/ladrillo.
+/// La biblioteca de apps (la página de la derecha) no se puede quitar en iOS; lo frenado no se abre desde ahí tampoco.
 enum Ladrillo {
     private static let claveInicio = "ladrillo.inicio"
     private static let claveIntentos = "ladrillo.intentos"
+    private static let claveApps = "ladrillo.apps"
     private static let clavePendientes = "ladrillo.pendientes"
+    private static let hitos = [30, 60, 120, 180, 240, 360, 480]   // minutos
 
     struct Rato: Codable, Equatable {
         let inicio: Int
         let fin: Int
         let intentos: Int
+        var apps: [String: Int]? = nil   // intentos por app (los pendientes de antes no lo traen)
     }
 
     static var inicio: Date? {
@@ -24,27 +31,78 @@ enum Ladrillo {
     }
     static var activo: Bool { inicio != nil }
     static var intentos: Int { Almacen.defaults.integer(forKey: claveIntentos) }
+    static var intentosPorApp: [String: Int] { Almacen.defaults.dictionary(forKey: claveApps) as? [String: Int] ?? [:] }
     static var llevados: Int { inicio.map { max(0, Int(Date().timeIntervalSince($0))) } ?? 0 }
 
     static func activa() {
         guard !activo else { return }
-        Almacen.defaults.set(Date().timeIntervalSince1970, forKey: claveInicio)
+        let ahora = Date()
+        Almacen.defaults.set(ahora.timeIntervalSince1970, forKey: claveInicio)
         Almacen.defaults.set(0, forKey: claveIntentos)
+        Almacen.defaults.removeObject(forKey: claveApps)
+        programaHitos(desde: ahora)
     }
 
     /// Quita el ladrillo y deja el rato pendiente de mandar (menos de un minuto es un toque sin querer: no cuenta).
     @discardableResult
     static func desactiva() -> Rato? {
         guard let ini = inicio else { return nil }
-        let rato = Rato(inicio: Int(ini.timeIntervalSince1970), fin: Int(Date().timeIntervalSince1970), intentos: intentos)
+        let rato = Rato(inicio: Int(ini.timeIntervalSince1970), fin: Int(Date().timeIntervalSince1970), intentos: intentos,
+                        apps: intentosPorApp)
         Almacen.defaults.removeObject(forKey: claveInicio)
         Almacen.defaults.set(0, forKey: claveIntentos)
+        Almacen.defaults.removeObject(forKey: claveApps)
+        cancelaHitos()
+        let resumen = "\(texto(rato.fin - rato.inicio)) sin distracciones · \(resumenIntentos(rato.intentos, rato.apps ?? [:]))"
+        Task { @MainActor in Isla.ladrilloFuera(resumen) }
+        avisa("Ladrillo fuera", resumen, id: "ladrillo.fuera")
         if rato.fin - rato.inicio >= 60 { guardaPendientes(pendientes() + [rato]) }
         return rato
     }
 
     /// Una app frenada se ha topado con el ladrillo.
-    static func apuntaIntento() { Almacen.defaults.set(intentos + 1, forKey: claveIntentos) }
+    static func apuntaIntento(_ app: String) {
+        Almacen.defaults.set(intentos + 1, forKey: claveIntentos)
+        var porApp = intentosPorApp
+        porApp[app, default: 0] += 1
+        Almacen.defaults.set(porApp, forKey: claveApps)
+        Task { @MainActor in Isla.ladrillo() }
+    }
+
+    /// «Ningún intento», «1 intento (Instagram)», «3 intentos (Instagram 2, TikTok 1)».
+    static func resumenIntentos(_ n: Int = Ladrillo.intentos, _ porApp: [String: Int] = Ladrillo.intentosPorApp) -> String {
+        guard n > 0 else { return "ningún intento" }
+        let apps = porApp.sorted { $0.value > $1.value || ($0.value == $1.value && $0.key < $1.key) }
+            .map { porApp.count == 1 && $0.value == 1 ? $0.key : "\($0.key) \($0.value)" }
+        let base = n == 1 ? "1 intento" : "\(n) intentos"
+        return apps.isEmpty ? base : "\(base) (\(apps.joined(separator: ", ")))"
+    }
+
+    // MARK: avisos
+
+    private static func programaHitos(desde inicio: Date) {
+        cancelaHitos()
+        for m in hitos {
+            let segundos = inicio.addingTimeInterval(Double(m) * 60).timeIntervalSinceNow
+            guard segundos > 0 else { continue }
+            avisa("Ladrillo", "Llevas \(texto(m * 60)) sin distracciones.", id: "ladrillo.hito.\(m)", tras: segundos)
+        }
+    }
+
+    private static func cancelaHitos() {
+        let ids = hitos.map { "ladrillo.hito.\($0)" }
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ids)
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: ids)
+    }
+
+    private static func avisa(_ titulo: String, _ cuerpo: String, id: String, tras segundos: Double = 1) {
+        let c = UNMutableNotificationContent()
+        c.title = titulo
+        c.body = cuerpo
+        let r = UNNotificationRequest(identifier: id, content: c,
+                                      trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, segundos), repeats: false))
+        UNUserNotificationCenter.current().add(r)
+    }
 
     private static func pendientes() -> [Rato] {
         guard let d = Almacen.defaults.data(forKey: clavePendientes),
@@ -60,7 +118,7 @@ enum Ladrillo {
     static func sincroniza() async {
         let p = pendientes()
         guard !p.isEmpty else { return }
-        let sesiones = p.map { ["inicio": $0.inicio, "fin": $0.fin, "intentos": $0.intentos] }
+        let sesiones: [[String: Any]] = p.map { ["inicio": $0.inicio, "fin": $0.fin, "intentos": $0.intentos, "apps": $0.apps ?? [:]] }
         guard (try? await API.datos("/api/ladrillo", metodo: "POST", json: ["sesiones": sesiones])) != nil else { return }
         guardaPendientes(pendientes().filter { !p.contains($0) })
     }
@@ -81,8 +139,8 @@ enum AccionLadrillo: String, AppEnum {
     ]
 }
 
-/// La acción de Atajos para la pegatina NFC. No abre Tom.
-struct LadrilloIntent: AppIntent {
+/// La acción de Atajos para la pegatina NFC. No abre Tom. Es LiveActivityIntent para poder poner la isla desde Atajos.
+struct LadrilloIntent: LiveActivityIntent {
     static var title: LocalizedStringResource = "Ladrillo"
     static var description = IntentDescription("Para la automatización «Al escanear la etiqueta NFC»: pone o quita el modo Ladrillo. Devuelve Sí si queda puesto; úsalo en un «Si» para activar o desactivar el modo de concentración y los filtros de color.")
     static var openAppWhenRun = false
@@ -92,16 +150,16 @@ struct LadrilloIntent: AppIntent {
 
     static var parameterSummary: some ParameterSummary { Summary("\(\.$accion) el ladrillo") }
 
-    func perform() async throws -> some IntentResult & ReturnsValue<Bool> & ProvidesDialog {
+    func perform() async throws -> some IntentResult & ReturnsValue<Bool> {
         let poner = accion == .activar || (accion == .alternar && !Ladrillo.activo)
         if poner {
             Ladrillo.activa()
-            return .result(value: true, dialog: "Ladrillo puesto")
+            await MainActor.run { Isla.ladrillo() }
+            return .result(value: true)
         }
-        let rato = Ladrillo.desactiva()
+        Ladrillo.desactiva()
         await Ladrillo.sincroniza()
-        let texto = rato.map { "Ladrillo fuera: \(Ladrillo.texto($0.fin - $0.inicio))" } ?? "No había ladrillo"
-        return .result(value: false, dialog: "\(texto)")
+        return .result(value: false)
     }
 }
 
@@ -127,10 +185,12 @@ struct PantallaLadrillo: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 32)
-            if Ladrillo.intentos > 1 {
-                Text("Es la vez \(Ladrillo.intentos) que lo intentas.")
+            if Ladrillo.intentos > 0 {
+                Text("Llevas \(Ladrillo.resumenIntentos()).")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 32)
             }
             Spacer()
             Button {
@@ -160,7 +220,7 @@ struct SeccionLadrillo: View {
         Section {
             if activo {
                 TimelineView(.periodic(from: .now, by: 30)) { _ in
-                    LabeledContent("Puesto", value: "\(Ladrillo.texto(Ladrillo.llevados)) · \(Ladrillo.intentos) intentos")
+                    LabeledContent("Puesto", value: "\(Ladrillo.texto(Ladrillo.llevados)) · \(Ladrillo.resumenIntentos())")
                 }
                 Button("Quitar sin la pegatina…", role: .destructive) { emergencia = true }
                     .confirmationDialog("¿Quitar el ladrillo sin la pegatina?", isPresented: $emergencia, titleVisibility: .visible) {

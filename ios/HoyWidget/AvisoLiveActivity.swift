@@ -77,6 +77,8 @@ enum AvisoVista {
     @ViewBuilder static func derecha(_ e: AvisoActividad.ContentState, caducada: Bool) -> some View {
         if AvisoVista.sigues(e, caducada: caducada), let inicio = e.inicio {
             Text(inicio, style: .timer)   // freno: lo que llevas, subiendo
+        } else if let inicio = e.inicio, e.fin == nil, !e.listo {
+            Text(inicio, style: .timer)   // ladrillo: el rato que llevas, subiendo
         } else if e.listo || caducada {
             Image(systemName: "checkmark")
         } else if let inicio = e.inicio, let fin = e.fin, fin > inicio {

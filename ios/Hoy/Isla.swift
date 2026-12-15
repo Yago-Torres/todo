@@ -40,7 +40,8 @@ enum Isla {
             let e = a.content.state
             let caducada = (e.fin.map { $0 < ahora } ?? false) || e.listo
             let diaAcabado = a.attributes.tipo == "dia" && (!Almacen.defaults.bool(forKey: claveDia) || finDelDia() < ahora)
-            if caducada || diaAcabado { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+            let ladrilloQuitado = a.attributes.tipo == "ladrillo" && !Ladrillo.activo && !e.listo
+            if caducada || diaAcabado || ladrilloQuitado { Task { await a.end(nil, dismissalPolicy: .immediate) } }
         }
     }
 
@@ -65,6 +66,19 @@ enum Isla {
     }
 
     static func terminaPase() { quita("freno") }
+
+    // MARK: ladrillo
+
+    /// «Ladrillo · 1:23:45» subiendo, con los intentos debajo. Sin fin ni caducidad: dura lo que dure (iOS la corta a las 8 h).
+    static func ladrillo() {
+        guard let inicio = Ladrillo.inicio else { quita("ladrillo"); return }
+        pon("ladrillo", .init(titulo: "Ladrillo", detalle: "Sin distracciones · \(Ladrillo.resumenIntentos())", icono: "lock.fill",
+                              inicio: inicio))
+    }
+
+    static func ladrilloFuera(_ resumen: String) {
+        quita("ladrillo", final: .init(titulo: "Ladrillo fuera", detalle: resumen, icono: "lock.open", listo: true), tras: 10)
+    }
 
     // MARK: subida de escalada
 

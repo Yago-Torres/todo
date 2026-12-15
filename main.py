@@ -733,7 +733,8 @@ def lee_pantalla():
 # ---------- Ladrillo: ratos con las distracciones bloqueadas ----------
 # En Tom, acercar el móvil a la pegatina NFC (automatización de Atajos → acción «Ladrillo») activa el modo: el Freno no
 # deja entrar en ninguna app frenada hasta volver a la pegatina. Al desactivarlo, Tom manda el rato: {inicio, fin, intentos}
-# (epoch en s; intentos = aperturas de apps frenadas que se toparon con el ladrillo). Se guarda en pantalla.json.
+# (epoch en s; intentos = aperturas de apps frenadas que se toparon con el ladrillo; apps = {app: intentos}, opcional).
+# Se guarda en pantalla.json.
 LADRILLO_MAX = 24 * 3600
 
 
@@ -747,8 +748,10 @@ def junta_ladrillo(lista, nuevas, hoy):
             ini, fin, n = int(x.get("inicio")), int(x.get("fin")), int(x.get("intentos") or 0)
         except (TypeError, ValueError):
             continue
+        apps = {" ".join(str(k).split())[:30]: int(v) for k, v in list(dct(x.get("apps")).items())[:30]
+                if isinstance(v, int) and not isinstance(v, bool) and v > 0}
         if 0 < fin - ini <= LADRILLO_MAX and n >= 0:
-            por_inicio[ini] = {"inicio": ini, "fin": fin, "intentos": n}
+            por_inicio[ini] = {"inicio": ini, "fin": fin, "intentos": n, **({"apps": apps} if apps else {})}
     desde = datetime.combine(date.fromisoformat(hoy) - timedelta(days=365), datetime.min.time()).timestamp()
     return sorted((x for x in por_inicio.values() if x["inicio"] >= desde), key=lambda x: x["inicio"])
 
