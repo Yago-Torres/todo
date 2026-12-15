@@ -770,6 +770,24 @@ def test_documentos():
     assert {x["id"] for x in main.lee_docs()} == {d["id"], g["id"]} and (main.DOCS / d["fichero"]).exists()
 
 
+def test_ladrillo():
+    from datetime import datetime
+    t0 = int(datetime(2026, 12, 15, 10, 0).timestamp())
+    l = main.junta_ladrillo([], [{"inicio": t0, "fin": t0 + 3600, "intentos": 2},
+                                 {"inicio": t0 + 7200, "fin": t0 + 7200, "intentos": 0},      # vacío: fuera
+                                 {"inicio": t0, "fin": t0 + 30 * 3600},                       # más de 24 h: fuera
+                                 {"inicio": "x", "fin": 1}, "basura"], "2026-12-15")
+    assert l == [{"inicio": t0, "fin": t0 + 3600, "intentos": 2}], l
+    l = main.junta_ladrillo(l, [{"inicio": t0, "fin": t0 + 3600, "intentos": 2},                # reintento: no duplica
+                                {"inicio": t0 - 86400, "fin": t0 - 86400 + 600}], "2026-12-15")
+    assert [x["inicio"] for x in l] == [t0 - 86400, t0]
+    assert main.junta_ladrillo([{"inicio": t0 - 400 * 86400, "fin": t0 - 400 * 86400 + 60, "intentos": 0}], [], "2026-12-15") == []
+    r = main.resumen_ladrillo(l, "2026-12-15")
+    assert (r["hoy"], r["semana"], r["veces_hoy"]) == (3600, 4200, 1), r
+    assert r["dias30"][-1] == {"dia": "2026-12-15", "s": 3600} and r["dias30"][-2]["s"] == 600 and len(r["dias30"]) == 30
+    assert main.resumen_ladrillo([], "2026-12-15")["ultimo"] is None
+
+
 def test_pantalla():
     from datetime import datetime
     p = {"dias": {}, "abierta": None}
@@ -1877,4 +1895,5 @@ if __name__ == "__main__":
     test_observa()
     test_diario()
     test_series()
+    test_ladrillo()
     print("ok")

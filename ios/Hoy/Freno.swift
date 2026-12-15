@@ -192,6 +192,7 @@ enum Freno {
             dias[d] = dia
         }
         _ = try? await API.datos("/api/pantalla/dias", metodo: "POST", json: ["dias": dias])
+        await Ladrillo.sincroniza()   // los ratos que no llegaron al quitarlo
     }
 
     private static var hoy: String { Fecha.dia(Date()) }
@@ -257,6 +258,12 @@ enum Freno {
 
     static func alAbrir(_ app: AppFrenada) -> URL {
         recuerda(app)
+        // Con el ladrillo puesto no hay pase que valga: siempre a la pantalla de Ladrillo (Ladrillo.swift)
+        if Ladrillo.activo {
+            apunta(app) { $0.aperturas += 1 }
+            Ladrillo.apuntaIntento()
+            return app.freno
+        }
         if pase(app) != nil, enVentana(app) { marcaAbierta(app); return app.enlace }
         apunta(app) { $0.aperturas += 1 }
         if deHoy(app).aperturas <= libresAlDia, !pasadoDeLimite(app), !esDeNoche {
@@ -401,6 +408,7 @@ struct PantallaFreno: View {
     private let revision: Bool
     private let llevas: Int
     private let contador: ContadorFreno
+    private let enLadrillo: Bool
     private let reloj = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     init(app: AppFrenada, cerrar: @escaping () -> Void) {
@@ -412,9 +420,18 @@ struct PantallaFreno: View {
         llevas = Freno.llevados(app)
         _queda = State(initialValue: rev ? 0 : Freno.espera(app))
         contador = Freno.deHoy(app)
+        enLadrillo = Ladrillo.activo
     }
 
     var body: some View {
+        if enLadrillo {
+            PantallaLadrillo(app: app) { Freno.renuncia(app); cerrar() }
+        } else {
+            normal
+        }
+    }
+
+    private var normal: some View {
         VStack(spacing: 28) {
             Spacer()
             Text(app.nombre)

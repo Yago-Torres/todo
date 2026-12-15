@@ -439,6 +439,12 @@ Sin pase, se abre Tom: respiras unos segundos y eliges **Mejor no** o **Entrar 5
 
 Conocidas (sin Enlace): Instagram, TikTok, YouTube, X, Facebook, Reddit, WhatsApp, Twitch, Threads, BeReal, Telegram, Snapchat, Pinterest, Discord, LinkedIn, Netflix, Spotify, Tinder, Brawl Stars, Clash Royale y Clash of Clans.
 
+
+## Ladrillo (modo «brick phone» con NFC)
+
+Una pegatina NFC hace de Brick. En **Atajos → Automatización → + → NFC**, escanea la pegatina y marca **Ejecutar inmediatamente**; añade la acción **Ladrillo** de Tom (Alternar) y un **Si** con su resultado: si es Sí, **Activar modo de concentración** «Ladrillo» y **Establecer filtros de color** (activar); si no, lo mismo desactivando. El modo de concentración «Ladrillo» (Ajustes → Concentración) es el que deja la pantalla de inicio en una sola página con lo esencial; los filtros de color en escala de grises se eligen una vez en Accesibilidad.
+
+Con el ladrillo puesto, cualquier app frenada (con su automatización «Frenar app») abre Tom en una pantalla sin **Entrar**: solo se sale volviendo a la pegatina, o en **Ajustes de Tom → Ladrillo** con la salida de emergencia. Tom manda cada rato (inicio, fin y cuántas veces intentaste abrir algo) a `POST /api/ladrillo`; si no hay red, lo reintenta con la sincronización del Freno. Sin cuenta de pago no hay API de Tiempo de uso: solo se bloquea lo que está frenado. Código en `Hoy/Ladrillo.swift`.
 ## Ajustes de Tom desde el icono
 
 Mantén pulsado el icono de Tom → **Ajustes de Tom**. Ahí están las claves, Salud, los avisos, el freno y **Diagnóstico → Comprobar conexión**: la firma (app group, Salud), las claves y si el servidor contesta (con qué código y en cuánto). Si algo sale con ✗, manda una captura.

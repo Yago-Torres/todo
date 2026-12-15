@@ -136,6 +136,7 @@ struct Configurar: View {
             SeccionApariencia()
             SeccionPantallas()
             SeccionFreno()
+            SeccionLadrillo()
 
             if hayClaves {
                 SeccionSinConexion()

@@ -10,6 +10,7 @@ struct PantallaAjustes: View {
                 SeccionApariencia()
                 SeccionPantallas()
                 SeccionFreno()
+                SeccionLadrillo()
                 Section {
                     Button {
                         Haptica.shared.toca(.marcar)

@@ -726,7 +726,45 @@ def lee_pantalla():
         p = {}
     return {"dias": dct(p.get("dias")), "abierta": p.get("abierta") if isinstance(p.get("abierta"), dict) else None,
             "calla": p.get("calla") if isinstance(p.get("calla"), dict) else None,
-            "eventos": p.get("eventos") if isinstance(p.get("eventos"), list) else []}
+            "eventos": p.get("eventos") if isinstance(p.get("eventos"), list) else [],
+            "ladrillo": p.get("ladrillo") if isinstance(p.get("ladrillo"), list) else []}
+
+
+# ---------- Ladrillo: ratos con las distracciones bloqueadas ----------
+# En Tom, acercar el móvil a la pegatina NFC (automatización de Atajos → acción «Ladrillo») activa el modo: el Freno no
+# deja entrar en ninguna app frenada hasta volver a la pegatina. Al desactivarlo, Tom manda el rato: {inicio, fin, intentos}
+# (epoch en s; intentos = aperturas de apps frenadas que se toparon con el ladrillo). Se guarda en pantalla.json.
+LADRILLO_MAX = 24 * 3600
+
+
+def junta_ladrillo(lista, nuevas, hoy):
+    """Añade los ratos nuevos sin duplicar (la clave es el inicio: Tom reintenta hasta que el servidor contesta) y
+    se queda con el último año, por orden."""
+    por_inicio = {int(x["inicio"]): x for x in lista if isinstance(x, dict) and isinstance(x.get("inicio"), (int, float))}
+    for x in nuevas if isinstance(nuevas, list) else []:
+        x = dct(x)
+        try:
+            ini, fin, n = int(x.get("inicio")), int(x.get("fin")), int(x.get("intentos") or 0)
+        except (TypeError, ValueError):
+            continue
+        if 0 < fin - ini <= LADRILLO_MAX and n >= 0:
+            por_inicio[ini] = {"inicio": ini, "fin": fin, "intentos": n}
+    desde = datetime.combine(date.fromisoformat(hoy) - timedelta(days=365), datetime.min.time()).timestamp()
+    return sorted((x for x in por_inicio.values() if x["inicio"] >= desde), key=lambda x: x["inicio"])
+
+
+def resumen_ladrillo(lista, hoy):
+    """Segundos por día (cada rato cuenta en el día en que empezó): hoy, los últimos 7 días y la serie de 30."""
+    por_dia = {}
+    for x in lista:
+        d = datetime.fromtimestamp(x["inicio"]).date().isoformat()
+        por_dia[d] = por_dia.get(d, 0) + x["fin"] - x["inicio"]
+    d0 = date.fromisoformat(hoy)
+    d30 = [(d0 - timedelta(days=i)).isoformat() for i in range(29, -1, -1)]
+    return {"hoy": por_dia.get(hoy, 0), "semana": sum(por_dia.get(d, 0) for d in d30[-7:]),
+            "veces_hoy": sum(1 for x in lista if datetime.fromtimestamp(x["inicio"]).date().isoformat() == hoy),
+            "dias30": [{"dia": d, "s": por_dia.get(d, 0)} for d in d30],
+            "ultimo": lista[-1] if lista else None}
 
 
 def apunta_pantalla(p, app_, evento, ahora):
@@ -1012,6 +1050,18 @@ def pantalla_dias(a: dict, todo_sesion: str = Cookie(None), authorization: str =
     return {"cambios": r["cambios"]}
 
 
+@app.post("/api/ladrillo")
+def ladrillo(a: dict, todo_sesion: str = Cookie(None), authorization: str = Header(None)):
+    """Tom manda los ratos de Ladrillo que aún no ha entregado: {sesiones: [{inicio, fin, intentos}]}."""
+    exige(todo_sesion, authorization)
+    hoy = date.today().isoformat()
+    with cerrojo_pantalla:
+        p = lee_pantalla()
+        p["ladrillo"] = junta_ladrillo(p["ladrillo"], a.get("sesiones"), hoy)
+        guarda(PANTALLA, json.dumps(p, ensure_ascii=False))
+    return resumen_ladrillo(p["ladrillo"], hoy)
+
+
 @app.get("/api/pantalla")
 def get_pantalla(todo_sesion: str = Cookie(None), authorization: str = Header(None)):
     exige(todo_sesion, authorization)
@@ -1026,6 +1076,7 @@ def get_pantalla(todo_sesion: str = Cookie(None), authorization: str = Header(No
     r["dias30"] = [{"dia": d, "s": segundos_dia(p, d) if d in p["dias"] else None} for d in d30]
     s = clean(dct(json.loads(DB.read_text("utf-8")))) if DB.exists() else clean({})
     r["limite_habito"] = next((lim for _, lim in habitos_movil(s["habits"]).values()), None)
+    r["ladrillo"] = resumen_ladrillo(p["ladrillo"], hoy)
     return r
 
 
