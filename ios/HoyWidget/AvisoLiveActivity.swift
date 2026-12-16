@@ -2,7 +2,7 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-/// La isla para el descanso suelto, el pase del freno, la subida de escalada y «Día en la isla».
+/// La isla para el descanso suelto, el Ladrillo, la subida de escalada y «Día en la isla» (lo del pase del freno quedó sin uso el 16/12).
 /// Compacta: icono + mm:ss (o % o anillo); expandida: título, detalle y la barra o la cuenta atrás.
 struct AvisoLiveActivity: Widget {
     var body: some WidgetConfiguration {

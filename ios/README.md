@@ -399,7 +399,6 @@ error dice Hz, canales y categoría de la sesión.
 del entreno serie a serie. Las cuentas atrás son `Text(timerInterval:)`: no despiertan la app; caducan solas y se
 terminan al acabar o al volver a la app.
 - Descanso: va en la actividad del entreno serie a serie.
-- Freno: al «Entrar N min», «Instagram» con la cuenta atrás del pase.
 - Escalada: comprimiendo / subiendo % y «listo» (o el error) al acabar.
 - «Día en la isla» (Configurar, apagado por defecto): anillos de hábitos, pasos y sueño hasta las 22:00.
 
@@ -423,35 +422,39 @@ terminan al acabar o al volver a la app.
   en la cabecera de Hoy con el estado de los datos y se alegra al marcar.
 - **Completar el día** (`CelebracionDia`): confeti con los colores del tema, háptica «día» y su sonido.
 
-## Freno de apps
+## Uso de apps (antes «Freno»)
 
-Tom no puede leer el Tiempo de uso (Apple solo lo deja con cuenta de pago), así que el freno va con Atajos. Una vez por app:
+Tom no puede leer el Tiempo de uso (Apple solo lo deja con cuenta de pago). Hasta el 16/12 había un freno con Atajos
+(espera, «Entrar», pases), pero al volver a la app abría su esquema (`reddit://`) y los enlaces acababan en la portada:
+Yago lo quitó por eso. Ahora Tom **no se pone en medio**; cada cosa la hace quien la hace bien:
 
-1. **Atajos → Automatización → Nueva → App**. Elige la app (Instagram, TikTok…), marca **Se abre** y **Ejecutar inmediatamente**.
-2. Añade la acción **Frenar app** de Tom (búscala por nombre: no cabe entre los 10 recuadros) y escribe el nombre de la app. Las conocidas (Instagram, TikTok, YouTube, Brawl Stars, Clash Royale…) van solas; para otra, pon su esquema de URL en **Enlace** (p. ej. `brawlstars://`).
-3. Añade **Abrir URL** (la acción de Atajos). Coge sola el resultado de la anterior.
+- **El bloqueo, iOS**: Ajustes → Tiempo de uso → **Límites de apps** (y **Tiempo de inactividad** de noche). La app se abre
+  normal, con el enlace; al llegar al límite la tapa iOS. Con un código de Tiempo de uso que no sepas, no te lo saltas.
+- **Tom mide en silencio**, con dos automatizaciones por app (**Ejecutar inmediatamente**, sin **Notificar al ejecutar**):
+  1. **Se abre** → **Abrir app** de Tom (el nombre, tal cual) → **Si** (Resultado · tiene algún valor) → **Abrir URL** con el Resultado.
+  2. **Se cierra** → **App cerrada** de Tom, con el mismo nombre.
+  «Abrir app» apunta la apertura y devuelve un texto vacío, así que no se abre nada; con el **Ladrillo** puesto devuelve
+  `hoy://freno?app=X` y sale su pantalla. «App cerrada» suma el rato (si es de menos de 4 h) y manda los minutos de los
+  últimos 8 días a `POST /api/pantalla/dias` (el hábito del móvil).
+- **«¿Sigues?»** (Configurar → Uso de apps): avisos locales a los 10, 20 y 30 min de abrirla con **Lo dejo** (te trae a
+  Tom y cuenta que lo dejaste) y **Sigo**. Se cancelan al cerrarla.
 
-Para medir el **uso real** (y poder ponerle un límite diario en Configurar → Freno de apps), otra automatización por app: la misma app, solo **Se cierra** y **Ejecutar inmediatamente**, con la acción **App cerrada** de Tom y el mismo nombre. Tom cuenta de abrir a cerrar; pasado el límite del día, la espera es de 30 s y no quedan aperturas libres.
-
-**«¿Sigues?»**: iOS no deja que una app te saque de otra a la fuerza (eso es la API de Tiempo de uso, de pago), así que Tom hace lo máximo posible. Al **Entrar**, programa avisos locales a los 5, 10 y 15 min (en **Configurar → Freno de apps**: «Cada N min» y «Hasta N avisos») con «Llevas 5 min en Instagram. ¿Sigues?» y dos botones: **Salir** (abre Tom en la pantalla de freno con `hoy://freno?app=X&revision=1`: sin espera, enseña cuánto llevas y ofrece **Mejor lo dejo** o **Seguir N min más**) y **N min más** (amplía el pase sin abrir la app). Van como «urgentes» solo si el entitlement time-sensitive está disponible; con cuenta gratis, avisos normales. Se cancelan al cerrar la app (acción **App cerrada**) o al decir **Mejor no**. La isla dinámica / pantalla de bloqueo hace lo mismo sin despertar la app: la actividad del pase caduca (`staleDate`) en cada aviso y pasa a «¿Sigues?» con lo que llevas y un botón **Salir** (un `Link` a esa URL; un `Button(intent:)` obligaría a un intent con `openAppWhenRun`, más frágil). Si el pase acaba y la app sigue abierta, la próxima vez que se abra (**Se abre**) ya no hay pase y salta el freno, con la espera por hora de siempre (5 s, 8 s, 11 s…). Como refuerzo que sí corta: **Ajustes de iOS → Tiempo de uso → Límites de apps** (bloquea la app al llegar al límite).
-
-Sin pase, se abre Tom: respiras unos segundos y eliges **Mejor no** o **Entrar 5 min**. Entrar abre la app con un pase de esos minutos; la espera depende de cuántas veces has entrado en esa app en la hora de reloj en curso: la primera, 5 s; luego +3 s cada vez (8, 11…, tope 30), y al cambiar la hora vuelve a 5. Pasado el límite diario, 30 s. El pase, la **espera inicial**, lo que crece **cada vez más** y las aperturas libres al día se cambian en **Ajustes de Tom → Freno de apps**. Lo que abres no sale del iPhone.
-
-Conocidas (sin Enlace): Instagram, TikTok, YouTube, X, Facebook, Reddit, WhatsApp, Twitch, Threads, BeReal, Telegram, Snapchat, Pinterest, Discord, LinkedIn, Netflix, Spotify, Tinder, Brawl Stars, Clash Royale y Clash of Clans.
+Lo de cada día (aperturas, minutos, «lo dejo») se queda en el app group (`freno.registro`, 30 días). Código en
+`Hoy/Freno.swift` y `Hoy/FrenoAvisos.swift`.
 
 
 ## Ladrillo (modo «brick phone» con NFC)
 
 Una pegatina NFC hace de Brick. En **Atajos → Automatización → + → NFC**, escanea la pegatina y marca **Ejecutar inmediatamente**; añade la acción **Ladrillo** de Tom (Alternar) y un **Si** con su resultado: si es Sí, **Activar modo de concentración** «Ladrillo» y **Establecer filtros de color** (activar); si no, lo mismo desactivando. El modo de concentración «Ladrillo» (Ajustes → Concentración) es el que deja la pantalla de inicio en una sola página con lo esencial; los filtros de color en escala de grises se eligen una vez en Accesibilidad.
 
-Con el ladrillo puesto, cualquier app frenada (con su automatización «Frenar app») abre Tom en una pantalla sin **Entrar**: solo se sale volviendo a la pegatina, o en **Ajustes de Tom → Ladrillo** con la salida de emergencia. Tom manda cada rato (inicio, fin y cuántas veces intentaste abrir algo) a `POST /api/ladrillo`; si no hay red, lo reintenta con la sincronización del Freno. Sin cuenta de pago no hay API de Tiempo de uso: solo se bloquea lo que está frenado. Código en `Hoy/Ladrillo.swift`.
+Con el ladrillo puesto, cualquier app vigilada (con su automatización «Abrir app», ver «Uso de apps») abre Tom en una pantalla sin **Entrar**: solo se sale volviendo a la pegatina, o en **Ajustes de Tom → Ladrillo** con la salida de emergencia. Tom manda cada rato (inicio, fin y cuántas veces intentaste abrir algo) a `POST /api/ladrillo`; si no hay red, lo reintenta con la sincronización del uso de apps. Sin cuenta de pago no hay API de Tiempo de uso: solo se bloquea lo que está vigilado. Código en `Hoy/Ladrillo.swift`.
 
 Mientras dura, la isla dinámica y la pantalla de bloqueo enseñan «Ladrillo» con el rato subiendo y los intentos; Tom avisa a los 30 min, 1, 2, 3, 4, 6 y 8 h, y al quitarlo manda el resumen («1 h 20 min sin distracciones · 3 intentos (Instagram 2, TikTok 1)»). La acción es un `LiveActivityIntent` para poder poner la isla desde Atajos.
 
 Lo que iOS no permite: quitar la **biblioteca de apps** (la página de la derecha) ni cambiar el estilo de los iconos según el modo de concentración. Lo frenado tampoco se abre desde la biblioteca ni desde Spotlight, porque la automatización salta igual. Para que cambie el aspecto sin poner toda la pantalla en grises: en el modo de concentración «Ladrillo», enlaza una **pantalla de bloqueo propia** (con su fondo de inicio, por ejemplo negro liso) y, si quieres, añade al atajo **Establecer aspecto → Oscuro**.
 ## Ajustes de Tom desde el icono
 
-Mantén pulsado el icono de Tom → **Ajustes de Tom**. Ahí están las claves, Salud, los avisos, el freno y **Diagnóstico → Comprobar conexión**: la firma (app group, Salud), las claves y si el servidor contesta (con qué código y en cuánto). Si algo sale con ✗, manda una captura.
+Mantén pulsado el icono de Tom → **Ajustes de Tom**. Ahí están las claves, Salud, los avisos, el uso de apps y **Diagnóstico → Comprobar conexión**: la firma (app group, Salud), las claves y si el servidor contesta (con qué código y en cuánto). Si algo sale con ✗, manda una captura.
 
 ## Notas rápidas y apuntar (`Hoy/Nativo/Notas/`)
 
@@ -608,4 +611,4 @@ Lo que queda:
 - **Tu año en números** (`Nativo/Anio/PantallaAnio.swift`, ruta `/anio.html` sin entrada en la barra): se abre tocando
   «Tu año» en Hoy.
 - **Uso**: cada sección (y cada vista de Inversiones) que abres va a `POST /api/uso` (`Uso.apunta`, en Pestanas.swift).
-- **Freno de noche**: de 23 a 7 (Configurar → Freno), sin aperturas libres, espera doble y pases de 2 min.
+- ~~**Freno de noche**~~: quitado el 16/12 con el freno (ahora, Tiempo de inactividad de iOS).

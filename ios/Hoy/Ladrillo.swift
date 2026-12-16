@@ -4,13 +4,13 @@ import UserNotifications
 
 /// Ladrillo: el modo «brick phone» con una pegatina NFC (la de Yago se llama «fstvl-b»).
 /// Automatización de Atajos «Al escanear la etiqueta NFC» → acción «Ladrillo» de Tom (alterna). Mientras está puesto,
-/// el Freno no deja entrar en ninguna app frenada (sin pase, sin espera, sin aperturas libres): solo se quita volviendo a
+/// las apps vigiladas («Abrir app» en Atajos, Freno.swift) llevan a la pantalla del Ladrillo, sin «Entrar»: solo se quita volviendo a
 /// la pegatina (o, en Configurar, con la salida de emergencia). La acción devuelve Sí/No para que el mismo atajo ponga o
 /// quite un modo de concentración «Ladrillo» y los filtros de color (blanco y negro).
 /// Mientras dura: contador subiendo en la isla dinámica y la pantalla de bloqueo (Isla.ladrillo), avisos a los 30 min,
 /// 1 h, 2 h… y, al quitarlo, un aviso con el rato y los intentos por app.
 /// Cada rato (de poner a quitar, con las aperturas que se toparon con él) va al servidor: POST /api/ladrillo.
-/// La biblioteca de apps (la página de la derecha) no se puede quitar en iOS; lo frenado no se abre desde ahí tampoco.
+/// La biblioteca de apps (la página de la derecha) no se puede quitar en iOS; lo vigilado no se abre desde ahí tampoco.
 enum Ladrillo {
     private static let claveInicio = "ladrillo.inicio"
     private static let claveIntentos = "ladrillo.intentos"
@@ -243,7 +243,7 @@ struct SeccionLadrillo: View {
                 4. Añade «Si» con el resultado: si es Sí → «Activar o desactivar modo de concentración» (Ladrillo, activar) y «Establecer filtros de color» (activar); si no → lo mismo, desactivando.
                 Para el blanco y negro: Ajustes → Accesibilidad → Pantalla y tamaño del texto → Filtros de color → Escala de grises (déjalo apagado; el atajo lo enciende).
 
-                Con el ladrillo puesto, las apps frenadas (las que tienen su automatización «Frenar app») no se abren: sale esta pantalla sin «Entrar». Para que bloquee algo, la app tiene que estar frenada.
+                Con el ladrillo puesto, las apps vigiladas (las que tienen su automatización «Abrir app», en Configurar → Uso de apps) no se abren: sale esta pantalla sin «Entrar». Para que bloquee algo, la app tiene que tener esa automatización.
                 """)
                 .font(.callout)
                 .foregroundStyle(.secondary)

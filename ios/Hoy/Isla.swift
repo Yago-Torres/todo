@@ -2,7 +2,6 @@ import ActivityKit
 import Foundation
 
 /// Lo que Tom pone en la isla dinámica además del entreno serie a serie (EntrenoActividad):
-/// - el pase del freno de apps («Instagram · 4:59»),
 /// - la subida de un intento de escalada (comprimiendo / subiendo % / listo),
 /// - «Día en la isla» (opcional, Configurar): anillos de hábitos, pasos y sueño hasta las 22:00.
 /// Cada actividad caduca sola (staleDate) y se termina al acabar o la próxima vez que la app se activa.
@@ -44,28 +43,6 @@ enum Isla {
             if caducada || diaAcabado || ladrilloQuitado { Task { await a.end(nil, dismissalPolicy: .immediate) } }
         }
     }
-
-    // MARK: freno de apps
-
-    /// El pase hasta `hasta`. Con avisos «¿sigues?» activos, la actividad se queda «caducada» en cada aviso (staleDate) y
-    /// entonces la isla enseña «¿Sigues?», lo que llevas y «Salir»: lo pinta el sistema solo, la app puede estar dormida.
-    static func pase(_ app: AppFrenada, hasta fin: Date) {
-        let inicio = Freno.inicio(app) ?? Date()
-        let minutos = max(1, Int((fin.timeIntervalSince(inicio) / 60).rounded(.up)))
-        let aviso = FrenoAvisos.siguiente(app)
-        pon("freno", .init(titulo: app.nombre, detalle: "Pase de \(minutos) min", icono: "hourglass", inicio: inicio, fin: fin,
-                           enlace: FrenoAvisos.activos ? app.revision.absoluteString : nil),
-            caduca: min(fin, aviso ?? fin))
-        guard !FrenoAvisos.activos else { return }   // con avisos, se queda en «¿sigues?» hasta cerrar o volver a Tom
-        Task {
-            try? await Task.sleep(for: .seconds(Double(minutos * 60) + 2))
-            if let a = actividad("freno"), (a.content.state.fin ?? .distantFuture) <= Date() {
-                await a.end(nil, dismissalPolicy: .immediate)
-            }
-        }
-    }
-
-    static func terminaPase() { quita("freno") }
 
     // MARK: ladrillo
 
