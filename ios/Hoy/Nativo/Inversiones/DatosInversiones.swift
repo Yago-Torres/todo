@@ -131,10 +131,15 @@ struct TotalInv: Decodable, Hashable {
     var comisiones: Double
     var terMedio: Double
     var dia: Double
+    /// Lo ganado o perdido de verdad, con lo ya vendido y los dividendos (17/12); el % es sobre todo lo comprado.
+    /// Opcionales: un servidor de antes no los manda (entonces se enseña la latente).
+    var resultado: Double?
+    var resultadoPct: Double?
 
     enum CodingKeys: String, CodingKey {
-        case valor, coste, latente, rent, realizado, dividendos, comisiones, dia
+        case valor, coste, latente, rent, realizado, dividendos, comisiones, dia, resultado
         case terMedio = "ter_medio"
+        case resultadoPct = "resultado_pct"
     }
 }
 
@@ -271,6 +276,11 @@ struct InformeInv: Decodable {
     /// Lo que tienes ahora, de más a menos valor.
     var abiertas: [PosicionInv] {
         posiciones.filter { $0.cantidad > 0 }.sorted { ($0.valor ?? 0) > ($1.valor ?? 0) }
+    }
+
+    /// Lo que ya vendiste del todo y dejó ganancia o pérdida (también cuenta en la ganancia total).
+    var vendidas: [PosicionInv] {
+        posiciones.filter { $0.cantidad <= 0 && ($0.realizado != 0 || $0.dividendos != 0) }
     }
 
     func activo(_ id: String) -> ActivoInv? { activos.first { $0.id == id } }

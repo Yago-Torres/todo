@@ -1701,6 +1701,10 @@ def test_inversiones():
     assert p["cantidad"] == 5 and p["coste"] == 100.5 and p["valor"] == 200 and p["latente"] == 99.5
     assert p["realizado"] == round(15 * 30 - 1 - (101 + 5 * 20.1), 2) and p["dividendos"] == 2 and p["comisiones"] == 3
     assert p["dia"] == round((40 / 40 - 1) * 100, 2) and p["peso"] == 100
+    # la ganancia total cuenta lo vendido y los dividendos (17/12); el % sobre todo lo comprado (101 + 201)
+    rt = inv.resultado_total([p, {**p, "latente": None, "realizado": -12.5, "dividendos": 0, "aportado": 50}])
+    assert rt["resultado"] == round(99.5 + p["realizado"] + 2 - 12.5, 2) and rt["aportado"] == 352
+    assert rt["resultado_pct"] == round(rt["resultado"] / 352 * 100, 2) and inv.resultado_total([])["resultado_pct"] is None
     # planes de ahorro: el día que toca (fin de semana → lunes), con el precio de ese día, una vez por mes
     assert inv.dia_plan(2026, 3, 7) == date(2026, 3, 9) and inv.dia_plan(2026, 3, 2) == date(2026, 3, 2)
     pl = inv.limpia({**datos, "planes": [{"id": "p", "activo": "a", "importe": 51, "comision": 1, "dia": 2, "desde": "2026-01-01"},

@@ -485,10 +485,10 @@ proyección): Tom solo pinta `GET /api/inversiones`, así que la web y el iPhone
 - `DatosInversiones`: el informe (con su copia de Local, sin red) y lo que escribe (precios y perfil, con red).
   `informe.invest` dice de qué cartera de invest sale (`sincronizada`); `PerfilInv.riesgo` es el perfil del comité de invest.
   `DineroES` formatea el dinero como la web; `ColoresInv.serie` son los `--serie-N` de calma.css.
-- `CarteraInversiones`: cifras, evolución (valor, lo metido y «todo en la referencia», con selección al tocar), las
+- `CarteraInversiones`: cifras (la «Ganancia total» cuenta lo ya vendido: `total.resultado`, 17/12), evolución (valor, lo metido y «todo en la referencia», con selección al tocar), las
   posiciones (su ficha, `HojaPosicionInv`, con el precio de tres años, el coste medio, tus operaciones y «Ver en invest»,
   que abre su ficha dentro de Tom)
-  y el reparto. Debajo de las cifras, de qué cartera de invest sale y cuántas provisionales esperan a llegar allí.
+  y el reparto; bajo las posiciones, «Ya vendidas» (`vendidas`: cerradas con ganancia o pérdida). Debajo de las cifras, de qué cartera de invest sale y cuántas provisionales esperan a llegar allí.
 - **«Abrir invest»** (04/12, arriba a la derecha): invest.yagotg.dev entera dentro de Tom, a pantalla completa
   (`WebInvest.swift`, un WKWebView; no es un port). Cada carga de la página lleva el service token de Tom y Access
   contesta con su cookie, que sirve para las peticiones de dentro; una navegación sin cabeceras se repite con ellas

@@ -58,6 +58,23 @@ struct CarteraInversiones: View {
                 .buttonStyle(.plain)
                 if i < inf.abiertas.count - 1 { Divider().overlay(Tema.linea) }
             }
+            if !inf.vendidas.isEmpty {
+                Text("Ya vendidas").font(Tema.fuente(.pequeno, peso: .semibold)).foregroundStyle(Tema.suave)
+                    .padding(.top, Tema.Espacio.s)
+                ForEach(inf.vendidas) { p in
+                    let r = p.realizado + p.dividendos
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(p.nombre).font(Tema.fuente(.texto, peso: .medium)).foregroundStyle(Tema.texto).lineLimit(1)
+                            Text(p.dividendos != 0 ? "\(p.simbolo) · con \(DineroES.eur(p.dividendos)) de dividendos" : "\(p.simbolo) · al vender")
+                                .font(Tema.fuente(.pequeno)).foregroundStyle(Tema.suave).lineLimit(1)
+                        }
+                        Spacer(minLength: Tema.Espacio.s)
+                        Text(DineroES.signo(r)).font(Tema.fuente(.texto)).foregroundStyle(DineroES.color(r)).monospacedDigit()
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+            }
             HStack(spacing: Tema.Espacio.m) {
                 Button {
                     actualizando = true
@@ -95,12 +112,17 @@ private struct CifrasInv: View {
         let t = inf.total
         let metido = inf.serie.last?.metido ?? 0
         let n = inf.abiertas.count
-        let extra = [t.realizado != 0 ? "vendido \(DineroES.signo(t.realizado))" : "",
-                     t.dividendos != 0 ? "dividendos \(DineroES.eur(t.dividendos))" : "",
+        let extra = [t.dividendos != 0 ? "dividendos \(DineroES.eur(t.dividendos))" : "",
                      t.comisiones != 0 ? "comisiones \(DineroES.eur(t.comisiones))" : ""].filter { !$0.isEmpty }
         LazyVGrid(columns: [GridItem(.flexible(), spacing: Tema.Espacio.m), GridItem(.flexible())], spacing: Tema.Espacio.m) {
             cifra("Valor", DineroES.eur(t.valor), n == 0 ? "Sin posiciones" : n == 1 ? "1 posición" : "\(n) posiciones", Tema.texto)
-            cifra("Ganancia sin vender", DineroES.signo(t.latente), DineroES.pct(t.rent), DineroES.color(t.latente))
+            if let r = t.resultado {
+                // la de verdad, con lo ya vendido; lo que va sin vender, debajo
+                cifra("Ganancia total", DineroES.signo(r), "\(DineroES.pct(t.resultadoPct)) · sin vender \(DineroES.signo(t.latente))",
+                      DineroES.color(r))
+            } else {
+                cifra("Ganancia sin vender", DineroES.signo(t.latente), DineroES.pct(t.rent), DineroES.color(t.latente))
+            }
             cifra("Hoy", DineroES.signo(t.dia), t.valor - t.dia != 0 ? DineroES.pct(t.dia / (t.valor - t.dia) * 100) : "",
                   DineroES.color(t.dia))
             cifra("Metido (neto)", DineroES.eur(metido), extra.first ?? "coste de lo que tienes", Tema.texto)

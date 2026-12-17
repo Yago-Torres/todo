@@ -64,6 +64,8 @@
   .pos .r { font-size: var(--t-pequeno); }
   .pos .peso { grid-column: 1 / -1; height: 4px; border-radius: 99px; background: var(--carta-2); overflow: hidden; margin-top: 6px; }
   .pos .peso i { display: block; height: 100%; width: var(--p); background: var(--c, var(--acento)); }
+  .vendidas-t { font-size: var(--t-pequeno); font-weight: 600; color: var(--suave); margin: 18px 4px 2px; }
+  .pos.vendida { cursor: default; }
   .pos[aria-expanded="true"] { background: var(--carta-2); border-radius: var(--r-s); }
   .detalle { padding: 12px 4px 16px; display: grid; gap: 12px; }
   .datos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px 14px; font-size: var(--t-pequeno); }
@@ -200,7 +202,7 @@
   <section class="vista" id="v-cartera">
     <div class="kpis">
       <div class="kpi grande c-carta"><small>Valor</small><b id="k-valor">—</b><small id="k-valor-s"></small></div>
-      <div class="kpi c-carta"><small>Ganancia sin vender</small><b id="k-lat">—</b><small id="k-lat-s"></small></div>
+      <div class="kpi c-carta"><small>Ganancia total</small><b id="k-lat">—</b><small id="k-lat-s"></small></div>
       <div class="kpi c-carta"><small>Hoy</small><b id="k-dia">—</b><small id="k-dia-s"></small></div>
       <div class="kpi c-carta"><small>Metido (neto)</small><b id="k-met">—</b><small id="k-met-s"></small></div>
     </div>
@@ -592,13 +594,15 @@ function pintaCartera() {
   const t = I.total, abiertas = I.posiciones.filter(p => p.cantidad > 0);
   $("#k-valor").textContent = eur(t.valor);
   $("#k-valor-s").textContent = abiertas.length ? `${abiertas.length} posici${abiertas.length === 1 ? "ón" : "ones"}` : "Sin posiciones";
-  $("#k-lat").textContent = signo(t.latente); $("#k-lat").className = color(t.latente);
-  $("#k-lat-s").textContent = pct(t.rent);
+  // la ganancia de verdad, con lo ya vendido (17/12); lo que va sin vender, debajo
+  $("#k-lat").textContent = signo(t.resultado); $("#k-lat").className = color(t.resultado);
+  $("#k-lat-s").textContent = `${pct(t.resultado_pct)} · sin vender ${signo(t.latente)}`;
+  $("#k-lat-s").title = t.realizado ? `Ya vendido: ${signo(t.realizado)}` : "";
   $("#k-dia").textContent = signo(t.dia); $("#k-dia").className = color(t.dia);
   $("#k-dia-s").textContent = t.valor ? pct(t.dia / (t.valor - t.dia) * 100) : "";
   const metido = I.serie.length ? I.serie.at(-1).metido : 0;
   $("#k-met").textContent = eur(metido);
-  $("#k-met-s").textContent = [t.realizado ? `vendido ${signo(t.realizado)}` : "", t.dividendos ? `dividendos ${eur(t.dividendos)}` : "", t.comisiones ? `comisiones ${eur(t.comisiones)}` : ""].filter(Boolean).join(" · ") || "coste de lo que tienes";
+  $("#k-met-s").textContent = [t.dividendos ? `dividendos ${eur(t.dividendos)}` : "", t.comisiones ? `comisiones ${eur(t.comisiones)}` : ""].filter(Boolean).join(" · ") || "coste de lo que tienes";
 
   const DIAS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
   const tapa = !I.mirar && !verAhora;
@@ -663,8 +667,21 @@ $("#rangos").onclick = e => { const b = e.target.closest("button"); if (b) { ran
 function posiciones() {
   const t = tokens(), caja = $("#posiciones");
   const lista = I.posiciones.filter(p => p.cantidad > 0).sort((a, b) => (b.valor || 0) - (a.valor || 0));
+  // lo que ya vendiste del todo, con lo ganado o perdido (17/12): también cuenta en la «Ganancia total»
+  const vendidas = I.posiciones.filter(p => p.cantidad <= 0 && (p.realizado || p.dividendos));
+  const pintaVendidas = () => {
+    if (!vendidas.length) return;
+    caja.append(el("h3", "vendidas-t", "Ya vendidas"));
+    for (const p of vendidas) {
+      const f = el("div", "pos vendida");
+      f.append(el("span", "n", p.nombre), el("span", `v ${color(p.realizado + p.dividendos)}`, signo(p.realizado + p.dividendos)),
+               el("small", null, `${p.simbolo} · ganado o perdido al vender${p.dividendos ? ` (con ${eur(p.dividendos)} de dividendos)` : ""}`));
+      caja.append(f);
+    }
+  };
   if (!lista.length) {
     caja.replaceChildren(el("p", "vacio", I.activos.length ? "Ahora mismo no tienes nada abierto." : "Aún no hay nada. Ve a Operaciones y apunta tu primera compra."));
+    pintaVendidas();
     return;
   }
   caja.replaceChildren();
@@ -682,6 +699,7 @@ function posiciones() {
     caja.append(f);
     if (abierta === p.id) caja.append(detalle(p, c));
   });
+  pintaVendidas();
 }
 
 function detalle(p, c) {

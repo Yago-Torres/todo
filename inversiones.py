@@ -751,6 +751,17 @@ def posiciones(ops, activos, precios, hoy=None):
     return salida
 
 
+def resultado_total(pos):
+    """Lo ganado o perdido de verdad, contando lo ya vendido (17/12, Yago: «las pérdidas que he vendido no las cuenta»):
+    lo que va sin vender + lo realizado en ventas + dividendos. Las comisiones ya van dentro (en el coste de cada compra
+    y restadas de cada venta). El % es sobre todo lo que has comprado alguna vez (como el «Total gain» de invest)."""
+    latente = sum((x["latente"] or 0) for x in pos)
+    resultado = latente + sum(x["realizado"] for x in pos) + sum(x["dividendos"] for x in pos)
+    aportado = sum(x["aportado"] for x in pos)
+    return {"resultado": round(resultado, 2), "resultado_pct": round(resultado / aportado * 100, 2) if aportado else None,
+            "aportado": round(aportado, 2)}
+
+
 def serie_cartera(ops, activos, precios, referencia, hoy=None, pesos=None):
     """Día a día: valor, dinero metido (neto de ventas), lo que tendrías si cada euro hubiera ido a la referencia y,
     con `pesos` ({símbolo: %}), lo que tendrías repartiendo cada compra como la cartera modelo (sin rebalancear)."""
@@ -846,7 +857,7 @@ def informe(hoy=None):
                   "rent": round((valor / coste - 1) * 100, 2) if coste else None,
                   "realizado": round(sum(x["realizado"] for x in pos), 2), "dividendos": round(sum(x["dividendos"] for x in pos), 2),
                   "comisiones": round(sum(x["comisiones"] for x in pos), 2), "ter_medio": round(ter, 3),
-                  "dia": round(sum(x["dia_eur"] or 0 for x in pos), 2)},
+                  "dia": round(sum(x["dia_eur"] or 0 for x in pos), 2), **resultado_total(pos)},
         "reparto": reparto, "serie": serie,
         "historicos": {a["simbolo"]: dict(sorted(p.get(a["simbolo"], {}).get("dias", {}).items())[-1300:]) for a in d["activos"]},
         "referencia": {"simbolo": d["perfil"]["referencia"], "nombre": p.get(d["perfil"]["referencia"], {}).get("nombre")},
@@ -1157,7 +1168,7 @@ Hoy es {hoy.isoformat()} (domingo). Esta es la review semanal automática de mi 
 ### Posiciones actuales (calculadas por la app con FIFO, precios de Yahoo Finance pasados a euros)
 {_md_cartera(inf)}
 
-Totales: valor {t['valor']:.2f} €, coste {t['coste']:.2f} €, plusvalía latente {t['latente']:.2f} € ({t['rent'] if t['rent'] is not None else '?'} %), realizado {t['realizado']:.2f} €, dividendos {t['dividendos']:.2f} €, comisiones pagadas {t['comisiones']:.2f} €, TER medio ponderado {t['ter_medio']} % (solo de los que tienen TER apuntado).
+Totales: valor {t['valor']:.2f} €, coste {t['coste']:.2f} €, resultado total contando lo vendido {t['resultado']:.2f} € ({t['resultado_pct'] if t['resultado_pct'] is not None else '?'} % de todo lo comprado), plusvalía latente {t['latente']:.2f} € ({t['rent'] if t['rent'] is not None else '?'} %), realizado {t['realizado']:.2f} €, dividendos {t['dividendos']:.2f} €, comisiones pagadas {t['comisiones']:.2f} €, TER medio ponderado {t['ter_medio']} % (solo de los que tienen TER apuntado).
 
 Impuestos (IRPF, base del ahorro, calculado con FIFO en la página; régimen {fz['regimen']}): este año ({fz['anio']}) llevo {fz['ganancias']:.2f} € de ganancias netas por ventas y {fz['dividendos']:.2f} € de dividendos → base {fz['renta']['base']:.2f} €, cuota estimada {fz['renta']['cuota']:.2f} €. Pérdidas de años anteriores por compensar: {fz['previas']:.2f} €. Si vendiera todo hoy pagaría {fz['si_vendes']['impuesto']:.2f} € más y me quedarían {fz['si_vendes']['neto']:.2f} €. Usa estas cifras; si propones vender algo, di cuánto impuesto supone y si conviene esperar a enero, compensar con pérdidas o respetar la regla de los 2 meses.
 Comparación: si cada euro que he metido hubiera ido al mismo tiempo a {inf['referencia']['simbolo']} ({inf['referencia']['nombre'] or '?'}), hoy tendría {ref.get('referencia') or '?'} € frente a {ref.get('valor') or '?'} €.
@@ -1325,7 +1336,7 @@ def avisa(hoy, texto, inf):
     cuerpo = re.sub(r"\*\*(.+?)\*\*", r"\1", (resumen.group(1) if resumen else texto[:800]).strip())
     t = inf["total"]
     msg = (f"<b>Review de inversiones · {hoy.day}/{hoy.month}</b>\n"
-           f"Cartera: {t['valor']:,.2f} € ({t['latente']:+,.2f} €)\n\n{html.escape(cuerpo[:3000])}\n\n"
+           f"Cartera: {t['valor']:,.2f} € · en total {t['resultado']:+,.2f} € ({t['latente']:+,.2f} € sin vender)\n\n{html.escape(cuerpo[:3000])}\n\n"
            f"Entera, con gráficas: https://todo.yagotg.dev/inversiones.html?review={hoy.isoformat()}")
     _telegram(msg)
 
