@@ -1113,6 +1113,20 @@ def test_bancos():
     tipos = sorted((m["imp"], m["tipo"]) for m in ms)
     assert tipos == [(70, "ingreso"), (70, "traspaso"), (70, "traspaso"), (475, "neteado"), (500, "gasto"), (950, "gasto")], tipos
     assert next(m for m in ms if m["imp"] == 950)["neto"] == 475
+    # 18/12: la nómina lejos del día de cobro es una paga extra; lo que entra se apunta con la mejor suposición
+    assert not bancos.lejos_del_cobro("2026-11-26", 27) and bancos.lejos_del_cobro("2026-12-16", 27)
+    assert not bancos.lejos_del_cobro("2027-03-01", 30) and not bancos.lejos_del_cobro("2027-01-02", 30)   # febrero tiene 28; y cruza el año
+    gs = [{"id": "g1", "dia": "2026-12-17", "importe": 42.99, "comercio": "Distrokid Musician+", "nota": "", "viaje": ""},
+          {"id": "g2", "dia": "2026-12-02", "importe": 548.16, "comercio": "LAKE RINS", "nota": "alquiler diciembre", "viaje": ""}]
+    ins = [{"id": "i1", "dia": "2026-11-30", "importe": 30, "tipo": "devuelve", "comercio": "Bizum de Alberto G (ya esta)"},
+           {"id": "i2", "dia": "2026-10-06", "importe": 100, "tipo": "extra", "comercio": "Bizum de Luis M (octubre)"},
+           {"id": "i3", "dia": "2026-11-11", "importe": 120, "tipo": "devuelve", "comercio": "Bizum de Luis M (jo malone)"}]
+    e = lambda c, banco="santander", crudo="": bancos.adivina_entrada({"concepto": c, "crudo": crudo or c, "banco": banco, "imp": 15, "dia": "2026-12-15"}, ins, gs)
+    assert e("Bizum de Pablo R (distrokid dual 2026 2027)") == {"tipo": "devuelve", "contra": "g1", "como": "te devuelven de Distrokid Musician+"}
+    assert e("Bizum de Ana B (diciembre)")["tipo"] == "extra"   # el mes no casa con «alquiler diciembre»
+    assert e("Bizum de Luis M (para ti)") == {"tipo": "devuelve", "como": "te devuelven algo, como la última vez"}
+    assert e("LIQUIDACION POR BONIFICACION DE CAMPAÑA")["nombre"] == "Bonificación del banco" and e("Trade Republic", "tr")["tipo"] == "extra"
+    assert e("Bizum de Nadie (cenita china)") == {"tipo": "devuelve", "como": "te devuelven algo"}
     print("bancos ok")
 
 

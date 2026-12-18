@@ -157,6 +157,7 @@ def actualiza_saldos(hoy=None):
 
 # ---------- movimientos → Gastos (02/12, Yago: «lleva movimientos de bancos a gastos en vez de capturas») ----------
 import hashlib
+import calendar
 import re
 
 MOVS = FICHERO.with_name("bancos-movs.json")   # {uid: {banco, iban4, movs: [lo que da Enable Banking]}}
@@ -174,6 +175,14 @@ def lee_movs():
         return json.loads(MOVS.read_text("utf-8"))
     except (OSError, ValueError):
         return {}
+
+
+def junta(viejo, nuevos, desde):
+    """Lo de antes del corte se queda; lo de después, lo que dice el banco ahora. El corte es `desde` o la fecha más
+    antigua que devuelve el banco si es anterior: Trade Republic da cargos de antes de `date_from` y sin referencia,
+    y cada pasada los volvía a juntar con los guardados (13/12: cada cargo de su tarjeta apuntado hasta 5 veces)."""
+    corte = min([desde] + [m["booking_date"] for m in nuevos if m.get("booking_date")])
+    return [m for m in viejo if (m.get("booking_date") or "") < corte] + nuevos
 
 
 def actualiza_movimientos(dias=None):
@@ -195,9 +204,7 @@ def actualiza_movimientos(dias=None):
             except Exception as e:
                 fallos.append(f"{banco}: {e}"[:300])
                 continue
-            # lo de antes de `desde` se queda; lo de después, lo que dice el banco ahora
-            guardado[c["uid"]] = {"banco": banco, "iban4": c["iban"][-4:],
-                                  "movs": [m for m in viejo if (m.get("booking_date") or "") < desde] + nuevos}
+            guardado[c["uid"]] = {"banco": banco, "iban4": c["iban"][-4:], "movs": junta(viejo, nuevos, desde)}
     tmp = MOVS.with_name(f".{MOVS.name}.tmp")
     tmp.write_text(json.dumps(guardado, ensure_ascii=False, indent=1), "utf-8")
     os.chmod(tmp, 0o600)
@@ -350,14 +357,72 @@ def emparejar(movs, apuntados, clave="importe"):
 DESDE = "2026-12-02"   # lo de antes lo cuadró Yago a mano el 02/12 (ver docs); de aquí en adelante, solo
 
 
+def lejos_del_cobro(dia, cobro, margen=5):
+    """¿Llega la nómina a más de `margen` días del día de cobro? Entonces no es el sueldo del ciclo (ese ya es
+    `ajustes.ingreso` de Gastos) sino una paga extra, y se apunta como ingreso extra (18/12, Yago: «no lee ingresos»: la
+    de Navidad de Capgemini llegó el 16/12 y no salía en ningún sitio)."""
+    d = date.fromisoformat(dia)
+
+    def cobro_en(k):
+        y, mes = d.year + (d.month - 1 + k) // 12, (d.month - 1 + k) % 12 + 1
+        return date(y, mes, min(cobro, calendar.monthrange(y, mes)[1]))
+    return min(abs((cobro_en(k) - d).days) for k in (-1, 0, 1)) > margen
+
+
+MESES = re.compile(r"\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\b", re.I)
+BANCO_DA = re.compile(r"bonificaci[oó]n|intereses|remuneraci[oó]n", re.I)
+NO_DICEN = {"bizum", "concepto", "favor", "transferencia", "compra", "pago", "movil", "tarjeta", "para", "sin"}
+
+
+def _palabras(s):
+    return set(re.findall(r"[a-záéíóúñü]{4,}", s.lower())) - NO_DICEN - {x.lower() for x in MESES.findall(s)}
+
+
+def adivina_entrada(m, ingresos, gastos):
+    """Lo que entra y no es nómina ni devolución de tienda (un Bizum, la bonificación del banco). Hasta el 18/12 esperaba
+    a que Yago dijera qué era y mientras no contaba (siete Bizums sin apuntar desde el 07/12). Ahora se apunta con la mejor
+    suposición, que se cambia en Tom (Gastos → Ingresos):
+    1. lo da el banco (bonificación, intereses; en TR, los céntimos): extra;
+    2. el concepto nombra un gasto de esos días (que cueste al menos eso, a ±20 días): te devuelven tu parte, contra él;
+    3. el concepto es un mes («diciembre»: lo que te da la familia cada mes): extra;
+    4. quien te lo manda ya te mandó antes: lo mismo que la última vez;
+    5. si no, te devuelven algo (lo normal en un Bizum de un amigo), de la categoría que adivine Gastos."""
+    x = re.match(r"Bizum de (.+?)(?: \((.*)\))?$", m["concepto"])
+    quien, dice = (x.group(1).lower(), x.group(2) or "") if x else ("", m["concepto"])
+    if m["banco"] == "tr" or BANCO_DA.search(m["crudo"]):
+        return {"tipo": "extra", "como": "extra", "nombre": "Intereses de Trade Republic" if m["banco"] == "tr" else "Bonificación del banco"}
+    pal = _palabras(dice)
+    cand = [g for g in gastos if not g.get("viaje") and g["importe"] >= m["imp"] and _dias(g["dia"], m["dia"]) <= 20
+            and pal & _palabras(f"{g.get('comercio') or ''} {g.get('nota') or ''}")]
+    if cand:
+        g = min(cand, key=lambda g: _dias(g["dia"], m["dia"]))
+        return {"tipo": "devuelve", "contra": g["id"], "como": f"te devuelven de {g.get('comercio') or g.get('nota') or 'un gasto'}"}
+    if MESES.search(dice):
+        return {"tipo": "extra", "como": "extra"}
+    antes = [i for i in ingresos if quien and (i.get("comercio") or "").lower().startswith(f"bizum de {quien}")]
+    if antes:
+        t = max(antes, key=lambda i: i["dia"])["tipo"]
+        return {"tipo": t, "como": ("extra" if t == "extra" else "te devuelven algo") + ", como la última vez"}
+    return {"tipo": "devuelve", "como": "te devuelven algo"}
+
+
 def a_gastos(desde=DESDE, ver=False):
-    """Apunta en Gastos los cargos (y las devoluciones de tarjeta) desde `desde` que aún no están. Devuelve lo hecho
-    y las entradas que no sabe qué son (Bizums, transferencias de otros: las decides tú)."""
+    """Apunta en Gastos los cargos desde `desde` que aún no están, y lo que entra: devoluciones de tarjeta, pagas extra
+    (`lejos_del_cobro`) y lo demás con la mejor suposición (`adivina_entrada`). Un ingreso que ya apuntó una vez no lo
+    vuelve a apuntar aunque lo borres (`ingresos_apuntados` en bancos.json). Devuelve lo hecho (lo que entra lleva `como`)
+    y las dudas: las compras en TR que invest aún no tiene."""
     movs = [m for m in clasifica(normaliza(), compras_tr()) if m["dia"] >= desde]
     estado = _gastos("GET", "/api/estado")
     cargos = [m for m in movs if m["tipo"] == "gasto"]
     ya, _ = emparejar([{**m, "imp": m.get("neto", m["imp"])} for m in cargos], [g for g in estado["gastos"] if g["dia"] >= (date.fromisoformat(desde) - timedelta(days=MARGEN)).isoformat()])
     hechos, dudas = [], [m for m in movs if m["tipo"] == "posible_compra"]
+    ya_ingresos, nuevos = set(lee().get("ingresos_apuntados") or []), []
+
+    def apunta_ingreso(m, cuerpo):
+        hechos.append(m)
+        nuevos.append(m["id"])
+        if not ver:
+            _gastos("POST", "/api/ingreso", {"id": m["id"], "importe": m["imp"], "dia": m["dia"], "src": "banco", **cuerpo})
     for m, g in zip(cargos, ya):
         imp = m.get("neto", m["imp"])
         if g and not (g["id"] == m["id"] and abs(g["importe"] - imp) > 0.005):   # ya está (y con su importe)
@@ -369,21 +434,30 @@ def a_gastos(desde=DESDE, ver=False):
     semanales = [m for m in movs if m["tipo"] == "ingreso"]
     yas, _ = emparejar(semanales, [i for i in estado.get("ingresos") or [] if i["dia"] >= desde])
     for m, i in zip(semanales, yas):
-        if not i:
-            hechos.append(m)
-            if not ver:
-                _gastos("POST", "/api/ingreso", {"id": m["id"], "importe": m["imp"], "tipo": "extra", "comercio": m["concepto"], "dia": m["dia"], "src": "banco"})
+        if not i and m["id"] not in ya_ingresos:
+            apunta_ingreso(m, {"tipo": "extra", "comercio": m["concepto"]})
     entradas = [m for m in movs if m["tipo"] == "entrada"]
     yai, _ = emparejar(entradas, [i for i in estado.get("ingresos") or [] if i["dia"] >= desde])
     for m, i in zip(entradas, yai):
-        if i:
+        if i or m["id"] in ya_ingresos:
             continue
         if m["codigo"] in ("MCRD", "CCRD") or re.match(r"(?:DEVOLUCION|ABONO)", m["crudo"], re.I):   # devolución de una tienda
-            hechos.append(m)
-            if not ver:
-                _gastos("POST", "/api/ingreso", {"id": m["id"], "importe": m["imp"], "tipo": "devuelve", "comercio": m["concepto"], "dia": m["dia"], "src": "banco"})
+            apunta_ingreso(m, {"tipo": "devuelve", "comercio": m["concepto"]})
         else:
-            dudas.append(m)
+            a = adivina_entrada(m, estado.get("ingresos") or [], estado["gastos"])
+            m["como"] = a["como"]
+            apunta_ingreso(m, {"tipo": a["tipo"], "comercio": a.get("nombre") or m["concepto"], **({"contra": a["contra"]} if a.get("contra") else {})})
+    cobro = (estado.get("ajustes") or {}).get("dia_cobro") or 28
+    pagas = [m for m in movs if m["tipo"] == "nomina" and lejos_del_cobro(m["dia"], cobro)]
+    yap, _ = emparejar(pagas, [i for i in estado.get("ingresos") or [] if i["dia"] >= desde])
+    for m, i in zip(pagas, yap):
+        if not i and m["id"] not in ya_ingresos:
+            m["como"] = "paga extra"
+            apunta_ingreso(m, {"tipo": "extra", "comercio": "Paga extra" + (" (Capgemini)" if "capgemini" in m["crudo"].lower() else "")})
+    if nuevos and not ver:
+        d = lee()
+        d["ingresos_apuntados"] = sorted(set(d.get("ingresos_apuntados") or []) | set(nuevos))[-2000:]
+        guarda(d)
     return hechos, dudas
 
 
@@ -445,25 +519,25 @@ if __name__ == "__main__":
         _, f1 = actualiza_saldos()
         f2 = actualiza_movimientos()
         hechos, dudas = a_gastos(ver="--ver" in a)
-        # las entradas que no sé qué son (un Bizum: ¿te devuelven algo o te lo regalan?) y las compras en TR que invest
-        # aún no tiene, una vez cada una
+        # lo que entra, con lo que se ha supuesto (un Bizum: ¿te devuelven algo o te lo regalan?), y las compras en TR
+        # que invest aún no tiene, una vez cada una
         d = lee()
         avisados = set(d.get("avisados") or [])
-        nuevas = [m for m in dudas if m["id"] not in avisados]
+        nuevas = [m for m in dudas + [m for m in hechos if m.get("como")] if m["id"] not in avisados]
         if nuevas and "--ver" not in a:
             import aviso
-            entran = [m for m in nuevas if m["tipo"] != "posible_compra"]
+            entran = [m for m in nuevas if m.get("como")]
             compras = [m for m in nuevas if m["tipo"] == "posible_compra"]
             if entran:
-                aviso.avisa("Dinero que entra", "; ".join(f"+{m['imp']:.2f} € {m['concepto']}".replace(".", ",", 1) for m in entran[:5])
-                            + ". Apúntalo en Gastos como devolución o extra.", "bancos-entradas", "/gastos.html")
+                aviso.avisa("Dinero que entra", "; ".join(f"+{m['imp']:.2f} € {m['concepto']}: {m['como']}".replace(".", ",", 1) for m in entran[:5])
+                            + ". Si no es eso, cámbialo en Gastos → Ingresos.", "bancos-entradas", "/gastos.html")
             if compras:
                 aviso.avisa("¿Compra en Trade Republic?", "; ".join(f"−{m['imp']:.2f} € el {m['dia'][8:]}/{m['dia'][5:7]}".replace(".", ",", 1) for m in compras[:5])
                             + " no está en invest. En Trade Republic exporta las transacciones y compártelas con Tom.", "bancos-compras", "/inversiones.html")
             d["avisados"] = sorted(avisados | {m["id"] for m in nuevas})[-500:]
             guarda(d)
-        print(f"gastos: {len(hechos)} apuntados, {len(dudas)} entradas por decidir; fallos: {f1 + f2}")
+        print(f"gastos: {len(hechos)} apuntados, {len(dudas)} compras en TR por confirmar; fallos: {f1 + f2}")
         for m in hechos + dudas:
-            print(f"  {m['tipo']:8} {m['dia']} {'-' if m['sale'] else '+'}{m['imp']:.2f} {m['concepto']}")
+            print(f"  {m['tipo']:8} {m['dia']} {'-' if m['sale'] else '+'}{m['imp']:.2f} {m['concepto']}" + (f" → {m['como']}" if m.get("como") else ""))
     else:
         print(__doc__)
