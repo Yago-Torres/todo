@@ -3,177 +3,91 @@ import SwiftUI
 // Configurar → Apariencia y Pantallas. Todo cambia al momento (Aspecto es @Observable) y se guarda en el servidor,
 // así que la web lo coge también.
 
-/// "#RRGGBB" de un Color (lo que devuelve el ColorPicker).
-private func hexDe(_ c: Color) -> String {
-    var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-    UIColor(c).getRed(&r, green: &g, blue: &b, alpha: &a)
-    func canal(_ x: CGFloat) -> Int { Int((max(0, min(1, x)) * 255).rounded()) }
-    return String(format: "#%02X%02X%02X", canal(r), canal(g), canal(b))
-}
-
 private func colorDe(_ css: String) -> Color { Color(uiColor: UIColor(css: css)) }
 
-/// Configurar → Apariencia: vista previa y la rejilla de temas (al estilo monkeytype).
+/// Un color básico: el acento y el fondo que le van (los mismos cinco que /ajustes.html).
+struct ColorBasico: Identifiable {
+    let id: String
+    let nombre: String
+    let base: String
+}
+
+/// Configurar → Apariencia (26/12, Yago: Ajustes estaba «super cargado de temas viejos»; «haz lo mismo en Tom»).
+/// Como en la web: la muestra, el aparato, un par de colores básicos y el modo. Fuera la rejilla de 22 temas y
+/// «Personalizar» (fondo y acento libres, letras, esquinas, fondo de caracteres). Lo ya elegido sigue igual.
 struct SeccionApariencia: View {
-    var body: some View {
-        let aspecto = Aspecto.shared
-        let temas = aspecto.catalogo?.temas ?? []
-        Section {
-            MuestraApariencia()
-                .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
-            if temas.isEmpty {
-                Text("Sin catálogo de temas todavía: se baja la próxima vez que haya conexión.")
-                    .font(Tema.fuente(.pequeno)).foregroundStyle(Tema.suave)
-            } else {
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    ForEach(temas) { t in
-                        Button {
-                            Haptica.shared.toca(.marcar)
-                            // el tema nuevo se extiende en un círculo desde el toque
-                            TransicionCirculo.cambia { aspecto.eligeTema(t) }
-                        } label: {
-                            TarjetaTema(tema: t, elegido: aspecto.eleccion.tema == t.id)
-                        }
-                        .buttonStyle(EstiloHundir())
-                    }
-                }
-                .padding(.vertical, 6)
-            }
-            InterruptorIconoTema()
-        } header: {
-            Text("Apariencia")
-        } footer: {
-            Text((aspecto.eleccion.tema == "propio" ? "Tema propio: lo has personalizado abajo." : "Se guarda en el servidor: la web cambia igual.")
-                 + " Con «Icono a juego», iOS avisa con un mensaje cada vez que cambia el icono.")
-        }
-        SeccionNoche()
-        SeccionPersonalizar()
-    }
-}
+    /// Los aparatos que se ofrecen; uno que no esté aquí solo sale si es el que ya tienes puesto.
+    static let aparatos = ["oficina", "tierra", "hardware", "solar", "plano", "conserje"]
+    static let colores = [
+        ColorBasico(id: "#4E7A62", nombre: "Verde", base: "#F2F2F2"),
+        ColorBasico(id: "#5E81AC", nombre: "Azul", base: "#ECEFF4"),
+        ColorBasico(id: "#C8734A", nombre: "Teja", base: "#F6EFE6"),
+        ColorBasico(id: "#7C5CFF", nombre: "Violeta", base: "#F3F2F7"),
+        ColorBasico(id: "#2B2B2B", nombre: "Tinta", base: "#F2F2F2"),
+    ]
 
-/// Un tema: su nombre en su letra de títulos, sus colores en claro y oscuro y su vibra.
-struct TarjetaTema: View {
-    let tema: Catalogo.TemaCat
-    let elegido: Bool
-
-    var body: some View {
-        let g = Oklch.genera(base: tema.base, acento: tema.acento)
-        let familia = Aspecto.shared.familia(tema.titulos ?? tema.fuente)
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 0) {
-                mitad(g.claro)
-                mitad(g.oscuro)
-            }
-            .frame(height: 44)
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            Text(tema.nombre)
-                .font(familia.map { Font.custom($0, size: 17).weight(.bold) } ?? Font.system(size: 17, weight: .bold))
-                .foregroundStyle(Tema.texto)
-                .lineLimit(1)
-            if let v = tema.vibra {
-                Text(v).font(Tema.fuente(.pequeno)).foregroundStyle(Tema.suave).lineLimit(2)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
-        .padding(8)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(Tema.fondo, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .strokeBorder(elegido ? Tema.acento : Tema.linea, lineWidth: elegido ? 2.5 : 1))
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(elegido ? .isSelected : [])
-    }
-
-    private func mitad(_ l: Oklch.Lado) -> some View {
-        ZStack(alignment: .bottomLeading) {
-            colorDe(l.fondo)
-            RoundedRectangle(cornerRadius: 3).fill(colorDe(l.carta)).frame(height: 14).padding(5).offset(y: -12)
-            Circle().fill(colorDe(l.acento)).frame(width: 10, height: 10).padding(6)
-        }
-    }
-}
-
-/// «Personalizar»: fondo y acento libres (con sugerencias), letras, esquinas, fondo de caracteres y modo.
-struct SeccionPersonalizar: View {
     private func enlace(_ clave: WritableKeyPath<Eleccion, String>) -> Binding<String> {
         Binding(get: { Aspecto.shared.eleccion[keyPath: clave] },
                 set: { v in Aspecto.shared.cambia { $0[keyPath: clave] = v } })
     }
 
-    private func color(_ clave: WritableKeyPath<Eleccion, String>) -> Binding<Color> {
-        Binding(get: { colorDe(Aspecto.shared.eleccion[keyPath: clave]) },
-                set: { c in
-                    let h = hexDe(c)
-                    Aspecto.shared.cambia { $0[keyPath: clave] = h }
-                })
-    }
-
     var body: some View {
         let aspecto = Aspecto.shared
-        let cat = aspecto.catalogo
         let e = aspecto.eleccion
+        let lista = (aspecto.catalogo?.aparatos ?? []).filter { Self.aparatos.contains($0.id) || $0.id == e.aparato }
         Section {
-            ColorPicker("Fondo", selection: color(\.base), supportsOpacity: false)
-            if let s = cat?.sugerencias?.base { sugerencias(s, elegido: e.base, clave: \.base) }
-            ColorPicker("Acento", selection: color(\.acento), supportsOpacity: false)
-            if let s = cat?.sugerencias?.acento { sugerencias(s, elegido: e.acento, clave: \.acento) }
-            NavigationLink {
-                ElegirFuente(clave: \.fuente, titulo: "Letra")
-            } label: {
-                LabeledContent("Letra", value: cat?.fuente(e.fuente)?.nombre ?? e.fuente)
-            }
-            NavigationLink {
-                ElegirFuente(clave: \.titulos, titulo: "Títulos")
-            } label: {
-                LabeledContent("Títulos", value: cat?.fuente(e.titulos)?.nombre ?? e.titulos)
-            }
-            if let cat {
-                if let aparatos = cat.aparatos, aparatos.count > 1 {
-                    // la carcasa entera: Calma (cartas y cristal) o juno1980 (teclas, LCD y vúmetros)
-                    Picker("Aparato", selection: enlace(\.aparato)) {
-                        ForEach(aparatos) { Text($0.nombre).tag($0.id) }
-                    }
-                }
-                Picker("Esquinas", selection: enlace(\.esquinas)) {
-                    ForEach(cat.esquinas) { Text($0.nombre).tag($0.id) }
-                }
-                Picker("Fondo de caracteres", selection: enlace(\.fondo)) {
-                    ForEach(cat.fondos) { Text($0.nombre).tag($0.id) }
+            MuestraApariencia()
+                .listRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 12, trailing: 12))
+            if !lista.isEmpty {
+                Picker("Aparato", selection: enlace(\.aparato)) {
+                    ForEach(lista) { Text($0.nombre).tag($0.id) }
                 }
             }
+            colores(e)
             Picker("Modo", selection: enlace(\.modo)) {
                 Text("Sistema").tag("sistema")
                 Text("Claro").tag("claro")
                 Text("Oscuro").tag("oscuro")
             }
             .pickerStyle(.segmented)
-            Button("Restablecer", role: .destructive) { Aspecto.shared.restablece() }
+            InterruptorIconoTema()
         } header: {
-            Text("Personalizar")
+            Text("Apariencia")
         } footer: {
-            Text("Con el fondo y el acento se calculan todos los colores de claro y oscuro, igual que en la web.")
+            Text("Se guarda en el servidor: la web cambia igual. Con «Icono a juego», iOS avisa con un mensaje cada vez que cambia el icono.")
         }
+        SeccionNoche()
     }
 
-    private func sugerencias(_ lista: [String], elegido: String, clave: WritableKeyPath<Eleccion, String>) -> some View {
+    private func colores(_ e: Eleccion) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(lista, id: \.self) { hex in
+                ForEach(Self.colores) { c in
+                    let elegido = c.id.uppercased() == e.acento.uppercased()
                     Button {
                         Haptica.shared.toca(.marcar)
-                        TransicionCirculo.cambia { Aspecto.shared.cambia { $0[keyPath: clave] = hex } }
+                        TransicionCirculo.cambia {
+                            Aspecto.shared.cambia { x in
+                                x.acento = c.id
+                                x.base = c.base
+                            }
+                        }
                     } label: {
-                        Circle().fill(colorDe(hex))
-                            .frame(width: 28, height: 28)
-                            .overlay(Circle().strokeBorder(Tema.linea, lineWidth: 1))
-                            .overlay(Circle().strokeBorder(Tema.acento, lineWidth: hex.uppercased() == elegido.uppercased() ? 2.5 : 0).padding(-4))
-                            .padding(4)
+                        HStack(spacing: 6) {
+                            Circle().fill(colorDe(c.id)).frame(width: 14, height: 14)
+                            Text(c.nombre).font(Tema.fuente(.pequeno)).foregroundStyle(Tema.texto)
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(elegido ? Tema.acentoSuave : Tema.fondo, in: Capsule())
+                        .overlay(Capsule().strokeBorder(elegido ? Tema.acento : Tema.linea, lineWidth: elegido ? 2 : 1))
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(hex)
+                    .accessibilityLabel(c.nombre)
+                    .accessibilityAddTraits(elegido ? .isSelected : [])
                 }
             }
+            .padding(.vertical, 2)
         }
         .sinDeslizarSeccion()
     }
@@ -216,38 +130,6 @@ struct MuestraApariencia: View {
         .background(Tema.fondo, in: RoundedRectangle(cornerRadius: Tema.Radio.carta + 6, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Vista previa de la apariencia")
-    }
-}
-
-/// Letra o títulos: cada nombre escrito en su propia fuente.
-struct ElegirFuente: View {
-    let clave: WritableKeyPath<Eleccion, String>
-    let titulo: String
-
-    var body: some View {
-        let aspecto = Aspecto.shared
-        List {
-            ForEach(aspecto.catalogo?.fuentes ?? []) { f in
-                Button {
-                    aspecto.cambia { $0[keyPath: clave] = f.id }
-                } label: {
-                    HStack {
-                        let familia = f.familia_ios ?? ""
-                        Text(f.nombre)
-                            .font(familia.isEmpty || !Letras.lista(familia) ? Font.system(size: 20) : Font.custom(familia, size: 20))
-                            .foregroundStyle(Tema.texto)
-                        Spacer()
-                        if aspecto.eleccion[keyPath: clave] == f.id { Image(systemName: "checkmark").foregroundStyle(Tema.acento) }
-                    }
-                    .padding(.vertical, 4)
-                }
-                .listRowBackground(Tema.carta)
-            }
-        }
-        .scrollContentBackground(.hidden)
-        .background(Tema.fondo.ignoresSafeArea())
-        .navigationTitle(titulo)
-        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

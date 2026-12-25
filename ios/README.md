@@ -382,8 +382,10 @@ fondo, aparato}`. Elegir un tema copia sus valores; tocar cualquiera después lo
 - Letras (variables o regular+bold, registradas al usarlas: `Letras.swift`): Instrument Sans, Inter, Manrope, Geist, IBM Plex Sans, DM Sans,
   Space Grotesk, JetBrains Mono, Fraunces, Shippori Mincho, Zen Kaku Gothic New; «sistema» = SF Pro. `titulos` es la
   letra de los títulos.
-- Configurar → Apariencia: vista previa, rejilla de temas (nombre en su letra, claro/oscuro, vibra) y «Personalizar»
-  (fondo y acento con ColorPicker y sugerencias, letra, títulos, esquinas, fondo de caracteres, modo, Restablecer).
+- Configurar → Apariencia (desde el 26/12, como la web): vista previa, Aparato (Oficina, Tierra, juno1980, Solarpunk,
+  Plano, Conserje; otro solo si es el que ya tienes), Color (Verde, Azul, Teja, Violeta, Tinta: acento + fondo),
+  Modo, Icono a juego y el modo noche. Se quitaron la rejilla de temas y «Personalizar» (fondo y acento libres, letra,
+  títulos, esquinas, fondo de caracteres, Restablecer) y, en los ajustes, Sonidos; lo ya elegido no cambia.
 - Configurar → Pantallas: orden y ocultos de la barra (`app-dock`) y de todas las pantallas nativas del registro (`app-hoy`…;
   las que aún no usan `PantallaEditable` salen con «pronto»); en Hoy también el botón de editar o mantener pulsado un bloque.
 

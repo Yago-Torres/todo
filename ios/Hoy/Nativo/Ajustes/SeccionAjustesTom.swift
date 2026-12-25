@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Lo de /ajustes.html que no estaba en Configurar: cómo te saludo, sonidos, secciones, límites del móvil y la mascota.
+/// Lo de /ajustes.html que no estaba en Configurar: cómo te saludo, secciones, límites del móvil y la mascota
+/// (los sonidos se quitaron el 26/12, como en la web; el ajuste sigue guardado tal cual).
 /// Son varias `Section` para meterlas en cualquier List o Form (Configurar y la pantalla Ajustes las comparten).
 struct SeccionAjustesTom: View {
     @State private var modelo = ModeloAjustes.shared
@@ -9,7 +10,6 @@ struct SeccionAjustesTom: View {
         Group {
             if let a = modelo.ajustes {
                 tu(a)
-                sonidos(a)
                 secciones(a)
                 mascota(a)
                 limites(a)
@@ -44,27 +44,6 @@ struct SeccionAjustesTom: View {
             Text("Tú")
         } footer: {
             Text("Con tu nombre, Tom te saluda en Hoy y en los mensajes.")
-        }
-    }
-
-    // MARK: Sonidos
-
-    private func sonidos(_ a: AjustesTom) -> some View {
-        Section {
-            Toggle(isOn: Binding(get: { a.sonidos }, set: { v in
-                Haptica.shared.toca(.marcar)
-                modelo.cambia { $0.sonidos = v }
-            })) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Sonidos sutiles")
-                    Text("Un clic al marcar, una campanita al completar el día, el fin del descanso y cuando algo falla. Respetan el modo silencio.")
-                        .font(Tema.fuente(.pequeno)).foregroundStyle(Tema.suave)
-                }
-            }
-        } header: {
-            Text("Sonidos")
-        } footer: {
-            Text("Es el ajuste de la web; la app usa su propia háptica.")
         }
     }
 
