@@ -15,6 +15,9 @@ La web de todo.yagotg.dev dentro de una ventana propia, con lo que el navegador 
 - **Módulo de Waybar** en Omarchy: `todo-escritorio --waybar`.
 - **Ventana propia en Windows** (14/12): sin el marco de Windows, con su barra (el zorro, «todo» y minimizar, maximizar y
   cerrar a juego con la web) y el fondo translúcido sobre la Mica de Windows 11; las tarjetas y el texto siguen opacos.
+  Desde el 30/12 la barra va solo en la página de arriba (WebView2 la metía también en el archipiélago de Hoy, que es un
+  iframe), el botón de maximizar pasa a «restaurar» con la ventana maximizada y su alto queda en `--todo-marco`, que las
+  páginas de una pantalla descuentan de su `100dvh` (si no, sobraban 36 px de scroll).
 
 Las **notas rápidas** son una sección de la web (`/notas.html`, con un botón en Pendientes) y viven en
 `Notas rápidas.md` del vault. No son tareas: cada una tiene «→ Pendiente» para cuando lo acabe siendo.
@@ -34,8 +37,8 @@ siempre al día, sin pantalla de contraseña, y no hay que tocar nada en Cloudfl
 - **Sin red**: cada GET que llega bien se guarda en la carpeta de caché (`%LOCALAPPDATA%` o `~/.cache/todo-escritorio/copia`)
   y se sirve si no hay conexión.
 - La ventana es contenido remoto **casi sin acceso a Tauri**: solo `capabilities/ventana.json`, que deja a la ventana
-  principal moverse, minimizarse, maximizarse y cerrarse (su barra de título, `paginas/barra.js`, inyectada con
-  `initialization_script` solo en Windows). Lo nativo (bandeja, atajo, avisos) va en Rust y lee `/api/hoy` por su cuenta.
+  principal moverse, minimizarse, maximizarse, saber si está maximizada y cerrarse (su barra de título, `paginas/barra.js`,
+  inyectada con `initialization_script` solo en Windows; WebView2 la corre en cada iframe, por eso mira `window.top`). Lo nativo (bandeja, atajo, avisos) va en Rust y lee `/api/hoy` por su cuenta.
 
 | Fichero | Qué |
 |---|---|

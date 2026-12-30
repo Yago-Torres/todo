@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "ventana",
-  "description": "La barra de título propia de la ventana principal (paginas/barra.js): solo mover, minimizar, maximizar y cerrar su ventana. Nada más de Tauri llega a la web.",
+  "description": "La barra de título propia de la ventana principal (paginas/barra.js): solo mover, minimizar, maximizar, saber si está maximizada y cerrar su ventana. Nada más de Tauri llega a la web.",
   "windows": [
     "principal"
   ],
@@ -16,6 +16,7 @@
     "core:window:allow-internal-toggle-maximize",
     "core:window:allow-minimize",
     "core:window:allow-toggle-maximize",
+    "core:window:allow-is-maximized",
     "core:window:allow-close"
   ]
 }
