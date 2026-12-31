@@ -5,7 +5,7 @@ import UIKit
 /// toca revisar y las notas recientes. Apuntar arriba, completar con un toque (o deslizando), posponer, cambiar y
 /// borrar con «Deshacer». Sin red, los cambios van a la cola y se mandan al volver.
 struct PantallaPendientes: View {
-    enum Seccion: Hashable { case tareas, leer, vault }
+    enum Seccion: Hashable { case tareas, leer, vault, proyectos }   // proyectos: el planificador (Proyectos/)
 
     @State private var datos = DatosPendientes.shared
     @State private var seccion = Seccion.tareas
@@ -26,14 +26,21 @@ struct PantallaPendientes: View {
     var body: some View {
         VStack(spacing: Tema.Espacio.m) {
             cabecera
-            apuntar
-            CampoBusqueda(texto: $busca, pista: "Buscar en \(seccion == .tareas ? "tareas" : seccion == .leer ? "Leer luego" : "el vault")")
-                .padding(.horizontal, Tema.Espacio.l)
+            if seccion != .proyectos {
+                apuntar
+                CampoBusqueda(texto: $busca, pista: "Buscar en \(seccion == .tareas ? "tareas" : seccion == .leer ? "Leer luego" : "el vault")")
+                    .padding(.horizontal, Tema.Espacio.l)
+            }
             SelectorPildoras(opciones: [(Seccion.tareas, "Por fecha · \(datos.cuentaTareas)"),
                                         (Seccion.leer, "Leer luego · \(datos.bandeja?.leer.count ?? 0)"),
-                                        (Seccion.vault, "Vault")],
+                                        (Seccion.vault, "Vault"),
+                                        (Seccion.proyectos, "Proyectos")],
                              seleccion: $seccion)
-            lista
+            if seccion == .proyectos {
+                ListaProyectosVista()
+            } else {
+                lista
+            }
         }
         .padding(.top, Tema.Espacio.s)
         .tostada(datos.aviso) { datos.quitaAviso() }
@@ -197,6 +204,7 @@ struct PantallaPendientes: View {
             case .tareas: seccionTareas
             case .leer: seccionLeer
             case .vault: seccionVault
+            case .proyectos: EmptyView()   // va aparte, en ListaProyectosVista
             }
         }
         .conFilasDeslizables()   // sobre las tareas (que se deslizan para completar), la sección pasa desde los bordes
@@ -231,6 +239,7 @@ struct PantallaPendientes: View {
         case .tareas: return !datos.grupos(buscando: busca).isEmpty || !datos.deProyectos(buscando: busca).isEmpty
         case .leer: return !lecturas.isEmpty
         case .vault: return !revisar.isEmpty || !notas.isEmpty
+        case .proyectos: return true
         }
     }
 
@@ -239,6 +248,7 @@ struct PantallaPendientes: View {
         case .tareas: return "Nada pendiente. Apunta algo arriba o díselo a Tom."
         case .leer: return "Comparte un enlace desde Safari con «Leer luego» y aparece aquí, resumido."
         case .vault: return "Nada que revisar ni nada nuevo en las dos últimas semanas."
+        case .proyectos: return ""
         }
     }
 

@@ -459,6 +459,23 @@ Lo que iOS no permite: quitar la **biblioteca de apps** (la página de la derech
 
 Mantén pulsado el icono de Tom → **Ajustes de Tom**. Ahí están las claves, Salud, los avisos, el uso de apps y **Diagnóstico → Comprobar conexión**: la firma (app group, Salud), las claves y si el servidor contesta (con qué código y en cuánto). Si algo sale con ✗, manda una captura.
 
+## Planificador (`Hoy/Nativo/Pendientes/Proyectos/`)
+
+El planificador de proyectos (31/12), lo mismo que `/proyectos.html` de la web; el servidor es `proyectos.py` de todo
+(cada proyecto, una nota `Planificador/X.md` del vault; formato y reglas en «31/12 — Planificador de proyectos» de
+`~/todo/docs/funciones.md`). Es la cuarta pestaña de Pendientes, **Proyectos** (`PantallaPendientes.Seccion.proyectos`).
+- `ListaProyectosVista`: los proyectos por horizonte (Ahora, Este mes, Futuro) con su anillo de lo hecho; arriba
+  «Nuevo proyecto» (`HojaNuevoProyecto`) y «Hoja de ruta» (`RutaProyectosVista`, una agenda con hitos y fechas límite).
+- `ProyectoVista`, a pantalla completa: anillo, nombre (tocar lo cambia), lo que le queda y el menú ··· (horizonte, fecha
+  límite, Obsidian, archivar). Pestañas Tareas (por estado; el círculo la tacha), Ruta (`TiraHitos`, hitos y fecha
+  límite: `HojaHito`, `HojaLimite`) y Notas (texto libre; se guarda al salir del campo). Sin tareas, ofrece «Empezar con
+  Claude» (`HojaEmpezar`: la propuesta, quitar lo que no quieras o «Rehacer» con un cambio) o «Empezar sin tareas».
+- `HojaTareaProyecto`: estado, título, descripción, estimación (`1h30`, `45m`; atajos 15m–4h), fecha y subtareas. Guarda
+  al cerrar con «Listo» y antes de mover el estado o tocar una subtarea (el servidor cambia los ids al editar).
+- `DatosProyectos`: `GET /api/proyectos` y `/api/proyecto?id=` con copia sin red; los cambios necesitan red (no van a la
+  cola) y el servidor devuelve el proyecto entero. La propuesta de Claude usa su propia petición, con 200 s de espera
+  (las demás, 20 s).
+
 ## Notas rápidas y apuntar (`Hoy/Nativo/Notas/`)
 
 Las **notas rápidas** son ideas sueltas que no son tareas (viven en `Notas rápidas.md` del vault, como en la web
