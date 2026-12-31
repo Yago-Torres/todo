@@ -163,6 +163,18 @@ enum API {
         return frase
     }
 
+    /// POST /api/actividad/fit: un .fit del COROS desde la hoja de compartir (31/12; antes la extensión no lo entendía y
+    /// decía «No encuentro ningún enlace»). El servidor la apunta con FC, parciales y mapa. Devuelve su frase.
+    static func mandaFit(_ datos: Data) async throws -> String {
+        var p = try peticion("/api/actividad/fit", metodo: "POST")
+        p.httpBody = datos
+        p.timeoutInterval = 90
+        p.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        let crudo = try await manda(p)
+        let objeto = try? JSONSerialization.jsonObject(with: crudo) as? [String: Any]
+        return (objeto?["texto"] as? String) ?? "Carrera apuntada"
+    }
+
     /// POST /api/foto: una captura o foto desde la hoja de compartir. El bot la lee como las de Telegram (ticket,
     /// captura del banco o de Trade Republic, documento) y contesta por Telegram.
     @discardableResult

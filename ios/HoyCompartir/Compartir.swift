@@ -7,6 +7,7 @@ import UniformTypeIdentifiers
 // todo guarda la nota al momento y el bot la resume con Claude en su siguiente vuelta (POST /api/leer/pendiente),
 // así que aquí no se espera a ningún resumen. Las claves son las del app group (Almacen), las mismas de la app.
 // Con el CSV que exporta Trade Republic (04/12): va a /api/inversiones/csv y entra en tu cartera real de invest.
+// Con un .fit del COROS (31/12): va a /api/actividad/fit, como desde Carrera.
 
 @objc(CompartirControlador)
 final class CompartirControlador: UIViewController {
@@ -33,6 +34,17 @@ final class CompartirControlador: UIViewController {
 
     private func guarda() async {
         let items = extensionContext?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
+        if let fit = await FitCompartido.de(items) {
+            estado.modo = .fit
+            do {
+                estado.fase = .listo(try await API.mandaFit(fit))
+                cierraLuego(3)
+            } catch {
+                estado.fase = .fallo(error.localizedDescription)
+                cierraLuego(6)
+            }
+            return
+        }
         if let csv = await CSVCompartido.de(items) {
             estado.modo = .csv
             do {
@@ -197,6 +209,39 @@ enum CSVCompartido {
     }
 }
 
+// MARK: el .fit del COROS
+
+enum FitCompartido {
+    /// Los bytes del primer .fit compartido (la app del COROS → Compartir → Tom, o desde Archivos), o nil.
+    static func de(_ items: [NSExtensionItem]) async -> Data? {
+        for item in items {
+            for proveedor in item.attachments ?? [] {
+                let esFit = proveedor.hasItemConformingToTypeIdentifier("com.garmin.fit")
+                    || (proveedor.suggestedName ?? "").lowercased().hasSuffix(".fit")
+                if proveedor.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
+                   let dato = try? await proveedor.loadItem(forTypeIdentifier: UTType.fileURL.identifier),
+                   let url = (dato as? URL) ?? (dato as? Data).flatMap({ URL(dataRepresentation: $0, relativeTo: nil) }),
+                   url.pathExtension.lowercased() == "fit" || esFit, let d = lee(url) {
+                    return d
+                }
+                if esFit, let tipo = proveedor.registeredTypeIdentifiers.first,
+                   let dato = try? await proveedor.loadItem(forTypeIdentifier: tipo) {
+                    if let u = dato as? URL, let d = lee(u) { return d }
+                    if let d = dato as? Data, !d.isEmpty, d.count <= 20_000_000 { return d }
+                }
+            }
+        }
+        return nil
+    }
+
+    private static func lee(_ url: URL) -> Data? {
+        let acceso = url.startAccessingSecurityScopedResource()
+        defer { if acceso { url.stopAccessingSecurityScopedResource() } }
+        guard let d = try? Data(contentsOf: url), !d.isEmpty, d.count <= 20_000_000 else { return nil }
+        return d
+    }
+}
+
 // MARK: fotos y capturas
 
 enum FotosCompartidas {
@@ -257,6 +302,7 @@ final class EstadoCompartir: ObservableObject {
         case enlace
         case fotos(Int)
         case csv
+        case fit
     }
 
     @Published var fase: Fase = .guardando
@@ -316,11 +362,13 @@ struct HojaCompartir: View {
         case .guardando:
             if case .fotos(let n) = estado.modo { return n == 1 ? "Enviando la captura…" : "Enviando " + String(n) + " capturas…" }
             if case .csv = estado.modo { return "Importando en invest…" }
+            if case .fit = estado.modo { return "Apuntando la carrera…" }
             return "Guardando en Leer luego…"
         case .listo(let texto): return texto
         case .fallo:
             if case .fotos = estado.modo { return "No se ha podido enviar" }
             if case .csv = estado.modo { return "No se ha podido importar" }
+            if case .fit = estado.modo { return "No se ha podido apuntar la carrera" }
             return "No se ha podido guardar"
         }
     }

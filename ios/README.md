@@ -259,6 +259,8 @@ PantallaEditable(pantalla: "app-entreno", titulo: "Entreno",
 - **Carreras del COROS** (`Actividades.swift`): la carta «Tus carreras», «Subir .fit» y el detalle (`PantallaActividad`:
   cifras, mapa de MapKit, ritmo y pulso, km a km). Info.plist declara el tipo `com.garmin.fit`, así Tom sale en Compartir
   de la app del COROS; el fichero llega por `onOpenURL` (HoyApp) y `CarrerasFit.sube` lo manda a `/api/actividad/fit`.
+  Si en Compartir se elige la extensión («Leer luego», que también sale como Tom), `FitCompartido` la manda igual
+  (`API.mandaFit`, 31/12): antes decía «No encuentro ningún enlace que guardar».
 - **La Pi** (`Sistema/PantallaSistema.swift`): la tarjeta «La Pi» en Hoy (`BloqueSistemaHoy`, GET /api/sistema) abre `/sistema.html`
   nativa (Resumen, Fallos, Consumo con gráficas) con «‹ Hoy». **Carrera** desde Entreno: `AccesoCarrera` arriba del todo, y
   «‹ Entreno» en `PantallaCarrera`.
