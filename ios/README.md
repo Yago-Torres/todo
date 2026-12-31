@@ -352,9 +352,10 @@ fondo, aparato}`. Elegir un tema copia sus valores; tocar cualquiera después lo
   Fase 3: tocar el escenario abre el archipiélago a pantalla completa (`ArchipielagoVista.swift`: un `WKWebView` con
   `Hoy/Mundo/archipielago.html`, generada en `~/todo/mundo/monta-archi.py`). Tocar una isla la acerca; tocarla otra vez
   o su tarjeta manda `{abrir: ruta}` y Tom cierra el archipiélago y abre esa sección.
-  Fase 4: el archipiélago pide `/api/mundo` y cada isla enseña tus datos. Arriba de Hábitos, Entreno, Salud, Gastos,
-  Inversiones y Pendientes va su isla con el zorro (`IslaSeccion.swift`: `Hoy/Mundo/isla-<id>.html`, generadas en
-  `~/todo/mundo/monta-islas.py`), en franja; tocarla la abre a pantalla completa (`IslaCompleta`). Solo con «Hoy nuevo».
+  Fase 4: el archipiélago pide `/api/mundo` y cada isla enseña tus datos (`DatosMundo.swift`). El archipiélago sale
+  solo en Hoy, como en la web: las franjas con la isla de cada sección arriba de Hábitos, Entreno, Salud, Gastos,
+  Inversiones y Pendientes se quitaron el 31/12 (Yago: «el archipiélago solo en Hoy… el resto, pantallas llenas, como
+  en la web»), y con ellas `IslaSeccion.swift` y las `Hoy/Mundo/isla-<id>.html`.
   Fase 5: widget «Tu mundo» (`HoyWidget/MundoWidget.swift`, kind `TomMundo`): la foto del escenario que hace
   `Mundo.foto()` al estar listo y al salir del hub, guardada en el app group (`Almacen.guardaFotoMundo`, `mundo.png`).
   **Desde el 13/12 el hub es la portada**: `hubPortada` (registrada a `true` en `Almacen.defaults`; Configurar →

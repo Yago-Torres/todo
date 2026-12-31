@@ -27,7 +27,6 @@ struct PantallaEntreno: View {
             await escalada.carga()
         }) { editar in
             cabecera(editar)
-            IslaSeccion(id: "ruina")   // la ruina reconquistada, con el zorro (rediseño: con «Hoy nuevo» encendido)
             avisos
             AccesoCarrera()   // arriba del todo: a Carrera (y Carrera tiene su «‹ Entreno»)
         } bloque: { id in

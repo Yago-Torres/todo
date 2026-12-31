@@ -70,7 +70,7 @@ struct Pestanas: View {
     }
 
     /// Solo arrastres claramente horizontales. En las secciones con filas que se deslizan (completar, borrar…), si el
-    /// dedo empieza sobre esa lista (`.conFilasDeslizables()`), solo desde los bordes; fuera de ella (cabecera, isla,
+    /// dedo empieza sobre esa lista (`.conFilasDeslizables()`), solo desde los bordes; fuera de ella (cabecera,
     /// buscador, píldoras), en cualquier sitio. Una sección de esas sin su lista apuntada sigue solo desde los bordes.
     private func puedeArrastrar(_ g: DragGesture.Value) -> Bool {
         let dx = g.translation.width, dy = g.translation.height
