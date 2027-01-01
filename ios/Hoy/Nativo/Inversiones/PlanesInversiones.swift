@@ -94,8 +94,8 @@ extension DatosInversiones {
     }
 }
 
-/// Los avisos locales de Inversiones: el día de cada plan (a las 19:00, cuando ya está apuntado con el precio del día)
-/// y el domingo de la review. Se reprograman cada vez que se carga la cartera.
+/// Los avisos locales de Inversiones: desde el 01/01/2027 ninguno (Yago: solo los principales; el plan de ahorro se
+/// apunta solo y la review está en su sitio). Se queda para borrar los que quedaran programados de antes.
 enum AvisosInversiones {
     private static let prefijo = "inv."
 
@@ -103,35 +103,6 @@ enum AvisosInversiones {
         let centro = UNUserNotificationCenter.current()
         let viejos = await centro.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefijo) }
         centro.removePendingNotificationRequests(withIdentifiers: viejos)
-        guard Almacen.defaults.bool(forKey: "avisos") else { return }   // el mismo interruptor que los demás avisos de Tom
-        var cal = Calendar(identifier: .gregorian)
-        cal.timeZone = .current
-        for p in inf.planes ?? [] where !p.pausado {
-            guard let dia = p.proximo, let fecha = Fecha.fecha(dia),
-                  let cuando = cal.date(bySettingHour: 19, minute: 0, second: 0, of: fecha), cuando > Date() else { continue }
-            let c = UNMutableNotificationContent()
-            c.title = "Plan de ahorro"
-            c.body = "Hoy toca: \(DineroES.eur(p.importe)) en \(inf.activo(p.activo)?.nombre ?? p.activo). Ya está apuntado con el precio del día; "
-                + "si Trade Republic te dio otro, mándale la confirmación al bot y lo corrige."
-            c.sound = .default
-            c.userInfo = ["ruta": "/inversiones.html"]
-            let comps = cal.dateComponents([.year, .month, .day, .hour, .minute], from: cuando)
-            try? await centro.add(UNNotificationRequest(identifier: "\(prefijo)plan.\(p.id)", content: c,
-                                                        trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
-        }
-        // la review sale los domingos a las 10:00 (inversiones-review.timer) y tarda un rato: a las 11:30
-        guard inf.posiciones.contains(where: { $0.cantidad > 0 }) else { return }
-        let c = UNMutableNotificationContent()
-        c.title = "Review de inversiones"
-        c.body = "Ya tienes la review del domingo y la lección de la semana."
-        c.sound = .default
-        c.userInfo = ["ruta": "/inversiones.html"]
-        var comps = DateComponents()
-        comps.weekday = 1
-        comps.hour = 11
-        comps.minute = 30
-        try? await centro.add(UNNotificationRequest(identifier: "\(prefijo)review", content: c,
-                                                    trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)))
     }
 }
 

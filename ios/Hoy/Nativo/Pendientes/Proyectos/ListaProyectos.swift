@@ -7,6 +7,7 @@ struct ListaProyectosVista: View {
     @State private var abierto: IdProyecto?
     @State private var creando = false
     @State private var viendoRuta = false
+    @ObservedObject private var navegador = Navegador.shared
 
     struct IdProyecto: Identifiable { let id: String }
 
@@ -44,6 +45,12 @@ struct ListaProyectosVista: View {
         .refreshable { await datos.carga() }
         .overlay { vacio }
         .task { await datos.carga() }
+        // «/proyectos.html?p=Nombre» (Navegador): ese proyecto, a pantalla completa
+        .onChange(of: navegador.abreProyecto, initial: true) { _, pedido in
+            guard let pedido else { return }
+            navegador.abreProyecto = nil
+            if !pedido.isEmpty { abierto = IdProyecto(id: pedido) }
+        }
         .tostada(abierto == nil ? datos.aviso : nil) { datos.aviso = nil }
         .fullScreenCover(item: $abierto, onDismiss: { Task { await datos.carga() } }) { x in
             ProyectoVista(id: x.id)

@@ -31,6 +31,9 @@ final class Navegador: ObservableObject {
     @Published var verNotas = false
     /// «/inversiones.html?review=fecha» (el aviso del domingo): Inversiones abre esa review.
     @Published var reviewInversiones: String?
+    /// «/proyectos.html» (la casilla de Hoy, un hito del Calendario): Pendientes en su pestaña Proyectos. "" = la lista;
+    /// con «?p=Nombre», ese proyecto a pantalla completa (ListaProyectosVista lo recoge y lo vuelve a poner a nil).
+    @Published var abreProyecto: String?
 
     /// Lo rellena la app al arrancar con RegistroNativo.rutas (Compartido también compila en el widget, que no las tiene).
     static var nativas: Set<String> = ["/"]
@@ -72,6 +75,12 @@ final class Navegador: ObservableObject {
         }
         if destino == "/pendientes.html", datos.contains(where: { $0.name == "nueva" && $0.value == "1" }) {
             apuntarTarea = true
+        }
+        // los proyectos viven en Pendientes (su pestaña): la ruta de la web los abre allí
+        if r.components(separatedBy: CharacterSet(charactersIn: "?#")).first == "/proyectos.html" {
+            abreProyecto = datos.first(where: { $0.name == "p" })?.value ?? ""
+            pestana = Self.pantalla("/pendientes.html")
+            return
         }
         // las notas rápidas no son una sección de la barra: se abren como hoja encima de Pendientes
         if r.components(separatedBy: CharacterSet(charactersIn: "?#")).first == "/notas.html" {

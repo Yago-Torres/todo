@@ -17,9 +17,11 @@ final class DatosCalendario {
     var verMercado = Almacen.defaults.bool(forKey: "calMercado") {
         didSet { Almacen.defaults.set(verMercado, forKey: "calMercado") }
     }
-    /// Lo que se pinta: tus eventos y, con el interruptor, los de «Mercados».
+    /// Los hitos con fecha y las fechas límite de Proyectos (01/01/2027): siempre a la vista, de solo lectura.
+    private(set) var proyectos: [EventoCal] = []
+    /// Lo que se pinta: tus eventos, los de Proyectos y, con el interruptor, los de «Mercados».
     var visibles: [EventoCal] {
-        verMercado ? (eventos + mercado).sorted { ($0.dia, $0.inicio) < ($1.dia, $1.inicio) } : eventos
+        (eventos + proyectos + (verMercado ? mercado : [])).sorted { ($0.dia, $0.inicio) < ($1.dia, $1.inicio) }
     }
     private(set) var tareas: [TareaCal] = []
     private(set) var hoy = UtilCal.hoy()
@@ -54,6 +56,7 @@ final class DatosCalendario {
         eventos = (x.eventos ?? []).sorted { ($0.dia, $0.inicio) < ($1.dia, $1.inicio) }
         tareas = x.tareas ?? []
         mercado = x.mercado ?? []
+        proyectos = (x.proyectos ?? []).map(\.evento)
         if let delServidor = x.hoy, !delServidor.isEmpty { hoy = delServidor }
         desde = d
         hasta = h
@@ -61,6 +64,7 @@ final class DatosCalendario {
 
     func color(_ cal: String) -> Color {
         if cal == "mercado" { return Color(hex: "#64748B") }
+        if cal == "proyectos" { return Tema.texto }
         return calendarios.first { $0.id == cal }?.tinta ?? Tema.acento
     }
 

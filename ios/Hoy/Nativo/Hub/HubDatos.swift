@@ -20,6 +20,25 @@ struct ParteSerie: Codable, Hashable {
     var h: String?
 }
 
+/// «Proyecto de ahora» (series.py, proyectos.ahora): el primero de Ahora (o de este mes) para la casilla de Hoy.
+struct ProyectoSerie: Codable, Hashable {
+    struct Hito: Codable, Hashable {
+        var t: String
+        var dia: String?
+        var hecho: Bool?
+    }
+    var id: String
+    var nombre: String
+    var horizonte: String?
+    var pct: Int?
+    var hechas: Int?
+    var total: Int?
+    var siguiente: String?
+    var hito: Hito?
+    var limite: String?
+    var empezado: String?
+}
+
 /// Un dato día a día del último año (`v`, del más viejo al más nuevo), lo de ahora, su meta y sus partes.
 struct SerieDato: Codable {
     var v: [Double?]?
@@ -29,6 +48,7 @@ struct SerieDato: Codable {
     var partes: [ParteSerie]?
     var error: Bool?
     var libre: [Int]?   // hábitos: 1 el día que no le tocaba (ya hecho en su semana o su mes, descanso, comodín…)
+    var proyecto: ProyectoSerie?   // solo proyectos.ahora
 }
 
 struct RespuestaSeries: Codable {
@@ -68,7 +88,8 @@ final class HubDatos {
     static let shared = HubDatos()
     static let graficas: [OpcionHub] = [OpcionHub(id: "cifra", n: "Cifra"), OpcionHub(id: "linea", n: "Línea"), OpcionHub(id: "area", n: "Área"),
                                         OpcionHub(id: "puntos", n: "Puntos"), OpcionHub(id: "barras", n: "Barras"), OpcionHub(id: "anillo", n: "Anillo"),
-                                        OpcionHub(id: "calor", n: "Calor"), OpcionHub(id: "lista", n: "Lista")]
+                                        OpcionHub(id: "calor", n: "Calor"), OpcionHub(id: "lista", n: "Lista"),
+                                        OpcionHub(id: "proyecto", n: "Proyecto")]
     static let colores: [OpcionHub] = [OpcionHub(id: "", n: "El de siempre"), OpcionHub(id: "musgo", n: "Musgo"), OpcionHub(id: "tinta", n: "Tinta"),
                                        OpcionHub(id: "teja", n: "Teja"), OpcionHub(id: "cielo", n: "Cielo"), OpcionHub(id: "ocre", n: "Ocre")]
     static let grosores: [OpcionHub] = [OpcionHub(id: "fina", n: "Finas"), OpcionHub(id: "media", n: "Medias"), OpcionHub(id: "gruesa", n: "Gruesas")]
@@ -83,15 +104,18 @@ final class HubDatos {
     }
     static let periodos: [OpcionHub] = [OpcionHub(id: "hoy", n: "Hoy"), OpcionHub(id: "semana", n: "Semana"), OpcionHub(id: "mes", n: "Mes"), OpcionHub(id: "anio", n: "Año")]
     private static let clave = "hubWidgets"
+    /// La casilla del proyecto de ahora (01/01/2027): arriba del todo, a lo ancho.
+    static let casillaProyecto = WidgetHub(id: "i0", dato: "proyectos.ahora", grafica: "proyecto", periodo: "hoy", x: 0, y: 0, w: 8, h: 3)
     static let iniciales: [WidgetHub] = [
-        WidgetHub(id: "i1", dato: "habitos.dia", grafica: "anillo", periodo: "hoy", x: 0, y: 0, w: 4, h: 3),
-        WidgetHub(id: "i2", dato: "salud.pasos", grafica: "linea", periodo: "semana", x: 4, y: 0, w: 4, h: 3),
-        WidgetHub(id: "i3", dato: "gastos.dia", grafica: "cifra", periodo: "mes", x: 0, y: 3, w: 8, h: 3),
-        WidgetHub(id: "i4", dato: "pendientes.abiertas", grafica: "lista", periodo: "hoy", x: 0, y: 6, w: 4, h: 4),
-        WidgetHub(id: "i5", dato: "salud.sueno", grafica: "barras", periodo: "semana", x: 4, y: 6, w: 4, h: 4),
-        WidgetHub(id: "i6", dato: "cartera.valor", grafica: "linea", periodo: "mes", x: 0, y: 10, w: 8, h: 3),
-        WidgetHub(id: "i7", dato: "calendario.proximos", grafica: "lista", periodo: "hoy", x: 0, y: 13, w: 4, h: 4),
-        WidgetHub(id: "i8", dato: "carrera.km", grafica: "barras", periodo: "mes", x: 4, y: 13, w: 4, h: 4),
+        casillaProyecto,
+        WidgetHub(id: "i1", dato: "habitos.dia", grafica: "anillo", periodo: "hoy", x: 0, y: 3, w: 4, h: 3),
+        WidgetHub(id: "i2", dato: "salud.pasos", grafica: "linea", periodo: "semana", x: 4, y: 3, w: 4, h: 3),
+        WidgetHub(id: "i3", dato: "gastos.dia", grafica: "cifra", periodo: "mes", x: 0, y: 6, w: 8, h: 3),
+        WidgetHub(id: "i4", dato: "pendientes.abiertas", grafica: "lista", periodo: "hoy", x: 0, y: 9, w: 4, h: 4),
+        WidgetHub(id: "i5", dato: "salud.sueno", grafica: "barras", periodo: "semana", x: 4, y: 9, w: 4, h: 4),
+        WidgetHub(id: "i6", dato: "cartera.valor", grafica: "linea", periodo: "mes", x: 0, y: 13, w: 8, h: 3),
+        WidgetHub(id: "i7", dato: "calendario.proximos", grafica: "lista", periodo: "hoy", x: 0, y: 16, w: 4, h: 4),
+        WidgetHub(id: "i8", dato: "carrera.km", grafica: "barras", periodo: "mes", x: 4, y: 16, w: 4, h: 4),
     ]
 
     private(set) var catalogo: [DatoCatalogo] = []
@@ -101,9 +125,15 @@ final class HubDatos {
     init() {
         if let d = Almacen.defaults.data(forKey: Self.clave), let w = try? JSONDecoder().decode([WidgetHub].self, from: d), !w.isEmpty {
             widgets = w
+            // la casilla del proyecto de ahora (01/01/2027): una vez, arriba del todo (lo demás baja); si la quitas, no vuelve
+            if !Almacen.defaults.bool(forKey: "hubProyectoPuesto") && !w.contains(where: { $0.dato == "proyectos.ahora" }) {
+                widgets = [Self.casillaProyecto] + w.map { var x = $0; x.y += 3; return x }
+                guarda()
+            }
         } else {
             widgets = Self.iniciales
         }
+        Almacen.defaults.set(true, forKey: "hubProyectoPuesto")
         if let r = Local.lee(Local.clave("GET", "/api/series/catalogo")), let c = try? JSONDecoder().decode([DatoCatalogo].self, from: r.cuerpo) {
             catalogo = c
         }

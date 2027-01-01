@@ -44,6 +44,9 @@ struct EventoCal: Codable, Identifiable, Hashable {
     var entreno: String = ""
     /// bce | fed | resultados | dato | otro si es del calendario «Mercados» (mercado.py): de solo lectura, con su interruptor.
     var mercado: String = ""
+    /// El id del proyecto si es un hito o una fecha límite del planificador (01/01/2027): de solo lectura; tocarlo abre el
+    /// proyecto. No viene en el JSON de eventos: lo pone DatosCalendario al convertir `proyectos`.
+    var proyecto: String = ""
 
     /// Para ForEach: una serie repite id en cada día.
     var clave: String { "\(id)|\(dia)" }
@@ -111,6 +114,25 @@ struct RespuestaCal: Codable {
     var eventos: [EventoCal]?
     var mercado: [EventoCal]?
     var tareas: [TareaCal]?
+    var proyectos: [ProyectoCal]?
+}
+
+/// Un hito con fecha o una fecha límite del planificador (GET /api/calendario → `proyectos`, main.proyectos_en).
+struct ProyectoCal: Codable, Hashable {
+    var proyecto: String
+    var nombre: String
+    var t: String
+    var dia: String
+    var tipo: String      // hito | limite
+    var hecho: Bool?
+
+    /// Como evento de todo el día, para pintarlo con lo demás (calendario «proyectos», sin copia fuera).
+    var evento: EventoCal {
+        var e = EventoCal(id: "proy:\(proyecto):\(tipo):\(dia):\(t)", t: tipo == "limite" ? "Fecha límite: \(nombre)" : "◆ \(t) · \(nombre)",
+                          dia: dia, cal: "proyectos", nota: (hecho ?? false) ? "Hecho" : "")
+        e.proyecto = proyecto
+        return e
+    }
 }
 
 /// Lo que sale en un día: un evento o una tarea, para pintarlos juntos y en orden.

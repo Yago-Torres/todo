@@ -2,9 +2,9 @@ import SwiftUI
 import UserNotifications
 import WidgetKit
 
-/// Avisos locales de rachas, con lo que dice /api/rachas: a media tarde si una racha está en juego («Te quedan 5 h para
-/// mantener tu racha de 12 días: Gimnasio y Core») y la última llamada por la noche. Como mucho dos al día, y la
-/// última llamada va dentro del cierre del día (ListaAvisos), que lleva la lista con lo que falta. Botones: Hecho, Usar comodín,
+/// Avisos locales de rachas, con lo que dice /api/rachas: la última llamada por la noche si una racha está en juego, y va
+/// dentro del cierre del día (ListaAvisos), que lleva la lista con lo que falta. El de media tarde («Te quedan 5 h…») se
+/// quitó el 01/01/2027: Yago quiere pocos avisos, solo los principales. Botones: Hecho, Usar comodín,
 /// Descansar hoy. Al marcar desde el aviso y llegar a un hito, otro aviso lo celebra. Se programan desde Avisos.programa().
 enum AvisosRacha {
     static let claveActivos = "avisosRacha"
@@ -75,7 +75,7 @@ enum AvisosRacha {
         return salida
     }
 
-    /// El aviso de media tarde y la última llamada de un día (dos como mucho).
+    /// La última llamada de un día (el de media tarde ya no sale: `tarde` se queda por si vuelve).
     private static func pareja(_ rs: [Racha], dias: Int, dia: Date, tarde: Int, noche: Int, quedan: Int,
                                cal: Calendar) -> [UNNotificationRequest] {
         guard !rs.isEmpty, dias > 0 else { return [] }
@@ -83,11 +83,6 @@ enum AvisosRacha {
         let racha = DatosRachasTexto.dias(dias)
         let colchon = quedan > 0 ? " Si no, se gasta un comodín (te \(quedan == 1 ? "queda 1" : "quedan \(quedan)"))." : ""
         var out: [UNNotificationRequest] = []
-        if tarde < noche, let r = aviso("tarde", dia: dia, minuto: tarde, rs: rs, quedan: quedan, cal: cal,
-                                        titulo: "Tu racha de \(racha), en juego",
-                                        cuerpo: "Te quedan \(max(1, (24 * 60 - tarde) / 60)) h para mantener tu racha de \(racha): \(nombres).\(colchon)") {
-            out.append(r)
-        }
         if let r = aviso("noche", dia: dia, minuto: noche, rs: rs, quedan: quedan, cal: cal,
                          titulo: "Última llamada",
                          cuerpo: "Tu racha de \(racha) se rompe a medianoche: \(nombres).\(colchon)") {
@@ -202,14 +197,13 @@ struct SeccionAvisosRacha: View {
         Section {
             Toggle("Avisar si una racha está en juego", isOn: $activos)
             if activos {
-                DatePicker("A media tarde", selection: hora($tarde), displayedComponents: .hourAndMinute)
                 DatePicker("Última llamada", selection: hora($noche), displayedComponents: .hourAndMinute)
             }
             Toggle("Celebrar los hitos (7, 30, 100… días)", isOn: $hitos)
         } header: {
             Text("Avisos de racha")
         } footer: {
-            Text("Como mucho dos al día, y solo si hoy hay una racha que se puede romper. La última llamada va dentro del cierre del día, con la lista de lo que falta.")
+            Text("Solo si hoy hay una racha que se puede romper: va dentro del cierre del día, con la lista de lo que falta.")
         }
         .onChange(of: [activos ? 1 : 0, tarde, noche]) { _, _ in
             Task { await Avisos.programa() }

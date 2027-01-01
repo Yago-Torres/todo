@@ -91,7 +91,7 @@ struct Configurar: View {
                         Task { await cambiaAvisos(activo) }
                     }
                 if avisos {
-                    Toggle("Resumen de la semana (domingo, 20:00)", isOn: $avisoSemana)
+                    Toggle("Resumen de la semana (domingo, 19:00)", isOn: $avisoSemana)
                         .onChange(of: avisoSemana) { _, _ in
                             Task { await Avisos.programa() }
                         }
@@ -107,7 +107,6 @@ struct Configurar: View {
             }
 
             if avisos { SeccionAvisosRacha() }
-            SeccionAvisosRecurrentes()   // Gastos: aviso el día antes de un cargo recurrente
 
             if salud {
                 Section {

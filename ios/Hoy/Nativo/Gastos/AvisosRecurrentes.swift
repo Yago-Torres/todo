@@ -2,7 +2,8 @@ import SwiftUI
 import UserNotifications
 
 /// Aviso local el día antes de cada cargo recurrente previsto («Mañana se cobra Netflix: 12,99 €»), a las 10:00.
-/// Opcional y por instancia (Configurar → Gastos recurrentes): lo de Aitana solo avisa si se pide. Van con su propio
+/// Apagado desde el 01/01/2027 (Yago: solo los avisos principales): `activos` es siempre false y al llegar el resumen se
+/// borran los que quedaran; Configurar ya no tiene el interruptor. Van con su propio
 /// prefijo, así que Avisos.programa (que rehace los «hoy.…») no los toca. Se reprograman cada vez que llega el resumen.
 enum AvisosRecurrentes {
     static let claveYago = "gastos.avisoRecurrentes"
@@ -10,9 +11,7 @@ enum AvisosRecurrentes {
     /// Como mucho tantos por instancia: iOS guarda 64 pendientes entre todos los avisos de Tom.
     private static let maximo = 4
 
-    static func activos(_ inst: InstanciaGastos) -> Bool {
-        Almacen.defaults.bool(forKey: inst == .yago ? claveYago : claveAitana)
-    }
+    static func activos(_ inst: InstanciaGastos) -> Bool { false }
 
     private static func prefijo(_ inst: InstanciaGastos) -> String { "gastos.\(inst.rawValue).recurrente." }
 
@@ -54,24 +53,5 @@ enum AvisosRecurrentes {
         guard let r = try? await API.leeOCopia("\(inst.base)/resumen"),
               let resumen = try? JSONDecoder().decode(ResumenGastos.self, from: r.datos) else { return }
         programa(inst, resumen.recurrentes)
-    }
-}
-
-/// Configurar → Gastos recurrentes.
-struct SeccionAvisosRecurrentes: View {
-    @AppStorage(AvisosRecurrentes.claveYago, store: Almacen.defaults) private var yago = false
-    @AppStorage(AvisosRecurrentes.claveAitana, store: Almacen.defaults) private var aitana = false
-
-    var body: some View {
-        Section {
-            Toggle("Avisar el día antes de un cargo", isOn: $yago)
-            Toggle("También los de Aitana", isOn: $aitana)
-        } header: {
-            Text("Gastos recurrentes")
-        } footer: {
-            Text("A las 10:00 del día antes: «Mañana se cobra Netflix: 12,99 €». Los que ignores en Gastos no avisan.")
-        }
-        .onChange(of: yago) { _, _ in Task { await AvisosRecurrentes.reprograma(.yago) } }
-        .onChange(of: aitana) { _, _ in Task { await AvisosRecurrentes.reprograma(.aitana) } }
     }
 }

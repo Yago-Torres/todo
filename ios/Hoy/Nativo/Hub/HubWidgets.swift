@@ -9,7 +9,11 @@ struct WidgetHubVista: View {
     private var info: DatoCatalogo { hub.info(widget.dato) }
     private var serie: SerieDato? { hub.series[widget.dato] }
     private var acento: Color { Hub.acento(widget.color) }
-    private var titulo: String { (widget.titulo?.isEmpty == false ? widget.titulo : nil) ?? info.n }
+    private var titulo: String {
+        if let t = widget.titulo, !t.isEmpty { return t }
+        if widget.grafica == "proyecto", serie?.proyecto?.horizonte == "mes" { return "Proyecto de este mes" }
+        return info.n
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -18,6 +22,8 @@ struct WidgetHubVista: View {
                 Spacer(minLength: 6)
                 if info.tipo != "reparto" {
                     Text(HubDatos.nombrePeriodo(widget.periodo)).font(Hub.letra(12.5, relativo: .caption)).foregroundStyle(Hub.suave).lineLimit(1)
+                } else if widget.grafica == "proyecto", let p = serie?.proyecto, (p.total ?? 0) > 0 {
+                    Text("\(p.pct ?? 0) %").font(Hub.letra(12.5, relativo: .caption)).foregroundStyle(Hub.suave).monospacedDigit()
                 }
             }
             contenido
@@ -32,6 +38,7 @@ struct WidgetHubVista: View {
     @ViewBuilder private var contenido: some View {
         switch widget.grafica {
         case "lista": lista
+        case "proyecto": proyecto
         case "anillo": anillo
         case "calor": calor
         case "linea", "area", "puntos", "barras": grafica
@@ -121,6 +128,58 @@ struct WidgetHubVista: View {
 
     private var calor: some View {
         CalorHub(serie: serie, periodo: widget.periodo, color: acento, alto: alto)
+    }
+
+    /// «Proyecto de ahora» (01/01/2027, como static/hub.html): su anillo, el nombre, el siguiente paso y lo próximo con fecha.
+    private var proyecto: some View {
+        let p = serie?.proyecto
+        let fraccion = Double(p?.hechas ?? 0) / Double(max(1, p?.total ?? 0))
+        return HStack(spacing: 14) {
+            if p != nil {
+                ZStack {
+                    Circle().stroke(Hub.linea, lineWidth: 7)
+                    Circle().trim(from: 0, to: max(0, min(1, fraccion)))
+                        .stroke(acento, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .padding(3.5)
+                .frame(width: min(64, max(36, alto - 2 * Hub.relleno - 30)), height: min(64, max(36, alto - 2 * Hub.relleno - 30)))
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(p?.nombre ?? "Nada en Ahora").font(Hub.letra(16, peso: .semibold, relativo: .headline)).foregroundStyle(Hub.texto).lineLimit(1)
+                Text(Self.pasoProyecto(p)).font(Hub.letra(13.5, relativo: .subheadline))
+                    .foregroundStyle(p == nil ? Hub.suave : Hub.texto).lineLimit(p == nil ? 2 : 1)
+                if let l = Self.luegoProyecto(p) {
+                    HStack(spacing: 6) {
+                        if p?.hito != nil {
+                            RoundedRectangle(cornerRadius: 1).stroke(Hub.suave, lineWidth: 1.5)
+                                .frame(width: 7, height: 7).rotationEffect(.degrees(45))
+                        }
+                        Text(l).font(Hub.letra(12.5, relativo: .caption)).foregroundStyle(Hub.suave).lineLimit(1)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    static func pasoProyecto(_ p: ProyectoSerie?) -> String {
+        guard let p else { return "Elige uno en Proyectos y sale aquí con su siguiente paso." }
+        if (p.empezado ?? "").isEmpty { return "Sin empezar: Claude te propone las tareas al empezarlo" }
+        if let s = p.siguiente, !s.isEmpty { return "Siguiente: \(s)" }
+        return (p.total ?? 0) > 0 ? "Todo hecho" : "Sin tareas todavía"
+    }
+
+    /// El próximo hito (con su día) o, si no hay, la fecha límite.
+    static func luegoProyecto(_ p: ProyectoSerie?) -> String? {
+        guard let p else { return nil }
+        if let h = p.hito {
+            if let d = h.dia, !d.isEmpty { return "\(h.t) · \(FechasES.corta(d))" }
+            return h.t
+        }
+        if let l = p.limite, !l.isEmpty { return "Fecha límite · \(FechasES.corta(l))" }
+        return nil
     }
 
     private var lista: some View {
@@ -363,6 +422,12 @@ struct DetalleWidget: View {
     }
 
     private var info: DatoCatalogo { hub.info(w.dato) }
+    /// La casilla del proyecto de ahora abre ese proyecto (Navegador: /proyectos.html?p=…), no la lista.
+    private var proyectoAbierto: ProyectoSerie? { w.dato == "proyectos.ahora" ? hub.series[w.dato]?.proyecto : nil }
+    private var rutaAbrir: String {
+        guard let p = proyectoAbierto else { return info.ruta }
+        return "/proyectos.html?p=" + (p.id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? p.id)
+    }
 
     var body: some View {
         NavigationStack {
@@ -379,9 +444,9 @@ struct DetalleWidget: View {
                     if info.tipo != "reparto" { resumen }
                     Button {
                         cerrar()
-                        Navegador.shared.abre(info.ruta)
+                        Navegador.shared.abre(rutaAbrir)
                     } label: {
-                        Text("Abrir \(info.sec)")
+                        Text(proyectoAbierto != nil ? "Abrir el proyecto" : "Abrir \(info.sec)")
                             .font(Hub.letra(16, peso: .semibold))
                             .foregroundStyle(Hub.pantalla)
                             .frame(maxWidth: .infinity, minHeight: 50)

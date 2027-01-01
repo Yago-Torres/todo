@@ -55,6 +55,10 @@ struct PantallaPendientes: View {
                 escribiendo = true
             }
         }
+        // «/proyectos.html» (la casilla de Hoy, un hito del Calendario): a la pestaña Proyectos; el proyecto lo abre ella
+        .onChange(of: navegador.abreProyecto, initial: true) { _, pedido in
+            if pedido != nil { seccion = .proyectos }
+        }
         .environment(\.locale, FechasES.locale)
         .sheet(item: $editando) { t in
             HojaTarea(titulo: "Cambiar tarea", texto: t.t, dia: t.dia, hora: t.horaTexto,

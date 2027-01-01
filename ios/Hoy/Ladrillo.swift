@@ -80,13 +80,10 @@ enum Ladrillo {
 
     // MARK: avisos
 
+    /// Los avisos a los 30 min, 1 h, 2 h… se quitaron el 01/01/2027 (solo los principales): el contador ya está en la isla
+    /// dinámica y en la pantalla de bloqueo. Queda el aviso al quitarlo, con el rato y los intentos.
     private static func programaHitos(desde inicio: Date) {
         cancelaHitos()
-        for m in hitos {
-            let segundos = inicio.addingTimeInterval(Double(m) * 60).timeIntervalSinceNow
-            guard segundos > 0 else { continue }
-            avisa("Ladrillo", "Llevas \(texto(m * 60)) sin distracciones.", id: "ladrillo.hito.\(m)", tras: segundos)
-        }
     }
 
     private static func cancelaHitos() {

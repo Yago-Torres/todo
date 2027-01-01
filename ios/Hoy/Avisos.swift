@@ -5,9 +5,11 @@ import BackgroundTasks
 import WidgetKit
 
 /// Avisos LOCALES programados en el propio móvil: sin cuenta de pago de Apple no hay push (APNs), así que la web y el
-/// servidor no pueden llamar al iPhone. Desde el 09/12 (Yago: los hábitos sin Telegram) son los únicos de hábitos: la
-/// mañana y el cierre del día con su lista (ListaAvisos.swift), antes de entrenar, rachas, tareas y el domingo.
-/// Los de Telegram (avisos.py, resumen, tiempo) se apagaron en la Pi.
+/// servidor no pueden llamar al iPhone. Desde el 01/01/2027 (Yago: Telegram callado y en Tom «lo principal») son pocos,
+/// como mucho tres o cuatro al día: la mañana y el cierre del día con su lista (ListaAvisos.swift; la racha en juego va
+/// dentro del cierre), las tareas con hora, antes de entrenar, el domingo a las 19:00 y el día de cobro. Además, los que
+/// provocas tú (el freno, «Notificar» en una tarea, el Ladrillo al quitarlo, la voz, la escalada, los errores sin red). Fuera: la racha de media
+/// tarde, los «Para hoy» sin hora, el plan de ahorro, la review de inversiones, los cargos recurrentes y el Ladrillo cada rato.
 enum Avisos {
     /// SideStore reescribe BGTaskSchedulerPermittedIdentifiers con el bundle id nuevo (dev.yagotg.hoy.<EQUIPO>.refresco):
     /// con el id fijo, register() y submit() no fallan pero la tarea no llega nunca.
@@ -21,7 +23,7 @@ enum Avisos {
     fileprivate static let accionPospone = "tarea.pospone"
     fileprivate static let accionManana = "tarea.manana"
     fileprivate static let accionMueve = "entreno.mueve"
-    /// El resumen de la semana, el domingo a las 20:00 (se apaga en Configurar → avisos). Por defecto, activado.
+    /// El resumen de la semana, el domingo a las 19:00 (se apaga en Configurar → avisos). Por defecto, activado.
     static let claveSemana = "avisoSemana"
 
     static func pidePermiso() async -> Bool {
@@ -127,6 +129,7 @@ enum Avisos {
 
         nuevos += await avisosDeTareas(cal: cal, hoy0: hoy0)
         nuevos += await avisoDeSemana(cal: cal, hoy0: hoy0)
+        nuevos += await avisoDeCobro(cal: cal)
         let lista = await ListaAvisos.avisos(cal: cal, hoy0: hoy0)   // la mañana y el cierre, con su lista
         nuevos = AvisosRacha.funde(nuevos + lista.avisos + (await AvisosRacha.avisos(cal: cal, hoy0: hoy0)))   // rachas (Nativo/Rachas)
         await ListaAvisos.registra(lista.categorias)
@@ -147,8 +150,9 @@ enum Avisos {
         let hora: String?
     }
 
-    /// Las tareas con fecha de los próximos 7 días, a su hora (o a las 9:00 si no tienen), con Hecho / Posponer 1 h / Mañana.
-    /// Las de «Notificar» (🔔), además, cada hora en punto de 9:00 a 22:00 hoy (también si ya vencieron) y mañana.
+    /// Las tareas con hora de los próximos 7 días, a su hora, con Hecho / Posponer 1 h / Mañana. Las que no tienen hora ya
+    /// salen en la mañana (el «Para hoy» de las 9:00 se quitó el 01/01/2027: solo lo principal). Las de «Notificar» (🔔),
+    /// que pides tú tarea a tarea, siguen: cada hora en punto de 9:00 a 22:00 hoy (también si ya vencieron) y mañana.
     private static func avisosDeTareas(cal: Calendar, hoy0: Date) async -> [UNNotificationRequest] {
         guard let crudo = try? await API.datos("/api/bandeja?solo=tareas"),
               let objeto = (try? JSONSerialization.jsonObject(with: crudo)) as? [String: Any],
@@ -161,18 +165,17 @@ enum Avisos {
                   let due = tarea["due"] as? String, due >= hoy, due < limite,
                   let dia = Fecha.fecha(due) else { continue }
             let horaTexto = (tarea["hora"] as? String) ?? ""
-            let hora: String? = horaTexto.count == 5 ? horaTexto : nil
-            if (tarea["avisar"] as? Bool) == true && hora == nil { continue }   // ya avisa a las 9:00 la de cada hora
-            let h = hora == nil ? 9 : (Int(horaTexto.prefix(2)) ?? 9)
-            let m = hora == nil ? 0 : (Int(horaTexto.suffix(2)) ?? 0)
+            guard horaTexto.count == 5 else { continue }   // sin hora: ya va en el aviso de la mañana
+            let h = Int(horaTexto.prefix(2)) ?? 9
+            let m = Int(horaTexto.suffix(2)) ?? 0
             guard let cuando = cal.date(bySettingHour: h, minute: m, second: 0, of: dia), cuando > Date() else { continue }
             let c = UNMutableNotificationContent()
-            c.title = hora == nil ? "Para hoy" : "A las \(hora ?? "")"
+            c.title = "A las \(horaTexto)"
             c.body = texto
             c.sound = .default
             c.threadIdentifier = "tareas"
             c.categoryIdentifier = categoriaTarea
-            c.userInfo = ["ruta": "/pendientes.html", "tarea": id, "texto": texto, "hora": hora ?? "", "dia": due]
+            c.userInfo = ["ruta": "/pendientes.html", "tarea": id, "texto": texto, "hora": horaTexto, "dia": due]
             let comp = cal.dateComponents([.year, .month, .day, .hour, .minute], from: cuando)
             salida.append(UNNotificationRequest(identifier: "\(prefijo)\(due).tarea.\(id)", content: c,
                                                 trigger: UNCalendarNotificationTrigger(dateMatching: comp, repeats: false)))
@@ -212,17 +215,18 @@ enum Avisos {
         return salida
     }
 
-    /// El domingo a las 20:00, el resumen de la semana (GET /api/semana). Se recalcula cada vez que se programa.
+    /// El domingo a las 19:00 (la hora del check-in del plan), el resumen de la semana (GET /api/semana). Se recalcula cada vez
+    /// que se programa.
     private static func avisoDeSemana(cal: Calendar, hoy0: Date) async -> [UNNotificationRequest] {
         guard (Almacen.defaults.object(forKey: claveSemana) as? Bool) ?? true else { return [] }
         let domingo = (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: hoy0) }
             .first { cal.component(.weekday, from: $0) == 1 }
-        guard let domingo, let cuando = cal.date(bySettingHour: 20, minute: 0, second: 0, of: domingo), cuando > Date(),
+        guard let domingo, let cuando = cal.date(bySettingHour: 19, minute: 0, second: 0, of: domingo), cuando > Date(),
               let crudo = try? await API.datos("/api/semana"),
               let objeto = (try? JSONSerialization.jsonObject(with: crudo)) as? [String: Any],
               let frases = objeto["resumen"] as? [String], !frases.isEmpty else { return [] }
         let c = UNMutableNotificationContent()
-        // la revisión que escribe Claude a las 19:00 (diario.py --semana) está en el vault: tocar el aviso la abre en Obsidian
+        // la revisión que escribe Claude a las 18:50 (diario.py --semana) está en el vault: tocar el aviso la abre en Obsidian
         let iso = Calendar(identifier: .iso8601).dateComponents([.yearForWeekOfYear, .weekOfYear], from: domingo)
         let nota = String(format: "Diario/Semanas/%04d-S%02d", iso.yearForWeekOfYear ?? 0, iso.weekOfYear ?? 0)
         c.title = "Tu semana, revisada"
@@ -232,6 +236,25 @@ enum Avisos {
         c.userInfo = ["ruta": "/", "url": "obsidian://open?file=" + (nota.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? nota)]
         let comp = cal.dateComponents([.year, .month, .day, .hour, .minute], from: cuando)
         return [UNNotificationRequest(identifier: "\(prefijo)\(Fecha.dia(domingo)).semana", content: c,
+                                      trigger: UNCalendarNotificationTrigger(dateMatching: comp, repeats: false))]
+    }
+
+    /// El día de cobro (el siguiente al último del ciclo de Gastos), a las 10:30: cobro.py (09:30) ya ha dejado en
+    /// Inversiones → Pregunta dónde poner el dinero este mes. Hasta el 01/01/2027 iba por Telegram.
+    private static func avisoDeCobro(cal: Calendar) async -> [UNNotificationRequest] {
+        guard let crudo = try? await API.datos("/api/gastos/resumen"),
+              let objeto = (try? JSONSerialization.jsonObject(with: crudo)) as? [String: Any],
+              let fin = objeto["fin"] as? String, let ultimo = Fecha.fecha(fin),
+              let dia = cal.date(byAdding: .day, value: 1, to: ultimo),
+              let cuando = cal.date(bySettingHour: 10, minute: 30, second: 0, of: dia), cuando > Date() else { return [] }
+        let c = UNMutableNotificationContent()
+        c.title = "Día de cobro"
+        c.body = "En Inversiones tienes dónde poner el dinero este mes, lo que te falta y qué mirar."
+        c.sound = .default
+        c.threadIdentifier = "cobro"
+        c.userInfo = ["ruta": "/inversiones.html"]
+        let comp = cal.dateComponents([.year, .month, .day, .hour, .minute], from: cuando)
+        return [UNNotificationRequest(identifier: "\(prefijo)\(Fecha.dia(dia)).cobro", content: c,
                                       trigger: UNCalendarNotificationTrigger(dateMatching: comp, repeats: false))]
     }
 

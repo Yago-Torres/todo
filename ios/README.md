@@ -72,8 +72,12 @@ Después, en la pantalla de **Configuración** (la primera vez sale sola; luego,
   por defecto: lo que falta y «¿Qué ha sido lo mejor de hoy?»). Mantén pulsado el aviso: cada hábito es un botón «✓» que
   lo marca sin abrir Tom, y el aviso vuelve sin sonido con los que quedan (iOS garantiza cuatro botones; el cierre usa
   uno para escribir lo mejor del día, que va a tu diario del vault). Sustituyen a la rutina de las 6:45 y al repaso de
-  las 22:00, y en la Pi se apagaron los de Telegram. El domingo a las 20:00, «Tu semana, revisada» abre en Obsidian la
+  las 22:00, y en la Pi se apagaron los de Telegram. El domingo a las 19:00, «Tu semana, revisada» abre en Obsidian la
   revisión que escribe Claude (`obsidian://open?file=Diario/Semanas/<año>-S<nn>`).
+  **Desde el 01/01/2027, solo lo principal** (Telegram, callado del todo): la mañana, el cierre (con la racha en juego), las
+  tareas con hora, antes de entrenar, el domingo y el día de cobro (10:30, a Inversiones). Además, lo que provocas tú
+  (el freno, «Notificar», el Ladrillo al quitarlo, la voz, la escalada, los errores sin red). Fuera: la racha de media
+  tarde, el «Para hoy» de las 9:00, el plan de ahorro, la review de inversiones, los cargos recurrentes y el Ladrillo cada rato.
 - **Face ID**, si quieres que pida huella o cara al abrir.
 
 ## Qué sustituye
@@ -304,8 +308,8 @@ Todo lo de Tom funciona sin conexión y se sincroniza solo al volver (`Compartid
   ordenar, borrar y «aplicar a N anteriores» son operaciones de la cola: sin red también. Las aplica el servidor a lo que
   entra por `/gasto` (bot, banco, tickets, Apple Pay). Regla en `~/gastos/CLAUDE.md`.
 - **Recurrentes** (bloque `suscripciones`, ahora «Recurrentes»): semana, mes o año, con el próximo cargo, total al mes y al
-  año; confirmar o ignorar (`recurrente.marca`). Aviso local el día antes (`AvisosRecurrentes.swift`; Configurar →
-  Gastos recurrentes, por instancia).
+  año; confirmar o ignorar (`recurrente.marca`). El aviso del día antes (`AvisosRecurrentes.swift`) está apagado desde el
+  01/01/2027 (solo los avisos principales): borra los que quedaran y Configurar ya no tiene su interruptor.
 - **Viajes y hucha** (`ViajesGastos.swift`, `DatosGastosViajes.swift`): crear, cambiar y borrar viajes (nombre, fechas,
   presupuesto, moneda con el cambio de hoy del BCE por `/cambio`, compartido con la pareja). Al crear uno se lleva los
   gastos que ya eran suyos (la misma regla que `que_viaje()` del servidor, en `OpsGastos.queViaje`) y se pueden devolver
@@ -525,10 +529,9 @@ proyección): Tom solo pinta `GET /api/inversiones`, así que la web y el iPhone
 - `PerfilInversiones`: el contexto que lee la review (y dónde tributas y las pérdidas de años anteriores). Sincronizada,
   el perfil de riesgo (tolerancia 1-5, horizonte, caída, máximo por empresa) se guarda en invest y la referencia es la suya.
 - `PlanesInversiones` (19/11): «Invertido este ciclo» (de `/api/gastos/resumen`, sin meta desde el 09/12), los planes de ahorro (el servidor
-  apunta la compra sola cada mes; `HojaPlanInv`) y las alertas de precio (`HojaAlertaInv`). `AvisosInversiones` programa
-  avisos locales (prefijo `inv.`) el día de cada plan a las 19:00 y el domingo a las 11:30 (la review); se rehacen en cada
-  carga con red y respetan el interruptor de avisos. Las alertas no se saben de antemano: llegan por el push de la web o
-  Telegram (`aviso.py` en la Pi). `LeccionInvCarta`: ya no sale en Tom (02/12, Yago: la lección se queda en la web).
+  apunta la compra sola cada mes; `HojaPlanInv`) y las alertas de precio (`HojaAlertaInv`). `AvisosInversiones` ya no
+  programa nada (01/01/2027: solo los avisos principales), solo borra los `inv.` que quedaran. Las alertas de precio, con
+  Telegram callado, se apuntan en Sistema (`aviso.py` en la Pi). `LeccionInvCarta`: ya no sale en Tom (02/12, Yago: la lección se queda en la web).
 - `MercadoInversiones` (19/11): pestaña Mercado (el informe del sábado, `/api/mercado`, con «Otras» semanas y lo que viene),
   `NoMiresInvCarta`/`NoMiresInvAjuste` (con `informe.mirar` false, Cartera sale borrosa hasta «Ver igualmente»; el ajuste,
   en Perfil) y `MultasInvCarta` (en Planes: activar, importes, últimas multas y crear el hábito «Aportar»).
@@ -578,8 +581,8 @@ suma el «hecho» de hoy a `base` para que marcar se vea al momento (también si
 - `HojaDescansos`: descansar hoy (por hábito o todos), comodines al mes y periodos de vacaciones/enfermedad. Desde Hoy,
   Hábitos (menú Editar) y el editor de hábitos. En la semana de Hábitos, los días libres llevan su icono (hoja, cama,
   sombrilla, copo) y la racha congelada sale con un copo.
-- `AvisosRacha`: a media tarde y última llamada (Configurar → Avisos de racha: activar, horas, hitos), dos como mucho al
-  día; la última llamada va dentro del cierre del día (`ListaAvisos`, misma hora), con su lista. Botones Hecho / Usar comodín / Descansar hoy en la de la tarde. Lo programa
+- `AvisosRacha`: la última llamada (Configurar → Avisos de racha: activar, hora, hitos; el de media tarde se quitó el
+  01/01/2027); la última llamada va dentro del cierre del día (`ListaAvisos`, misma hora), con su lista. Botones Hecho / Usar comodín / Descansar hoy en la de la tarde. Lo programa
   `Avisos.programa()`.
 - `CelebracionHito`: `.celebraHitos()` en Hoy y Hábitos: llama que crece, número que sube y el confeti de `CelebracionDia`.
 
@@ -634,3 +637,15 @@ Lo que queda:
   «Tu año» en Hoy.
 - **Uso**: cada sección (y cada vista de Inversiones) que abres va a `POST /api/uso` (`Uso.apunta`, en Pestanas.swift).
 - ~~**Freno de noche**~~: quitado el 16/12 con el freno (ahora, Tiempo de inactividad de iOS).
+
+## 01/01/2027 — El planificador conectado y pocos avisos
+
+- **Hoy**: la casilla «Proyecto de ahora» (`proyectos.ahora`, gráfica `proyecto` en `HubWidgets.swift`; `ProyectoSerie` en
+  `HubDatos.swift`): anillo, nombre, siguiente paso y el próximo hito o la fecha límite. Se pone una vez arriba del todo
+  (`hubProyectoPuesto`); el detalle lleva «Abrir el proyecto».
+- **`/proyectos.html`** en `Navegador`: Pendientes en su pestaña Proyectos (`abreProyecto`); con `?p=Nombre`, ese proyecto a
+  pantalla completa (lo recoge `ListaProyectosVista`).
+- **Calendario**: los hitos con fecha y las fechas límite (`ProyectoCal` → `EventoCal` con `proyecto`, calendario
+  «proyectos», siempre a la vista y de solo lectura; tocarlo abre el proyecto).
+- **Avisos**: ver arriba («Avisos», en la configuración). El día de cobro es `Avisos.avisoDeCobro`.
+

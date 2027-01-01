@@ -262,7 +262,9 @@ struct PantallaCalendario: View {
 
     /// Los entrenos los pone el plan: se cambian en Entreno y el calendario los sigue solo.
     private func abre(_ e: EventoCal) {
-        if !e.mercado.isEmpty {   // de «Mercados»: no se edita, se lee
+        if !e.proyecto.isEmpty {   // de Proyectos: se cambia allí
+            Navegador.shared.abre("/proyectos.html?p=" + (e.proyecto.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? e.proyecto))
+        } else if !e.mercado.isEmpty {   // de «Mercados»: no se edita, se lee
             datos.avisa(e.t + (e.inicio.isEmpty ? "" : " · \(e.inicio)") + (e.nota.isEmpty ? "" : " · \(e.nota)"))
         } else if e.entreno.isEmpty { hoja = .edita(e) } else { Navegador.shared.abre(e.entreno.hasPrefix("carrera:") ? "/carrera.html" : "/entreno.html") }
     }
@@ -306,7 +308,9 @@ struct PantallaCalendario: View {
             }
             .buttonStyle(.plain)
             .contextMenu {
-                if !e.mercado.isEmpty {
+                if !e.proyecto.isEmpty {
+                    Button { abre(e) } label: { Label("Abrir el proyecto", systemImage: "square.stack.3d.up") }
+                } else if !e.mercado.isEmpty {
                     Button { abre(e) } label: { Label("Ver", systemImage: "chart.line.uptrend.xyaxis") }
                 } else if e.entreno.isEmpty {
                     Button { hoja = .edita(e) } label: { Label("Cambiar", systemImage: "pencil") }
