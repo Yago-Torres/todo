@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Lo de /ajustes.html que no estaba en Configurar: cómo te saludo, secciones, límites del móvil y la mascota
+/// Lo de /ajustes.html que no estaba en Configurar: cómo te saludo, secciones y la mascota
 /// (los sonidos se quitaron el 26/12, como en la web; el ajuste sigue guardado tal cual).
 /// Son varias `Section` para meterlas en cualquier List o Form (Configurar y la pantalla Ajustes las comparten).
 struct SeccionAjustesTom: View {
@@ -12,7 +12,6 @@ struct SeccionAjustesTom: View {
                 tu(a)
                 secciones(a)
                 mascota(a)
-                limites(a)
                 estado
             } else {
                 Section {
@@ -109,27 +108,6 @@ struct SeccionAjustesTom: View {
         }
     }
 
-    // MARK: Límites del móvil
-
-    @ViewBuilder private func limites(_ a: AjustesTom) -> some View {
-        let apps = Array(Set(a.limites.keys).union(modelo.appsVistas)).sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
-        Section {
-            if apps.isEmpty {
-                Text("Aún no ha llegado ningún aviso del atajo de Pantalla.")
-                    .font(Tema.fuente(.pequeno)).foregroundStyle(Tema.suave)
-            }
-            ForEach(apps, id: \.self) { app in
-                FilaLimite(app: app, minutos: a.limites[app]) { m in
-                    modelo.cambia { if let m { $0.limites[app] = m } else { $0.limites[app] = nil } }
-                }
-            }
-        } header: {
-            Text("Móvil: límite al día")
-        } footer: {
-            Text("Al abrir la app, el aviso del atajo te dice cuánto te queda; al pasarte, te escribo por Telegram. Déjalo vacío para no poner límite.")
-        }
-    }
-
     // MARK: estado del guardado
 
     @ViewBuilder private var estado: some View {
@@ -142,36 +120,6 @@ struct SeccionAjustesTom: View {
             Section { Label("Sin conexión: se guardará al volver la red.", systemImage: "wifi.slash").font(Tema.fuente(.pequeno)).foregroundStyle(Tema.aviso) }
         case .fallo(let texto):
             Section { Label("No se ha guardado: \(texto)", systemImage: "exclamationmark.triangle").font(Tema.fuente(.pequeno)).foregroundStyle(Tema.peligro) }
-        }
-    }
-}
-
-/// Una app con su límite diario en minutos (1 a 600); vacío = sin límite.
-private struct FilaLimite: View {
-    let app: String
-    let minutos: Int?
-    let cambia: (Int?) -> Void
-    @State private var texto = ""
-
-    var body: some View {
-        HStack {
-            Text(app)
-            Spacer()
-            TextField("sin límite", text: $texto)
-                .keyboardType(.numberPad)
-                .multilineTextAlignment(.trailing)
-                .frame(width: 96)
-                .accessibilityLabel("Límite de \(app) en minutos")
-            Text("min").font(Tema.fuente(.pequeno)).foregroundStyle(Tema.suave)
-        }
-        .onAppear { texto = minutos.map(String.init) ?? "" }
-        .onChange(of: texto) { _, v in
-            let limpio = v.filter(\.isNumber)
-            if limpio != v { texto = limpio; return }
-            if limpio.isEmpty { if minutos != nil { cambia(nil) }; return }
-            let n = min(600, max(1, Int(limpio) ?? 1))
-            if n != Int(limpio) { texto = String(n); return }
-            if n != minutos { cambia(n) }
         }
     }
 }

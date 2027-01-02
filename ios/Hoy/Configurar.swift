@@ -134,7 +134,7 @@ struct Configurar: View {
             SeccionAjustesTom()
             SeccionApariencia()
             SeccionPantallas()
-            SeccionFreno()
+            SeccionTiempoDeUso()
             SeccionLadrillo()
 
             if hayClaves {

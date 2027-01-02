@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Ajustes en nativo (/ajustes.html): lo mismo que la página web, con la apariencia, las pantallas, el freno y las claves
+/// Ajustes en nativo (/ajustes.html): lo mismo que la página web, con la apariencia, las pantallas, el tiempo de uso y las claves
 /// de Configurar. Una lista nativa con secciones, con el fondo y las cartas del tema.
 struct PantallaAjustes: View {
     var body: some View {
@@ -9,7 +9,7 @@ struct PantallaAjustes: View {
                 SeccionAjustesTom()
                 SeccionApariencia()
                 SeccionPantallas()
-                SeccionFreno()
+                SeccionTiempoDeUso()
                 SeccionLadrillo()
                 Section {
                     Button {

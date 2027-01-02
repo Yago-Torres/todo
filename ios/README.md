@@ -76,7 +76,7 @@ Después, en la pantalla de **Configuración** (la primera vez sale sola; luego,
   revisión que escribe Claude (`obsidian://open?file=Diario/Semanas/<año>-S<nn>`).
   **Desde el 01/01/2027, solo lo principal** (Telegram, callado del todo): la mañana, el cierre (con la racha en juego), las
   tareas con hora, antes de entrenar, el domingo y el día de cobro (10:30, a Inversiones). Además, lo que provocas tú
-  (el freno, «Notificar», el Ladrillo al quitarlo, la voz, la escalada, los errores sin red). Fuera: la racha de media
+  («Notificar», el Ladrillo al quitarlo, la voz, la escalada, los errores sin red). Fuera: la racha de media
   tarde, el «Para hoy» de las 9:00, el plan de ahorro, la review de inversiones, los cargos recurrentes y el Ladrillo cada rato.
 - **Face ID**, si quieres que pida huella o cara al abrir.
 
@@ -431,32 +431,28 @@ terminan al acabar o al volver a la app.
   en la cabecera de Hoy con el estado de los datos y se alegra al marcar.
 - **Completar el día** (`CelebracionDia`): confeti con los colores del tema, háptica «día» y su sonido.
 
-## Uso de apps (antes «Freno»)
+## Tiempo de uso (antes «Uso de apps» y «Freno»)
 
 Tom no puede leer el Tiempo de uso (Apple solo lo deja con cuenta de pago). Hasta el 16/12 había un freno con Atajos
-(espera, «Entrar», pases), pero al volver a la app abría su esquema (`reddit://`) y los enlaces acababan en la portada:
-Yago lo quitó por eso. Ahora Tom **no se pone en medio**; cada cosa la hace quien la hace bien:
+(espera, «Entrar», pases) y hasta el 02/01/2027 Tom medía cada app con dos automatizaciones («Abrir app» y «App
+cerrada»). Ninguno de los dos funcionaba bien y Yago no quiere que Tom mida («no está funcionando, ni quiero que lo haga»). Ahora:
 
-- **El bloqueo, iOS**: Ajustes → Tiempo de uso → **Límites de apps** (y **Tiempo de inactividad** de noche). La app se abre
-  normal, con el enlace; al llegar al límite la tapa iOS. Con un código de Tiempo de uso que no sepas, no te lo saltas.
-- **Tom mide en silencio**, con dos automatizaciones por app (**Ejecutar inmediatamente**, sin **Notificar al ejecutar**):
-  1. **Se abre** → **Abrir app** de Tom (el nombre, tal cual) → **Si** (Resultado · tiene algún valor) → **Abrir URL** con el Resultado.
-  2. **Se cierra** → **App cerrada** de Tom, con el mismo nombre.
-  «Abrir app» apunta la apertura y devuelve un texto vacío, así que no se abre nada; con el **Ladrillo** puesto devuelve
-  `hoy://freno?app=X` y sale su pantalla. «App cerrada» suma el rato (si es de menos de 4 h) y manda los minutos de los
-  últimos 8 días a `POST /api/pantalla/dias` (el hábito del móvil).
-- **«¿Sigues?»** (Configurar → Uso de apps): avisos locales a los 10, 20 y 30 min de abrirla con **Lo dejo** (te trae a
-  Tom y cuenta que lo dejaste) y **Sigo**. Se cancelan al cerrarla.
-
-Lo de cada día (aperturas, minutos, «lo dejo») se queda en el app group (`freno.registro`, 30 días). Código en
-`Hoy/Freno.swift` y `Hoy/FrenoAvisos.swift`.
-
+- **El bloqueo, iOS**: Ajustes → Tiempo de uso → **Límites de apps** (y **Tiempo de inactividad** de noche).
+- **La medida, una captura a la semana** (`Hoy/TiempoDeUso.swift`): el domingo, una captura de Ajustes → Tiempo de uso →
+  Ver toda la actividad (vista Semana), compartida con Tom. O un atajo: «Obtener las últimas capturas de pantalla» →
+  **Mandar tiempo de uso**, la acción nueva, que la manda a `/api/foto` con la pista «tiempo de uso». El bot la lee con
+  Claude y la Pi la guarda por semana (`POST /api/pantalla/semana`). **Salud → Móvil** (`MovilSalud.swift`) enseña la
+  media frente al objetivo del plan (4 h hasta marzo, 3 h desde abril), los días por encima (aproximados, salen de las
+  barras), las semanas dentro del objetivo y las apps que más usaste. Lo explica Ajustes → **Tiempo de uso** (`SeccionTiempoDeUso`).
+- «Abrir app» solo sirve ya para el **Ladrillo**: con él puesto devuelve `hoy://freno?app=X`, y sin él no hace nada.
+  «App cerrada» no hace nada; sigue ahí para que las automatizaciones viejas no den error. Ya no hay «¿sigues?» ni
+  `POST /api/pantalla/dias`, y Ajustes ya no enseña los límites por app (siguen guardados en el servidor).
 
 ## Ladrillo (modo «brick phone» con NFC)
 
 Una pegatina NFC hace de Brick. En **Atajos → Automatización → + → NFC**, escanea la pegatina y marca **Ejecutar inmediatamente**; añade la acción **Ladrillo** de Tom (Alternar) y un **Si** con su resultado: si es Sí, **Activar modo de concentración** «Ladrillo» y **Establecer filtros de color** (activar); si no, lo mismo desactivando. El modo de concentración «Ladrillo» (Ajustes → Concentración) es el que deja la pantalla de inicio en una sola página con lo esencial; los filtros de color en escala de grises se eligen una vez en Accesibilidad.
 
-Con el ladrillo puesto, cualquier app vigilada (con su automatización «Abrir app», ver «Uso de apps») abre Tom en una pantalla sin **Entrar**: solo se sale volviendo a la pegatina, o en **Ajustes de Tom → Ladrillo** con la salida de emergencia. Tom manda cada rato (inicio, fin y cuántas veces intentaste abrir algo) a `POST /api/ladrillo`; si no hay red, lo reintenta con la sincronización del uso de apps. Sin cuenta de pago no hay API de Tiempo de uso: solo se bloquea lo que está vigilado. Código en `Hoy/Ladrillo.swift`.
+Con el ladrillo puesto, cualquier app vigilada (con su automatización «Abrir app», ver «Tiempo de uso») abre Tom en una pantalla sin **Entrar**: solo se sale volviendo a la pegatina, o en **Ajustes de Tom → Ladrillo** con la salida de emergencia. Tom manda cada rato (inicio, fin y cuántas veces intentaste abrir algo) a `POST /api/ladrillo`; si no hay red, lo reintenta al abrir Tom. Sin cuenta de pago no hay API de Tiempo de uso: solo se bloquea lo que está vigilado. Código en `Hoy/Ladrillo.swift`.
 
 Mientras dura, la isla dinámica y la pantalla de bloqueo enseñan «Ladrillo» con el rato subiendo y los intentos; Tom avisa a los 30 min, 1, 2, 3, 4, 6 y 8 h, y al quitarlo manda el resumen («1 h 20 min sin distracciones · 3 intentos (Instagram 2, TikTok 1)»). La acción es un `LiveActivityIntent` para poder poner la isla desde Atajos.
 
@@ -625,7 +621,7 @@ Lo que queda:
 
 - **Hábitos de 1 vez por semana o menos** (Limpiar, Regar, Escalar quincenal, Aportar): al marcarlos cuentan como hechos
   hasta el día antes de que vuelvan a tocar (`cubierto` en `/api/hoy`; círculo tenue y «hecho · hasta el 28/11»).
-- **El hábito del móvil se marca solo con el Freno**: `Freno.sincroniza()` manda el rato de cada app frenada de los
+- ~~**El hábito del móvil se marca solo con el Freno**~~ (quitado el 02/01/2027: Tom ya no mide): `Freno.sincroniza()` manda el rato de cada app frenada de los
   últimos 8 días a `POST /api/pantalla/dias` al cerrar una app («App cerrada») y al abrir Tom.
 - ~~Inversiones → Explorar~~: quitado el 01/12 (repetía el Discover de invest).
 
@@ -649,3 +645,8 @@ Lo que queda:
   «proyectos», siempre a la vista y de solo lectura; tocarlo abre el proyecto).
 - **Avisos**: ver arriba («Avisos», en la configuración). El día de cobro es `Avisos.avisoDeCobro`.
 
+## 02/01/2027 — Tiempo de uso con una captura
+
+Tom deja de medir las apps. El tiempo de uso llega con la captura semanal de Tiempo de uso, compartida o con la acción
+**Mandar tiempo de uso** de Atajos, y se ve en Salud → Móvil. Fuera: la medida de «Abrir app» y «App cerrada», los
+«¿sigues?», el envío a `/api/pantalla/dias` y los límites por app de Ajustes. Ver «Tiempo de uso».

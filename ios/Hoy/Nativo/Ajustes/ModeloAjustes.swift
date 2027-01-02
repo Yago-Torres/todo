@@ -87,7 +87,7 @@ struct AjustesTom: Codable, Equatable {
     var nombre = ""
     var sonidos = false
     var modulos: [String: ModuloAjustes] = [:]
-    var limites: [String: Int] = [:]
+    var limites: [String: Int] = [:]   // de cuando Tom medía las apps (hasta el 02/01/2027): se guarda, ya no se enseña
     var mascota = MascotaAjustes()
     /// Los módulos que esta instancia no puede alcanzar (sin la clave de su app en el servidor). Solo se lee.
     var sinApp: [String] = []
@@ -137,7 +137,7 @@ extension MascotaAjustes {
 }
 
 /// Lee y guarda /api/ajustes para la parte de Ajustes que antes solo estaba en la web (nombre, sonidos, secciones,
-/// límites del móvil y mascota). Cada cambio se manda enseguida (con una pausa corta, para los deslizadores) y, sin
+/// y mascota). Cada cambio se manda enseguida (con una pausa corta, para los deslizadores) y, sin
 /// red, se queda en la cola de Local hasta que vuelva.
 @MainActor @Observable
 final class ModeloAjustes {
@@ -149,8 +149,6 @@ final class ModeloAjustes {
     private(set) var copia: Date?
     private(set) var error: String?
     private(set) var estado: Estado = .reposo
-    /// Las apps que el atajo de Pantalla ha visto esta semana (para ofrecer poner límite a las que aún no tienen).
-    private(set) var appsVistas: [String] = []
 
     enum Estado: Equatable {
         case reposo, guardando, guardado, encolado, fallo(String)
@@ -178,11 +176,6 @@ final class ModeloAjustes {
             cargado = true
         } catch {
             self.error = ajustes == nil ? "No he podido cargar tus ajustes: \(error.localizedDescription)" : nil
-        }
-        if let r = try? await API.leeOCopia("/api/pantalla"),
-           let o = (try? JSONSerialization.jsonObject(with: r.datos)) as? [String: Any],
-           let semana = o["semana"] as? [String: Any], let apps = semana["apps"] as? [[String: Any]] {
-            appsVistas = apps.compactMap { $0["app"] as? String }
         }
     }
 

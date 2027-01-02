@@ -240,7 +240,7 @@ struct SeccionLadrillo: View {
                 4. Añade «Si» con el resultado: si es Sí → «Activar o desactivar modo de concentración» (Ladrillo, activar) y «Establecer filtros de color» (activar); si no → lo mismo, desactivando.
                 Para el blanco y negro: Ajustes → Accesibilidad → Pantalla y tamaño del texto → Filtros de color → Escala de grises (déjalo apagado; el atajo lo enciende).
 
-                Con el ladrillo puesto, las apps vigiladas (las que tienen su automatización «Abrir app», en Configurar → Uso de apps) no se abren: sale esta pantalla sin «Entrar». Para que bloquee algo, la app tiene que tener esa automatización.
+                Con el ladrillo puesto, las apps vigiladas no se abren: sale esta pantalla sin «Entrar». Para que bloquee una app, ponle en Atajos la automatización «Se abre» → «Abrir app» de Tom → «Si (Resultado) tiene algún valor → Abrir URL».
                 """)
                 .font(.callout)
                 .foregroundStyle(.secondary)

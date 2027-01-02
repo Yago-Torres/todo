@@ -114,7 +114,7 @@ enum Sincro {
     static func alActivar() async {
         await vacia()
         await precarga()
-        await Freno.sincroniza()   // el rato en las apps frenadas: marca solo el hábito del móvil
+        await Ladrillo.sincroniza()   // los ratos del Ladrillo que no llegaron al quitarlo
     }
 
     // MARK: la cola
