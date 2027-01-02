@@ -29,8 +29,9 @@ struct TiempoDeUsoIntent: AppIntent {
             enviadas += 1
         }
         guard enviadas > 0 else { throw APIError(mensaje: "No encuentro ninguna captura") }
-        return .result(dialog: enviadas == 1 ? "Enviada: te contesto por Telegram"
-                                             : "\(enviadas) capturas enviadas: te contesto por Telegram")
+        let texto = enviadas == 1 ? "Enviada: te contesto por Telegram"
+                                  : "\(enviadas) capturas enviadas: te contesto por Telegram"
+        return .result(dialog: "\(texto)")
     }
 }
 
